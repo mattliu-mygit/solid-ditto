@@ -51,6 +51,18 @@ Solid 2 components that read Sigil's `--s-*` variables and nothing else. Class n
 - **Settings form logic** (`settingFields`, `formValue`, `settingValue`, `rangeError`,
   `changedSettings`, …): the form Prompting Time's Settings tab draws for a plugin, without its
   controls, so a plugin page can draw the same form from the plugin's settings JSON Schema.
+- **Settings search** (`searchSettingFields`, `SettingsSearch`, `Highlight`), as in VS Code's
+  settings editor. `searchSettingFields(fields, query)` returns `{ fields, count, total, words }`:
+  the fields that match, in their order inside their groups, and how many settings match of how
+  many. The query splits on spaces, and a setting matches when every word, ignoring case, appears in
+  its title, description, unit, choice options, its path with dots (`review.timeout_minutes`) or
+  spaces (`review timeout minutes`), or the titles of its groups; a group whose own title or
+  description holds every word keeps all its fields. Words are plain text, so `.` matches a dot. An
+  empty or blank query returns every field, with `words` empty. `SettingsSearch` is the "Search
+  settings" box with "4 of 37 settings" under it while it holds a query: `/` focuses it from
+  anywhere but a text field, and Esc clears it. `Highlight` draws `text` with each word in a
+  `<mark>`, as text, never as markup. Searching only chooses which fields to draw: keep hidden
+  fields' edits in your draft, so `changedSettings` still sends them.
 - **`Kbd`** draws a key or shortcut, such as ⌘↵ inside a button. **`formatElapsed(ms)`** gives
   "12 s" or "3 min 5 s".
 
