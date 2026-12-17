@@ -19,7 +19,7 @@ export { Select, type SelectOption, type SelectProps } from "./Select";
 export { StatusDot, type Status, type StatusDotProps } from "./StatusDot";
 export { changedSettings, fieldKey, formValue, leafFields, rangeError, settingFields, settingValue, valueAt, type FormValue, type LeafField, type SettingField } from "./settingsForm";
 export { searchSettingFields, type SettingsSearchResult } from "./settingsSearch";
-export { Highlight, SettingsSearch, type SettingsSearchProps } from "./SettingsSearchBox";
+export { Highlight, SettingsSearch, SettingsSearchNotes, type SettingsSearchNotesProps, type SettingsSearchProps } from "./SettingsSearchBox";
 export { Tabs, type Tab, type TabsProps } from "./Tabs";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { tokens } from "./theme/tokens";

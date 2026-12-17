@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/dom";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import { Highlight, SettingsSearch } from "./SettingsSearchBox";
+import { Highlight, SettingsSearch, SettingsSearchNotes } from "./SettingsSearchBox";
 import { axeViolations, cleanup, render } from "./test/render";
 
 describe("SettingsSearch", () => {
@@ -50,18 +50,33 @@ describe("SettingsSearch", () => {
     expect(onInput).toHaveBeenLastCalledWith("");
   });
 
-  it("the count shows only with a query", () => {
-    render(() => (
-      <>
-        <SettingsSearch value="x" onInput={vi.fn()} count={4} total={37} />
-        <SettingsSearch value="" onInput={vi.fn()} count={37} total={37} />
-      </>
-    ));
-    const [withQuery, empty] = screen.getAllByRole("searchbox", { name: "Search settings" });
-    expect(screen.getAllByText(/^\d+ of \d+ settings?$/)).toHaveLength(1);
-    expect(screen.getByText("4 of 37 settings")).toBeInTheDocument();
-    expect(withQuery).toHaveAccessibleDescription("4 of 37 settings");
-    expect(empty).not.toHaveAccessibleDescription();
+  it("the count shows only with a query, in a status that is always there", () => {
+    const [value, setValue] = createSignal("");
+    const [count, setCount] = createSignal(37);
+    render(() => <SettingsSearch value={value()} onInput={vi.fn()} count={count()} total={37} />);
+    const box = screen.getByRole("searchbox", { name: "Search settings" });
+    // The status is on the page before the first query, so a screen reader announces its first words.
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(/^$/);
+    expect(box).not.toHaveAccessibleDescription();
+
+    setValue("x");
+    setCount(4);
+    flush();
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent(/^4 of 37 settings$/);
+    expect(box).toHaveAccessibleDescription("4 of 37 settings");
+
+    setValue("xy");
+    setCount(1);
+    flush();
+    expect(status).toHaveTextContent(/^1 of 37 settings$/);
+
+    setValue("");
+    setCount(37);
+    flush();
+    expect(status).toHaveTextContent(/^$/);
+    expect(box).not.toHaveAccessibleDescription();
   });
 
   it("highlight marks words and never renders markup", () => {
@@ -81,5 +96,38 @@ describe("SettingsSearch", () => {
     const plain = render(() => <Highlight text="No words" words={[]} />);
     expect(plain.querySelector("mark")).toBeNull();
     expect(plain).toHaveTextContent("No words");
+  });
+});
+
+describe("SettingsSearchNotes", () => {
+  it("says no setting matches, with the query as text, and Clear clears", async () => {
+    const onClear = vi.fn();
+    const container = render(() => <main><SettingsSearchNotes query="<b>poll</b>" count={0} hiddenEdits={0} onClear={onClear} /></main>);
+    expect(container).toHaveTextContent("No settings match “<b>poll</b>”.");
+    expect(container.querySelector("b")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(onClear).toHaveBeenCalledOnce();
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("says how many changed settings the search hides, in one or many", () => {
+    const one = render(() => <SettingsSearchNotes query="poll" count={3} hiddenEdits={1} onClear={vi.fn()} />);
+    expect(one).toHaveTextContent(/^1 changed setting is hidden by the search\.$/);
+    expect(one.querySelector("button")).toBeNull();
+    const two = render(() => <SettingsSearchNotes query="poll" count={3} hiddenEdits={2} onClear={vi.fn()} />);
+    expect(two).toHaveTextContent(/^2 changed settings are hidden by the search\.$/);
+  });
+
+  it("says both when nothing matches and edits are hidden", () => {
+    const both = render(() => <SettingsSearchNotes query="zzz" count={0} hiddenEdits={3} onClear={vi.fn()} />);
+    expect(both).toHaveTextContent("No settings match “zzz”.");
+    expect(both).toHaveTextContent("3 changed settings are hidden by the search.");
+  });
+
+  it("says nothing with matches and no hidden edits, or with a blank query", () => {
+    for (const [query, count] of [["poll", 3], ["", 0], ["   ", 0]] as const) {
+      const container = render(() => <SettingsSearchNotes query={query} count={count} hiddenEdits={0} onClear={vi.fn()} />);
+      expect([query, container.textContent, container.querySelector("button")]).toEqual([query, "", null]);
+    }
   });
 });

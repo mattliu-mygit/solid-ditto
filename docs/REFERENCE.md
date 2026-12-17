@@ -51,18 +51,31 @@ Solid 2 components that read Sigil's `--s-*` variables and nothing else. Class n
 - **Settings form logic** (`settingFields`, `formValue`, `settingValue`, `rangeError`,
   `changedSettings`, …): the form Prompting Time's Settings tab draws for a plugin, without its
   controls, so a plugin page can draw the same form from the plugin's settings JSON Schema.
-- **Settings search** (`searchSettingFields`, `SettingsSearch`, `Highlight`), as in VS Code's
-  settings editor. `searchSettingFields(fields, query)` returns `{ fields, count, total, words }`:
-  the fields that match, in their order inside their groups, and how many settings match of how
-  many. The query splits on spaces, and a setting matches when every word, ignoring case, appears in
-  its title, description, unit, choice options, its path with dots (`review.timeout_minutes`) or
-  spaces (`review timeout minutes`), or the titles of its groups; a group whose own title or
-  description holds every word keeps all its fields. Words are plain text, so `.` matches a dot. An
-  empty or blank query returns every field, with `words` empty. `SettingsSearch` is the "Search
-  settings" box with "4 of 37 settings" under it while it holds a query: `/` focuses it from
-  anywhere but a text field, and Esc clears it. `Highlight` draws `text` with each word in a
-  `<mark>`, as text, never as markup. Searching only chooses which fields to draw: keep hidden
-  fields' edits in your draft, so `changedSettings` still sends them.
+- **Settings search** (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`,
+  `Highlight`), as in VS Code's settings editor. `searchSettingFields(fields, query)` returns
+  `{ fields, count, total, words }`: the fields that match, in their order inside their groups, and
+  how many settings match of how many. The query splits on spaces, and a setting matches when every
+  word, ignoring case, appears in its title, description, unit, choice options, its path with dots
+  (`review.timeout_minutes`) or spaces (`review timeout minutes`), or the titles of its groups; a
+  group whose own title or description holds every word keeps all its fields. Words are plain
+  text, so `.` matches a dot. An empty or blank query returns every field, with `words` empty.
+  `SettingsSearch` is the "Search settings" box with "4 of 37 settings" under it while it holds a
+  query, in a `role="status"` element that is always on the page, so screen readers announce the
+  count as it changes. `/` focuses the box unless the focus is in an input, textarea, select, or
+  contenteditable element (or Ctrl, ⌘, or Alt is held), and Esc clears it. `SettingsSearchNotes`
+  draws the lines under it: "No settings match “query”." with a Clear button calling `onClear`
+  when `count` is 0, and "1 changed setting is hidden by the search." or "N changed settings are
+  hidden by the search." when `hiddenEdits` is above 0. `Highlight` draws `text` with each word in
+  a `<mark>`, as text, never as markup. Searching only chooses which fields to draw: keep hidden
+  fields' edits in your draft, so `changedSettings` still sends them, and pass how many of them
+  the search hides as `hiddenEdits`.
+
+  ```tsx
+  const result = () => searchSettingFields(fields, query());
+  <SettingsSearch value={query()} onInput={setQuery} count={result().count} total={result().total} />
+  <SettingsSearchNotes query={query()} count={result().count} hiddenEdits={hidden()} onClear={() => setQuery("")} />
+  ```
+
 - **`Kbd`** draws a key or shortcut, such as ⌘↵ inside a button. **`formatElapsed(ms)`** gives
   "12 s" or "3 min 5 s".
 

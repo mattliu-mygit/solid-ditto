@@ -177,6 +177,21 @@
   appearance: none;
 }
 
+/* The count's status is always on the page; empty, it takes no room. */
+.pt-settings-search-count:not(:empty) {
+  margin-block-start: var(--s-input-label-spacing);
+}
+
+.pt-settings-search-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-space-8);
+  margin: 0;
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
+}
+
 .pt-highlight {
   border-radius: var(--s-radius-sm);
   background: var(--s-highlight);
