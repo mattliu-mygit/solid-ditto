@@ -1,13 +1,15 @@
 # Ditto reference
 
-The full API of `solid-ditto`: the core controls, the chat, the charts (`solid-ditto/viz`),
-theming, and migrating from `solid-chat-ui` and `@prompting-time/ui`. The
+The full API of `solid-ditto`: the core controls, the chat, the charts (`solid-ditto/viz`), the
+Prompting Time plugin page protocol (`solid-ditto/plugin-page`), theming, and migrating from
+`solid-chat-ui` and `@prompting-time/ui`. The
 [README](../README.md) has the overview, install, and the list of what each entry exports. Design
 notes and the reasoning behind each component are in [DESIGN.md](DESIGN.md).
 
 - [Core](#core)
 - [Chat](#chat)
 - [Viz](#viz)
+- [Plugin page](#plugin-page)
 - [Theming](#theming)
 - [Migrating from solid-chat-ui and @prompting-time/ui](#migrating-from-solid-chat-ui-and-prompting-timeui)
 
@@ -590,6 +592,71 @@ diamond, triangle down, cross), and its number. `--dt-good`, `--dt-bad`, `--dt-w
 `--dt-neutral` color tone words, 4.5:1 on the background and the surface; `--dt-heat` is the color
 heatmap cells mix toward. Set any of them on `:root` or an ancestor; they follow `data-theme` as the
 `--sc-*` tokens do (`src/viz/theme.test.ts` checks the contrast).
+
+## Plugin page
+
+The page's side of page protocol 2, which a [Prompting Time](https://github.com/mattliu-mygit/prompting-time)
+plugin page speaks to Prompting Time; its `docs/plugin-contract.md` is the contract. Plain
+TypeScript, with no components or CSS, and none of any plugin's data types, so it fits any page.
+
+```ts
+import { CallError, connectHost, parentLink } from "solid-ditto/plugin-page";
+
+const host = connectHost(parentLink(), {
+  open: (route) => show(route),          // the user opened an item or blocker
+  changed: () => readAgain(),            // files changed in the plugin's state folder
+  // theme: by default applyTheme(mode)
+});
+host.ready();
+const tasks = await host.call("tasks");
+try {
+  await host.call("send", ["--item", id]); // Prompting Time confirms first when the manifest says so
+} catch (error) {
+  if (error instanceof CallError && error.failure.stage === "cancelled") return;
+  throw error;
+}
+```
+
+- **`connectHost(link, on)`** posts the page's messages on `link` and settles each request with the
+  host's answer to its id, in whatever order answers come. `call(action, args)` resolves with what
+  the action printed (JSON when it printed JSON, else the text) and rejects with a `CallError`.
+  `openUrl(url)`, `openFile(path)`, and `start()` send `open_url`, `open_file`, and `start`;
+  `openFile` and `start` reject after `ANSWER_TIMEOUT_MS` (5 s), since a Prompting Time from before
+  them drops them without an answer. `on.open`, `on.changed`, and `on.theme` get the messages the
+  host sends unasked; without `on.theme`, the page follows with `applyTheme`. `ready()` tells the
+  host the page listens. `close()` stops listening and rejects what still waits. A message that
+  doesn't fit protocol 2, of a type this version doesn't know, or answering nothing is dropped.
+- **`CallError`** has the plugin's reason from its stderr as its message when the command refused,
+  else the host's, and in `failure`: `stage` (`"cancelled"` when the user cancelled the
+  confirmation, `"preview"` when the confirm action's `--print` refused, `"run"`), `exit_code`
+  (null on a signal), `stderr`, and `truncated` (the action printed more than the 8 MiB a page gets).
+- **`parentLink()`** is the `HostLink` for a page in Prompting Time's frame: it posts to
+  `window.parent` and hears only messages from it.
+- **`createFakeHost(options)`** is a `HostLink` standing in for Prompting Time, for a page's tests and
+  dev server. `actions` maps each action the manifest declares to what it prints for its arguments;
+  throw a `CallError` to refuse as the plugin does. As Prompting Time, it drops what
+  `readPageMessage` drops, refuses an undeclared action, a call past the argument limits, and
+  `--print` or `--expect` in a `confirmActions` action's arguments, and runs a confirm action only
+  when `confirm(action, args)` says yes (no `confirm` cancels each). It answers `open_url`,
+  `open_file`, and `start` with `result` null, opens `openOnReady` once the page is ready, records
+  what the page sent in `calls`, and sends anything else with `send(update)`, such as
+  `{ type: "changed", files: null }`.
+
+  ```tsx
+  const fake = createFakeHost({
+    actions: { tasks: () => ({ format: 1, tasks: [] }), send: () => "sent\n" },
+    confirmActions: ["send"],
+    confirm: async () => true,
+    openOnReady: "/tasks/t1",
+  });
+  render(() => <App host={connectHost(fake, handlers)} />);
+  ```
+
+- **`readHostMessage(data)`** and **`readPageMessage(data)`** return the message when it fits
+  protocol 2 (version 2, a known type, exactly its fields, each of the right kind), else null.
+  **`callArgsRefusal(args)`** is Prompting Time's refusal of a call past `MAX_CALL_ARGS` (64)
+  arguments or `MAX_CALL_ARGS_LENGTH` (64 Ki) characters, or null. `MAX_CALLS_IN_FLIGHT` (16) and
+  `MAX_CALLS_QUEUED` (64) are how many of a page's calls Prompting Time runs at once and queues.
 
 ## Theming
 

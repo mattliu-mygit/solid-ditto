@@ -359,8 +359,9 @@ themes keep text, muted text, and danger at 4.5:1 or more on the background and 
 
 ## Packaging
 
-- Three ESM entries, `solid-ditto` (`dist/index.js`), `solid-ditto/chat` (`dist/chat.js`), and
-  `solid-ditto/viz` (`dist/viz.js`), with shared code in `dist/chunks`, `dist/types`, and `styles.css` / `themes/*.css` as files. Vite
+- Four ESM entries, `solid-ditto` (`dist/index.js`), `solid-ditto/chat` (`dist/chat.js`),
+  `solid-ditto/viz` (`dist/viz.js`), and `solid-ditto/plugin-page` (`dist/plugin-page.js`, plain
+  TypeScript importing only `applyTheme`), with shared code in `dist/chunks`, `dist/types`, and `styles.css` / `themes/*.css` as files. Vite
   library mode compiles the JSX. No `solid` export condition: with one, an app's
   `@solidjs/vite-plugin` keeps the package out of Vite's dependency pre-bundling, and in the dev
   server micromark's development build then imports the CommonJS `debug` package raw and the page

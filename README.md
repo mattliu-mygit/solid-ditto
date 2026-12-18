@@ -43,6 +43,9 @@ you pass and call you back when the user acts.
   `ditto-view` code fence in an agent's Markdown reply becomes a chart, with "Drawing chart…" in
   its place while the reply streams.
   `AGENT_GUIDE` is the format as one page of Markdown, for an agent's prompt.
+- 🔌 **Prompting Time plugin pages** (`solid-ditto/plugin-page`). The page's side of Prompting
+  Time's page protocol 2 in plain TypeScript: the message types and checks, a client that calls the
+  plugin's actions and matches each answer to its call, and a fake host for the page's tests.
 - 📐 **Made for side panels.** In a chat message, or in any place narrower than 560 pixels, a
   chart draws compact: the first 5 rows and "and N more", shortened labels, fewer ticks, and one
   row of controls. "Maximize" shows everything, in your own panel or a dialog.
@@ -171,7 +174,8 @@ import { ViewBlock, ViewFigure, validateView } from "solid-ditto/viz";
 <Markdown content={reply} fences={{ "ditto-view": (fence) => <ViewBlock source={fence.code} streaming={!fence.closed} /> }} />
 ```
 
-Each entry is a compiled ES module (`dist/index.js`, `dist/chat.js`, `dist/viz.js`) with its types;
+Each entry is a compiled ES module (`dist/index.js`, `dist/chat.js`, `dist/viz.js`,
+`dist/plugin-page.js`) with its types;
 Solid stays external, so the page has one copy. The core's runtime dependencies (`@pierre/diffs`,
 Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundled. The type of
 `tokens` comes from `@sigil-ui/tokens`; install `@sigil-ui/tokens@3.0.0` as a dev dependency to have
@@ -184,16 +188,18 @@ it typed.
 | `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `Kbd`, `formatElapsed`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `tokens` |
 | `solid-ditto/chat` | `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`, `CodeBlock` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `validateView`, `parseViewBlocks`, `AGENT_GUIDE`, `VIEW_FENCE`, `VIEW_KINDS`, `MAX_VIEW_BYTES`, and the view types |
+| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `PROTOCOL_VERSION`, the call limits, `ANSWER_TIMEOUT_MS`, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, the core controls' styles, the chat's `--sc-*` tokens and styles, and the charts' `--dt-*` colors and styles |
 | `solid-ditto/themes/prompting-time.css` | the chat drawn with the core's `--s-*` variables, as Prompting Time draws it |
 
-The root doesn't export the chat or the charts. The chat imports `CopyButton`, `Kbd`, and the time
-helpers from the core; the charts use the core's dialog and the chat's `--sc-*` tokens.
+The root doesn't export the chat, the charts, or the plugin page protocol. The chat imports
+`CopyButton`, `Kbd`, and the time helpers from the core; the charts use the core's dialog and the
+chat's `--sc-*` tokens; the plugin page protocol uses only `applyTheme`, and no CSS.
 
 Every component, prop, key binding, view kind, and theme token is in
 **[docs/REFERENCE.md](docs/REFERENCE.md)**: [Core](docs/REFERENCE.md#core),
 [Chat](docs/REFERENCE.md#chat), [Viz](docs/REFERENCE.md#viz),
-[Theming](docs/REFERENCE.md#theming), and
+[Plugin page](docs/REFERENCE.md#plugin-page), [Theming](docs/REFERENCE.md#theming), and
 [Migrating from solid-chat-ui and @prompting-time/ui](docs/REFERENCE.md#migrating-from-solid-chat-ui-and-prompting-timeui).
 The design and its reasons are in [docs/DESIGN.md](docs/DESIGN.md) and
 [docs/viz-design.md](docs/viz-design.md).
@@ -206,7 +212,7 @@ npm test                          # vitest: behavior, keys, ARIA, axe, theme con
 npm run typecheck
 npm run gallery                   # chat: http://localhost:5190/gallery/index.html, core: /gallery/core.html, viz: /gallery/viz.html
 npm run check:gallery             # axe with color contrast, keyboard paths, in Chrome and WebKit
-npm run build                     # dist/index.js, dist/chat.js, dist/viz.js, dist/types
+npm run build                     # dist/index.js, dist/chat.js, dist/viz.js, dist/plugin-page.js, dist/types
 ```
 
 After changing `theme.ts`, run `npx vitest run src/theme.test.ts -u` to rewrite `src/theme/sigil.css`
