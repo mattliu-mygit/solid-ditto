@@ -1,4 +1,4 @@
-import { createEffect, createUniqueId, For, omit } from "solid-js";
+import { children, createEffect, createUniqueId, For, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { describedBy, Field, type FieldProps } from "./Field";
 
@@ -16,6 +16,8 @@ export function Select(props: SelectProps) {
   const id = createUniqueId();
   const rest = omit(props, "label", "hint", "error", "options", "class", "ref");
   let select: HTMLSelectElement | undefined;
+  // Read once and kept: the select's description reads it too, and each read of a JSX prop builds it anew.
+  const hint = children(() => props.hint);
 
   // New options replace the <option> elements, and a select whose chosen option is removed falls
   // back to its first, so choose the caller's value again once the new options are in: the same
@@ -29,7 +31,7 @@ export function Select(props: SelectProps) {
   );
 
   return (
-    <Field id={id} label={props.label} hint={props.hint} error={props.error} class={props.class}>
+    <Field id={id} label={props.label} hint={hint()} error={props.error} class={props.class}>
       <span class="pt-select">
         <select
           {...rest}
@@ -40,7 +42,7 @@ export function Select(props: SelectProps) {
           id={id}
           class="pt-select-input"
           aria-invalid={props.error ? "true" : undefined}
-          aria-describedby={describedBy(id, props)}
+          aria-describedby={describedBy(id, hint(), props.error)}
         >
           <For each={props.options}>{(option) => <option value={option.value}>{option.label}</option>}</For>
         </select>

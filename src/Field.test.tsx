@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Checkbox } from "./Checkbox";
 import { NumberField, TextField } from "./Field";
 import { Select } from "./Select";
+import { Highlight } from "./SettingsSearchBox";
 import { axeViolations, render } from "./test/render";
 
 describe("form controls", () => {
@@ -30,6 +31,49 @@ describe("form controls", () => {
     expect(screen.getByRole("combobox", { name: "Review agent" })).toHaveValue("devin");
     expect(screen.getByRole("checkbox", { name: "Untagged team asks" })).not.toBeChecked();
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("take a highlighted label and hint, and keep the control's name and description plain text", async () => {
+    let built = 0;
+    const Counted = (props: { text: string; words: string[] }) => {
+      built += 1;
+      return <Highlight text={props.text} words={props.words} />;
+    };
+    const container = render(() => (
+      <main>
+        <NumberField label={<Counted text="Poll every" words={["ev"]} />} hint={<Counted text="5 to 120" words={["120"]} />} unit="minutes" value="15" />
+        <TextField label={<Counted text="Review skills" words={["skill"]} />} hint={<Counted text="Comma separated" words={["comma"]} />} />
+        <Select label={<Counted text="Review agent" words={["agent"]} />} hint={<Counted text="Who reviews" words={["who"]} />} options={[{ value: "devin", label: "Devin" }]} />
+      </main>
+    ));
+    expect([...container.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual(["ev", "120", "skill", "Comma", "agent", "Who"]);
+    // Each JSX prop is built once, not once per read.
+    expect(built).toBe(6);
+    // A mark inside a word doesn't split the name: "Poll every", not "Poll ev ery".
+    const interval = screen.getByRole("spinbutton", { name: "Poll every" });
+    expect(interval).toHaveAccessibleDescription("minutes 5 to 120");
+    expect(screen.getByRole("textbox", { name: "Review skills" })).toHaveAccessibleDescription("Comma separated");
+    expect(screen.getByRole("combobox", { name: "Review agent" })).toHaveAccessibleDescription("Who reviews");
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("draw a hint that is empty markup as no hint", () => {
+    const container = render(() => <TextField label="Review skills" hint={<Highlight text="" words={["x"]} />} />);
+    const box = screen.getByRole("textbox", { name: "Review skills" });
+    expect(box).not.toHaveAttribute("aria-describedby");
+    expect(container.querySelector(".pt-field-hint")).toBeNull();
+  });
+
+  it("draw schema text with markup in it as text, highlighted or not", () => {
+    const container = render(() => (
+      <>
+        <TextField label="<b>Plain</b> label" hint="<b>Plain</b> hint" />
+        <Select label={<Highlight text="<b>Marked</b> label" words={["label"]} />} hint={<Highlight text="<b>Marked</b> hint" words={["hint"]} />} options={[]} />
+      </>
+    ));
+    expect(container.querySelector("b")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "<b>Plain</b> label" })).toHaveAccessibleDescription("<b>Plain</b> hint");
+    expect(screen.getByRole("combobox", { name: "<b>Marked</b> label" })).toHaveAccessibleDescription("<b>Marked</b> hint");
   });
 
   it("report changes through the native events", () => {

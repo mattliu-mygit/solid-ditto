@@ -46,6 +46,10 @@ Solid 2 components that read Sigil's `--s-*` variables and nothing else. Class n
   words, and it says nothing for a copy of text that has changed since, as in a streaming reply.
   `label` (default "Copy") is its text, or its name and tooltip with `iconOnly`; `class` goes on
   the element around the button and status.
+- **`TextField`, `NumberField`, and `Select`** take `label` and `hint` as text or as markup, such
+  as a `Highlight` of a search's words. The label is drawn in the control's `<label>` and the hint
+  in the paragraph its `aria-describedby` names, so the control's accessible name and description
+  are their text without the markup. `error` and `unit` are text.
 - **`Select`** keeps showing its `value` when its options change, and shows a value given before
   its option exists once the option arrives.
 - **Settings form logic** (`settingFields`, `formValue`, `settingValue`, `rangeError`,
@@ -55,25 +59,39 @@ Solid 2 components that read Sigil's `--s-*` variables and nothing else. Class n
   `Highlight`), as in VS Code's settings editor. `searchSettingFields(fields, query)` returns
   `{ fields, count, total, words }`: the fields that match, in their order inside their groups, and
   how many settings match of how many. The query splits on spaces, and a setting matches when every
-  word, ignoring case, appears in its title, description, unit, choice options, its path with dots
-  (`review.timeout_minutes`) or spaces (`review timeout minutes`), or the titles of its groups; a
-  group whose own title or description holds every word keeps all its fields. Words are plain
-  text, so `.` matches a dot. An empty or blank query returns every field, with `words` empty.
+  word, ignoring case, appears somewhere in its title, description, unit, choice options, its path
+  with dots (`review.timeout_minutes`) or spaces (`review timeout minutes`), or the titles of its
+  groups, the words in the same text or in different ones; a group keeps all its fields when its
+  own title and description between them hold every word. Words are plain text, so `.` matches a
+  dot. An empty or blank query returns every field, with `words` empty. A group that keeps only
+  some of its fields is a new object on each search, so key groups by their path, not by identity.
   `SettingsSearch` is the "Search settings" box with "4 of 37 settings" under it while it holds a
   query, in a `role="status"` element that is always on the page, so screen readers announce the
-  count as it changes. `/` focuses the box unless the focus is in an input, textarea, select, or
-  contenteditable element (or Ctrl, ⌘, or Alt is held), and Esc clears it. `SettingsSearchNotes`
-  draws the lines under it: "No settings match “query”." with a Clear button calling `onClear`
-  when `count` is 0, and "1 changed setting is hidden by the search." or "N changed settings are
-  hidden by the search." when `hiddenEdits` is above 0. `Highlight` draws `text` with each word in
-  a `<mark>`, as text, never as markup. Searching only chooses which fields to draw: keep hidden
-  fields' edits in your draft, so `changedSettings` still sends them, and pass how many of them
-  the search hides as `hiddenEdits`.
+  count as it changes. `/` focuses the box unless the focus is in any input (a checkbox or radio
+  button too), a textarea, a select, or a contenteditable element, Ctrl, ⌘, or Alt is held, or
+  another handler has already called `preventDefault` on the key; Esc clears it.
+  `SettingsSearchNotes` draws the lines under it: "No settings match “query”." with a Clear button
+  calling `onClear` when the query isn't blank and `count` is 0, and "1 changed setting is hidden
+  by the search." or "N changed settings are hidden by the search." when `hiddenEdits` is above 0.
+  `Highlight` draws `text` with each word in a `<mark>`, as text, never as markup; pass it as a
+  field's `label` or `hint`, or a group's title, to mark the words there. Searching only chooses
+  which fields to draw: keep hidden fields' edits in your draft, so `changedSettings` still sends
+  them, and pass how many of them the search hides as `hiddenEdits`.
 
   ```tsx
   const result = () => searchSettingFields(fields, query());
+  // The settings with an edit in the draft that the search leaves out.
+  const hidden = () => {
+    const shown = new Set(leafFields(result().fields).map(fieldKey));
+    return leafFields(fields).filter((field) => !shown.has(fieldKey(field)) && Object.keys(changedSettings([field], saved(), draft())).length > 0).length;
+  };
   <SettingsSearch value={query()} onInput={setQuery} count={result().count} total={result().total} />
   <SettingsSearchNotes query={query()} count={result().count} hiddenEdits={hidden()} onClear={() => setQuery("")} />
+  <TextField
+    label={<Highlight text={field.title} words={result().words} />}
+    hint={field.description ? <Highlight text={field.description} words={result().words} /> : undefined}
+    value={value()}
+  />
   ```
 
 - **`Kbd`** draws a key or shortcut, such as ⌘↵ inside a button. **`formatElapsed(ms)`** gives

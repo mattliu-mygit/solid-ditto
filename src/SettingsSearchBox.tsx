@@ -16,7 +16,8 @@ export interface SettingsSearchProps {
 /**
  * The "Search settings" box for the top of a settings form, with "4 of 37 settings" under it while
  * it holds a query, in a status screen readers announce as it changes. `/` focuses it unless the
- * focus is in an input, textarea, select, or contenteditable element, and Esc clears it.
+ * focus is in any input (a checkbox too), textarea, select, or contenteditable element, a modifier
+ * other than Shift is held, or another handler has already handled the key; Esc clears it.
  */
 export function SettingsSearch(props: SettingsSearchProps) {
   const id = createUniqueId();
@@ -106,7 +107,8 @@ function typing(target: EventTarget | null): boolean {
 
 /**
  * `text` with each occurrence of any of `words`, ignoring case, in a `<mark>`, such as a setting's
- * title with the words of a search. The text is drawn as text, never as markup.
+ * title with the words of a search, passed as a field's `label` or `hint`. The text is drawn as
+ * text, never as markup.
  */
 export function Highlight(props: { text: string; words: readonly string[] }) {
   const parts = () => {

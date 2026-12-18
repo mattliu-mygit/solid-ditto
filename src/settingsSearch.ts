@@ -1,9 +1,10 @@
 // Search over a settings form's fields, as VS Code's settings editor searches: the query splits on
-// spaces, and a setting matches when every word, ignoring case, appears in its title, description,
-// unit, choice options, its path joined with dots ("review.timeout_minutes") and with spaces
-// ("review timeout minutes"), or the titles of the groups it sits in. A group whose own title or
-// description holds every word keeps all its fields. Words are plain text, so "." and "(" match
-// themselves. SettingsSearch draws the box and Highlight marks the words in a title.
+// spaces, and a setting matches when every word, ignoring case, appears somewhere in its title,
+// description, unit, choice options, its path joined with dots ("review.timeout_minutes") and with
+// spaces ("review timeout minutes"), or the titles of the groups it sits in, the words in the same
+// text or in different ones. A group whose own title and description between them hold every word
+// keeps all its fields. Words are plain text, so "." and "(" match themselves. SettingsSearch draws
+// the box, and Highlight marks the words in a field's label or hint or a group's title.
 import { leafFields, type SettingField } from "./settingsForm";
 
 export interface SettingsSearchResult {
