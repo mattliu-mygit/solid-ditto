@@ -1,11 +1,14 @@
-// Color math for the theme's contrast test: OKLCH to sRGB, color-mix() in Lab, alpha over a
-// background, and WCAG 2's contrast ratio. sRGB channels run from 0 to 1.
+// Color math for the themes' contrast tests: #rrggbb and OKLCH to sRGB, color-mix() in Lab, alpha
+// over a background, and WCAG 2's contrast ratio. sRGB channels run from 0 to 1.
 type Rgb = [number, number, number];
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const gamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 const clamp = (c: number) => Math.min(1, Math.max(0, c));
 const times = (m: number[][], v: number[]) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]) as Rgb;
+
+/** A color written `#rrggbb`, in sRGB. */
+export const hex = (text: string) => [1, 3, 5].map((i) => parseInt(text.slice(i, i + 2), 16) / 255) as Rgb;
 
 /** A color written `oklch(L C H)`, as the theme writes its colors, in sRGB. */
 export function oklch(text: string): Rgb {

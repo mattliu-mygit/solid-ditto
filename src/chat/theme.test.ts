@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { contrast as ratio, hex } from "../test/contrast";
 
 const css = readFileSync("src/chat/chat.css", "utf8");
 
@@ -10,17 +11,7 @@ function tokens(selectorStart: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/(--sc-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 }
 
-/** WCAG 2's relative luminance of a #rrggbb color. */
-function luminance(hex: string): number {
-  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const [r, g, b] = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
+const contrast = (a: string, b: string) => ratio(hex(a), hex(b));
 
 const THEMES = { light: tokens(":where(:root),"), dark: tokens(':where([data-theme="dark"])') };
 

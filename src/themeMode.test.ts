@@ -33,4 +33,25 @@ describe("applyTheme", () => {
     expect(changingWhileLaidOut).toBe(true);
     expect(root).not.toHaveAttribute("data-theme-changing");
   });
+
+  it("does nothing when the page is already in the mode, so a repeated theme message forces no layout", () => {
+    const root = document.documentElement;
+    applyTheme("dark");
+    let laidOut = false;
+    const layout = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(root, "offsetHeight", {
+      configurable: true,
+      get() {
+        laidOut = true;
+        return layout.get!.call(root);
+      },
+    });
+    try {
+      applyTheme("dark");
+    } finally {
+      delete (root as { offsetHeight?: number }).offsetHeight;
+    }
+    expect(laidOut).toBe(false);
+    expect(root).toHaveAttribute("data-theme", "dark");
+  });
 });
