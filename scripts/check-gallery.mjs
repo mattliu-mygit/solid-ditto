@@ -187,6 +187,47 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await search.press("Enter");
   const pickedText = await page.getByText("Palette pick: chat1").waitFor({ timeout: 2000 }).then(() => true, () => false);
   if (!pickedText) fail(`${name} core: Enter in the command palette didn't pick the matching item`);
+  // Markdown leaves no space below its last block, whatever kind it is or holds, so a short message
+  // gets no extra space at its bottom; the blocks above keep 12px between them (8px under a heading).
+  // The body is drawn as its own formatting context while measuring, so a margin that would collapse
+  // through its bottom shows as space between the body's last line and its edge.
+  const note = page.getByRole("textbox", { name: "Review note" });
+  const markdown = page.locator(".pt-markdown").first();
+  const spaceBelow = () =>
+    markdown.evaluate((body) => {
+      body.style.display = "flow-root";
+      const space = body.getBoundingClientRect().bottom - body.lastElementChild.getBoundingClientRect().bottom;
+      body.style.display = "";
+      return space;
+    });
+  const endings = {
+    "a code block": "Set `CACHE_TTL`:\n\n```go\nconst defaultTTL = 18 * time.Minute\n```",
+    "a paragraph": "The cache keeps entries for 18 minutes.",
+    "a heading": "Notes\n\n## Cache",
+    "a quote": "> The cache keeps entries.\n>\n> For 18 minutes.",
+    "a list": "- one\n- two",
+    "a loose list": "- one\n\n- two",
+    "a nested list": "- one\n  - two",
+    "a table": "| Key | Minutes |\n| --- | --- |\n| ttl | 18 |",
+  };
+  const spaced = [];
+  for (const [ending, text] of Object.entries(endings)) {
+    await note.fill(text);
+    const space = await spaceBelow();
+    if (space > 0.5) spaced.push(`${ending}: ${space}px`);
+  }
+  if (spaced.length) fail(`${name} core: Markdown leaves space below a body that ends in ${spaced.join("; ")}`);
+  const markdownMargins = () =>
+    markdown.evaluate((body) =>
+      [...body.children].map((block) => `${block.localName}${block.className ? `.${block.className}` : ""} ${getComputedStyle(block).marginBlockStart} ${getComputedStyle(block).marginBlockEnd}`).join(", "),
+    );
+  await note.fill("# Cache\n\nThe cache keeps entries for 18 minutes.\n\n- one\n- two\n\n> A quote.\n>\n> Two paragraphs.\n\n| Key | Minutes |\n| --- | --- |\n| ttl | 18 |\n\n```go\nconst defaultTTL = 18 * time.Minute\n```\n\nSet `CACHE_TTL` to change it.");
+  const longMargins = await markdownMargins();
+  const longExpected = "h1 0px 8px, p 0px 12px, ul 0px 12px, blockquote 0px 12px, div.pt-markdown-table 0px 12px, div.pt-code-block 0px 12px, p 0px 0px";
+  if (longMargins !== longExpected) fail(`${name} core: a long Markdown body's margins are ${longMargins}, not ${longExpected}`);
+  const quoteMargins = await markdown.locator("blockquote > p").evaluateAll((ps) => ps.map((p) => getComputedStyle(p).marginBlockEnd).join(", "));
+  if (quoteMargins !== "12px, 12px") fail(`${name} core: a quote's paragraphs in a body's middle have bottom margins ${quoteMargins}, not 12px, 12px`);
+  if (!spaced.length && longMargins === longExpected && quoteMargins === "12px, 12px") console.log(`ok ${name} core: no space below Markdown's last block, every kind; the blocks above keep theirs`);
   if (errors.length) fail(`${name} core page errors: ${errors.join("; ")}`);
   else console.log(`ok ${name} core: keyboard paths, no page errors`);
   await page.screenshot({ path: `${out}/ditto-core-gallery-${name}-dark.png`, fullPage: true });

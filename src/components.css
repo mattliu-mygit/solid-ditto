@@ -594,14 +594,6 @@
   overflow-wrap: anywhere;
 }
 
-.pt-markdown > :first-child {
-  margin-block-start: 0;
-}
-
-.pt-markdown > :last-child {
-  margin-block-end: 0;
-}
-
 .pt-markdown :is(p, ul, ol, blockquote, .pt-code-block, .pt-markdown-table) {
   margin-block: 0 var(--s-space-12);
 }
@@ -612,6 +604,20 @@
   font-weight: var(--s-heading-weight);
   letter-spacing: var(--s-heading-tracking);
   line-height: var(--s-leading-tight);
+}
+
+/* After the block margins above, which have the same specificity: a body's first block has no margin
+   above it. */
+.pt-markdown > :first-child {
+  margin-block-start: 0;
+}
+
+/* Nor any below its end: its last block has no bottom margin, and neither does the last block of a
+   quote or list item with nothing after it at any level, whose margin would collapse through to the
+   body's end. */
+.pt-markdown > :last-child,
+.pt-markdown :is(blockquote, li) > :last-child:not(.pt-markdown :not(:last-child) *) {
+  margin-block-end: 0;
 }
 
 .pt-markdown h1 {
