@@ -382,6 +382,15 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if ((await focusedName()) !== "claude-sonnet-5-5-medium × claude-opus-4-8-medium: 0.82 weighted kappa") fail(`${name} viz: the matrix's arrow keys left the lower triangle (focus on ${await focusedName()})`);
   await page.keyboard.press("Enter");
   if (!(await matrix.locator(".dt-details").textContent())?.includes("exact agreement 0.85")) fail(`${name} viz: Enter on a matrix cell didn't write its extra values`);
+  // The treemap is one Tab stop; ArrowRight moves to the nearest tile to the right and Enter picks it.
+  const diskMap = vizLight.getByRole("group", { name: "Disk map" });
+  await diskMap.locator(".dt-tile[tabindex='0']").focus();
+  if (!(await focusedName())?.startsWith("widgets/target, 150 GiB")) fail(`${name} viz: the treemap's Tab stop isn't its largest tile (focus on ${await focusedName()})`);
+  await page.keyboard.press("ArrowRight");
+  const tileName = await focusedName();
+  await page.keyboard.press("Enter");
+  const tilePicked = vizLight.locator("[data-treemap=light] .dt-tile[aria-current='true']");
+  if (!tileName || tileName.startsWith("widgets/target") || (await tilePicked.getAttribute("aria-label")) !== tileName) fail(`${name} viz: ArrowRight and Enter on the treemap didn't pick the next tile (focus on ${tileName})`);
   // A section folds to its answer on Enter and opens again; Enter on an outcome row writes its counts.
   const sectionFold = vizLight.getByRole("button", { name: /^Do the judges agree with each other\?/ }).first();
   await sectionFold.focus();

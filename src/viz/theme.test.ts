@@ -16,6 +16,7 @@ const THEMES = {
   light: { ...tokens(chat, ":where(:root),"), ...tokens(viz, ":where(:root),") },
   dark: { ...tokens(chat, ':where([data-theme="dark"])'), ...tokens(viz, ':where([data-theme="dark"])') },
 };
+const FILLS = ["--dt-fill-danger", "--dt-fill-warning", "--dt-fill-neutral", "--dt-fill-success"];
 const SERIES = Array.from({ length: 16 }, (_, i) => `--dt-series-${i + 1}`);
 const DARKEST = Number(/const DARKEST = (\d+);/.exec(readFileSync("src/viz/Heatmap.tsx", "utf8"))![1]) / 100;
 
@@ -23,7 +24,7 @@ describe("viz colors", () => {
   it("sets the same colors in light, dark, and the system's dark", () => {
     const light = tokens(viz, ":where(:root),");
     const dark = tokens(viz, ':where([data-theme="dark"])');
-    expect(Object.keys(light)).toEqual([...SERIES, "--dt-good", "--dt-bad", "--dt-warn", "--dt-neutral", "--dt-heat"]);
+    expect(Object.keys(light)).toEqual([...SERIES, "--dt-good", "--dt-bad", "--dt-warn", "--dt-neutral", "--dt-heat", ...FILLS, "--dt-fill-text"]);
     expect(Object.keys(dark)).toEqual(Object.keys(light));
     expect(tokens(viz, ':where(:root:not([data-theme="light"]))')).toEqual(dark);
     expect(new Set(SERIES.map((name) => light[name])).size).toBe(16);
@@ -43,6 +44,20 @@ describe("viz colors", () => {
         for (const background of ["--sc-bg", "--sc-surface"]) {
           expect({ token, background, ok: contrast(hex(theme[token]), hex(theme[background])) >= 4.5 }).toEqual({ token, background, ok: true });
         }
+    });
+
+    it(`keeps treemap labels at 4.5:1 or more on each fill and on a busy tile's lighter stripe in ${name}`, () => {
+      for (const token of FILLS) {
+        const fill = hex(theme[token]);
+        // A busy tile's stripes: the fill, and color-mix(in srgb, fill 50%, --sc-bg).
+        for (const [part, color] of [["fill", fill], ["stripe", over(fill, 0.5, hex(theme["--sc-bg"]))]] as const) {
+          expect({ token, part, ok: contrast(hex(theme["--dt-fill-text"]), color) >= 4.5 }).toEqual({ token, part, ok: true });
+        }
+      }
+    });
+
+    it(`keeps the four treemap fills apart from each other in ${name}`, () => {
+      expect(new Set(FILLS.map((token) => theme[token])).size).toBe(4);
     });
 
     it(`keeps heatmap text at 4.5:1 or more on the darkest cell in ${name}`, () => {

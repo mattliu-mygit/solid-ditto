@@ -3,10 +3,10 @@ import { createSignal, For, Show } from "solid-js";
 import "../src/styles.css";
 import "./gallery.css";
 import { Markdown } from "../src";
-import { validateView, ViewBlock, ViewFigure, type View } from "../src/viz";
+import { Treemap, validateView, ViewBlock, ViewFigure, type View } from "../src/viz";
 import { Study, studyOnly, Switcher, themes } from "./study";
 import { STUDY } from "./study-fixtures";
-import { agreement, agreementCounts, answers, bump, counts, edges, edgeValues, experiment, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, REPLY, scatter, section, series, strips, table } from "./viz-fixtures";
+import { agreement, agreementCounts, answers, bump, counts, diskMap, edges, edgeValues, experiment, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, REPLY, scatter, section, series, strips, table } from "./viz-fixtures";
 
 // The viz gallery: every view kind with the judge-ladder study's data, in a light and a dark theme,
 // an experiment drawn compact (as in chat) and full (as in a panel), and an agent's reply with
@@ -65,6 +65,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <p class="g-note" role="status">
         {picked() ? `Picked: ${picked()}` : "Nothing picked yet."}
       </p>
+      <DiskMap mode={props.mode} />
       <Section title="values at the axis ends, full and compact 430 pixels wide (a side panel)">
         <div class="g-edges" data-edges="">
           <For each={[edges, edgeValues, { ...edgeValues, title: "Pass rates at the axis ends, as boxes", data: { ...edgeValues.data, mode: "box" as const } }]}>
@@ -101,6 +102,31 @@ function Theme(props: { mode: "light" | "dark" }) {
       </Section>
       </Show>
     </div>
+  );
+}
+
+/** The treemap: a disk map with groups, a busy tile, a legend, and the picked tile marked. */
+function DiskMap(props: { mode: "light" | "dark" }) {
+  const [picked, setPicked] = createSignal<string | undefined>(undefined);
+  return (
+    <Section title="treemap: a disk map, area = size, click a tile to pick it">
+      <div data-treemap={props.mode}>
+        <Treemap
+          label="Disk map"
+          tiles={diskMap}
+          format={(gib) => `${Number(gib.toFixed(1))} GiB`}
+          selected={picked()}
+          onSelect={setPicked}
+          legend={[
+            { tone: "danger", label: "Can be deleted" },
+            { tone: "warning", label: "Check first" },
+            { tone: "neutral", label: "In use or not labeled" },
+            { tone: "success", label: "Freed" },
+          ]}
+        />
+      </div>
+      <p class="g-note">{picked() ? `Tile picked: ${picked()}` : "No tile picked yet."}</p>
+    </Section>
   );
 }
 

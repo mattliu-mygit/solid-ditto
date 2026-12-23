@@ -2,7 +2,7 @@
 // models each scored five canned drafts of known quality, best first, on closeness from 1 to 5.
 // The four judges docs/viz-design.md quotes keep their measured rung means and pairwise scores; the
 // other sixteen are invented around them.
-import type { BumpView, DistView, ExperimentView, HeatmapView, IntervalsView, ItemsView, LadderView, MetricDef, MetricValue, OutcomesView, RankingView, ScatterView, SectionView, SeriesView, TableView } from "../src/viz";
+import type { BumpView, DistView, ExperimentView, HeatmapView, IntervalsView, ItemsView, LadderView, MetricDef, MetricValue, OutcomesView, RankingView, ScatterView, SectionView, SeriesView, TableView, TreemapTile } from "../src/viz";
 
 export const RUNGS = ["verbatim", "paraphrase", "partial", "plausible", "offtopic"] as const;
 export const ITEMS = ["pr64911-r1", "pr64930-r2", "pr65002-r1", "pr65017-r3", "pr65120-r1"];
@@ -635,3 +635,31 @@ And per draft:
 { "ditto_view": 2, "kind": "pie", "title": "Share of ties", "summary": "opus-4-8 ties most often.", "data": {} }
 \`\`\`
 `;
+
+/** A disk map for the treemap: folders as groups of the items in them, colored by what can go. */
+export const diskMap: TreemapTile[] = [
+  {
+    id: "repos",
+    label: "repos",
+    value: 180,
+    children: [
+      { id: "widgets-target", label: "widgets/target", value: 150, tone: "danger", detail: "Can be deleted", busy: "Cleaning 41%" },
+      { id: "widgets-old", label: "widgets-old-branch", value: 7.9, tone: "warning", detail: "Check first" },
+      { id: "gadgets-node", label: "gadgets/node_modules", value: 3.1, tone: "danger", detail: "Can be deleted" },
+    ],
+  },
+  {
+    id: "home",
+    label: "home",
+    value: 158,
+    children: [
+      { id: "pictures", label: "Pictures", value: 90 },
+      { id: "uv", label: ".cache/uv", value: 20, tone: "danger", detail: "Can be deleted" },
+      { id: "sessions", label: ".codex/sessions", value: 6, tone: "warning", detail: "Check first" },
+      { id: "npm", label: ".npm/_cacache", value: 4.2, tone: "danger", detail: "Can be deleted" },
+      { id: "docs", label: "Documents", value: 31 },
+    ],
+  },
+  { id: "docker", label: "Docker volumes", value: 38, tone: "warning", detail: "Check first" },
+  { id: "freed", label: "Freed today", value: 12, tone: "success", detail: "Freed" },
+];

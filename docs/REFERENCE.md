@@ -638,8 +638,45 @@ everything. A compact view shows:
 dark; the item at index i takes color i mod 16, marker shape i mod 6 (circle, square, triangle,
 diamond, triangle down, cross), and its number. `--dt-good`, `--dt-bad`, `--dt-warn`, and
 `--dt-neutral` color tone words, 4.5:1 on the background and the surface; `--dt-heat` is the color
-heatmap cells mix toward. Set any of them on `:root` or an ancestor; they follow `data-theme` as the
+heatmap cells mix toward. `--dt-fill-danger`, `--dt-fill-warning`, `--dt-fill-neutral`, and
+`--dt-fill-success` are the treemap's fills, strong enough to stand apart from a white page (red
+`#fca5a5`, amber `#fcd34d`, gray `#d4d4d8`, green `#86efac` in light; deeper fills in dark), and
+`--dt-fill-text` the labels on them, 4.5:1 on each fill and on a busy tile's lighter stripes.
+Set any of them on `:root` or an ancestor; they follow `data-theme` as the
 `--sc-*` tokens do (`src/viz/theme.test.ts` checks the contrast).
+
+### Treemap
+
+`Treemap` is a component of its own, not a view kind: each tile's area is its `value`, its fill its
+`tone`, and a click, Enter, or Space on it calls `onSelect(id)`.
+
+```tsx
+import { Treemap } from "solid-ditto/viz";
+
+<Treemap label="Disk map" tiles={tiles} format={(gib) => `${gib} GiB`} selected={row()} onSelect={showRow}
+  legend={[{ tone: "danger", label: "Can be deleted" }, { tone: "warning", label: "Check first" }, { tone: "neutral", label: "In use or not labeled" }]} />
+```
+
+| `Treemap` prop | Default | |
+| --- | --- | --- |
+| `tiles` | required | `{ id, label, value, tone?, detail?, busy?, children? }`; a tile with a value of 0 or less isn't drawn |
+| `label` | required | the map's accessible name |
+| `format(value)` | the number | writes a value, such as "150 GiB" |
+| `onSelect(id)`, `selected` | | called for a picked tile; the tile marked current |
+| `height` | `210` | pixels; the width is the container's |
+| `legend` | | `{ tone, label }[]`: each tone's swatch beside its words, under the map |
+
+The layout is squarified (Bruls, Huizing, and van Wijk): the largest tiles first, each row of tiles
+kept as near square as it can be. Tiles sit 2 pixels apart, a tile writes its label, value, and
+`detail` (such as "Can be deleted") when it is at least 72 × 36 pixels, its label alone from 44 × 20,
+and nothing smaller; its accessible name always holds all of them ("widgets/target, 150 GiB, Can be
+deleted"). `tone` is `danger` (red), `warning` (amber), `neutral` (gray, the default), or `success`
+(green). A `busy` tile ("Cleaning 41%") is striped and shows those words in place of `detail`, and
+keeps its element and the focus while they change. A tile with `children` is a group, named by its
+label and value, with its label above them; its value sets its area, its children fill it in
+proportion to theirs, and what they leave is a plain gray block. One level of children is drawn.
+The map is one Tab stop: the arrow keys move to the nearest tile that way, Home and End to the
+largest and the smallest tile.
 
 ## Plugin page
 

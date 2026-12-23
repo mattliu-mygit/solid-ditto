@@ -5,7 +5,10 @@
    --dt-series-1 … 16: the categorical palette, each at 4.5:1 or more on --sc-bg, neighbors apart in
    hue and lightness; marker shapes and numbers go with them, so color is never the only key.
    --dt-good, --dt-bad, --dt-warn, --dt-neutral: tone words, always written beside the mark.
-   --dt-heat: the color heatmap cells mix toward. */
+   --dt-heat: the color heatmap cells mix toward.
+   --dt-fill-danger, -warning, -neutral, -success: the treemap's tile fills (red, amber, gray, green),
+   strong enough to stand apart from a white page; --dt-fill-text: the labels on them, 4.5:1 or more
+   on each fill and on a busy tile's lighter stripes. */
 
 :where(:root),
 :where([data-theme="light"]) {
@@ -30,6 +33,11 @@
   --dt-warn: #b45309;
   --dt-neutral: #52525b;
   --dt-heat: #2563eb;
+  --dt-fill-danger: #fca5a5;
+  --dt-fill-warning: #fcd34d;
+  --dt-fill-neutral: #d4d4d8;
+  --dt-fill-success: #86efac;
+  --dt-fill-text: #18181b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -55,6 +63,11 @@
     --dt-warn: #fb923c;
     --dt-neutral: #a1a1aa;
     --dt-heat: #60a5fa;
+    --dt-fill-danger: #991b1b;
+    --dt-fill-warning: #92400e;
+    --dt-fill-neutral: #52525b;
+    --dt-fill-success: #166534;
+    --dt-fill-text: #fafafa;
   }
 }
 
@@ -80,6 +93,11 @@
   --dt-warn: #fb923c;
   --dt-neutral: #a1a1aa;
   --dt-heat: #60a5fa;
+  --dt-fill-danger: #991b1b;
+  --dt-fill-warning: #92400e;
+  --dt-fill-neutral: #52525b;
+  --dt-fill-success: #166534;
+  --dt-fill-text: #fafafa;
 }
 
 /* The frame */
@@ -1268,4 +1286,143 @@
   font-size: var(--sc-size-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Treemap: tiles 2 pixels apart (each tile's 1 pixel border in the page's color), labels in
+   --dt-fill-text, a busy tile striped with its fill and a lighter mix of it. */
+
+.dt-treemap {
+  display: grid;
+  gap: var(--sc-space-2);
+  min-inline-size: 0;
+  color: var(--sc-text);
+  font-size: var(--sc-size-sm);
+}
+
+.dt-treemap-map {
+  position: relative;
+  overflow: hidden;
+  background: var(--sc-bg);
+}
+
+.dt-treemap-group {
+  position: absolute;
+}
+
+.dt-treemap-group-label {
+  position: absolute;
+  inset-inline: 4px;
+  inset-block-start: 1px;
+  overflow: hidden;
+  color: var(--sc-text-muted);
+  font-size: var(--sc-size-xs);
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dt-tile {
+  --dt-tile-fill: var(--dt-fill-neutral);
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  overflow: hidden;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--sc-bg);
+  border-radius: 0;
+  background: var(--dt-tile-fill);
+  color: var(--dt-fill-text);
+  font-size: var(--sc-size-xs);
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dt-treemap-rest {
+  position: absolute;
+  border: 1px solid var(--sc-bg);
+  background: var(--dt-fill-neutral);
+}
+
+.dt-tile[data-tone="danger"] {
+  --dt-tile-fill: var(--dt-fill-danger);
+}
+
+.dt-tile[data-tone="warning"] {
+  --dt-tile-fill: var(--dt-fill-warning);
+}
+
+.dt-tile[data-tone="success"] {
+  --dt-tile-fill: var(--dt-fill-success);
+}
+
+.dt-tile[data-busy] {
+  background: repeating-linear-gradient(135deg, var(--dt-tile-fill) 0 8px, color-mix(in srgb, var(--dt-tile-fill) 50%, var(--sc-bg)) 8px 16px);
+}
+
+.dt-tile[aria-current="true"] {
+  box-shadow: inset 0 0 0 2px var(--dt-fill-text);
+}
+
+.dt-tile:focus-visible {
+  z-index: 1;
+  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline-offset: 0;
+}
+
+.dt-tile-label,
+.dt-tile-meta {
+  max-inline-size: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dt-tile-label {
+  font-weight: var(--sc-weight-strong);
+}
+
+.dt-treemap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1) var(--sc-space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--sc-text-muted);
+  font-size: var(--sc-size-xs);
+  list-style: none;
+}
+
+.dt-treemap-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+
+.dt-treemap-swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  background: var(--dt-fill-neutral);
+}
+
+.dt-treemap-swatch[data-tone="danger"] {
+  background: var(--dt-fill-danger);
+}
+
+.dt-treemap-swatch[data-tone="warning"] {
+  background: var(--dt-fill-warning);
+}
+
+.dt-treemap-swatch[data-tone="success"] {
+  background: var(--dt-fill-success);
+}
+
+@media (forced-colors: active) {
+  .dt-tile {
+    border-color: CanvasText;
+  }
 }

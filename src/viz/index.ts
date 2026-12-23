@@ -54,3 +54,4 @@ export {
   type ViewKind,
 } from "./spec";
 export { ViewBlock, ViewFigure, type ViewBlockProps, type ViewFigureProps } from "./ViewFigure";
+export { Treemap, type TreemapProps, type TreemapTile, type TreemapTone } from "./Treemap";
