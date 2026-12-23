@@ -90,11 +90,27 @@ describe("AgentChat", () => {
     expect(await axeViolations()).toEqual([]);
 
     // A step written again under its id updates its element where it stands.
-    setState(chat([USER, step("s1", "Read notes.txt", "completed", "~/notes.txt"), step("s2", "Run du -sh ~/.cache", "completed"), ASSISTANT, step("s3", "Run rm -rf ~/.npm", "failed")]));
+    setState(chat([USER, step("s1", "Read notes.txt", "completed", "~/notes.txt"), step("s2", "Run du -sh ~/.cache", "completed"), ASSISTANT, step("s3", "Run rm -rf ~/.npm", "failed")], { status: "running" }));
     flush();
     expect(within(first).getAllByRole("listitem")[1]).toBe(items[1]);
     expect(items[1]).toHaveTextContent("Done");
     expect(items[1].querySelector(".sc-step-meta")).toBeNull();
+  });
+
+  it("folds a finished run of several steps behind one line, and keeps the run still going open", () => {
+    const steps = [step("s1", "Called list_items", "completed"), step("s2", "Called item_tree", "completed"), step("s3", "Run du -sh ~/.cache", "failed")];
+    const { setState } = setup(chat([USER, ...steps], { status: "running" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /3 steps/ })).toBeNull();
+    setState(chat([USER, ...steps, ASSISTANT, step("s4", "Called free_space", "completed")]));
+    flush();
+    const fold = screen.getByRole("button", { name: /3 steps · 1 failed/ });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    // A run of one step has nothing to fold.
+    expect(screen.getAllByRole("listitem").map((li) => li.querySelector(".sc-step-title")!.textContent)).toEqual(["Called free_space"]);
+    fireEvent.click(fold);
+    flush();
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
   });
 
   it("stops counting a step left running once its turn ends, keeping its status word, also while a later turn runs", () => {

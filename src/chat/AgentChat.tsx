@@ -157,8 +157,15 @@ function Conversation(props: AgentChatProps) {
     const kind = untrack(() => item().kind);
     if (kind === "steps") {
       const run = item as Accessor<StepRun>;
+      // A finished run of several steps folds behind one line; the run still going stays open.
+      const summary = () => {
+        const steps = run().steps;
+        if (steps.length < 2 || (busy() && steps.some((step) => current().has(step.id)))) return undefined;
+        const failed = steps.filter((step) => step.status === "failed").length;
+        return `${steps.length} steps${failed > 0 ? ` · ${failed} failed` : ""}`;
+      };
       return (
-        <Steps label="The agent's steps">
+        <Steps label="The agent's steps" summary={summary()}>
           <For each={run().steps} keyed={(step) => step.id}>
             {(step) => (
               <Step

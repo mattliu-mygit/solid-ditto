@@ -101,7 +101,8 @@ keystroke, and every element inside it with it. For history that loads older pag
 `thread={{ autoFollow: false, ref }}` and place the reading position with the Thread's handle.
 
 AgentChat draws `user` and `assistant` items as Messages; consecutive `step` items as one Steps
-list, each step updated in place as eevee-chat writes it again under its id; `approval` and
+list, each step updated in place as eevee-chat writes it again under its id, and a finished run of
+several steps folded behind one line ("6 steps · 1 failed") while the run still going stays open; `approval` and
 `question` as ApprovalCards that answer through `actions.answer`; `proposal` through
 `renderProposal`; `note` as a notice; and `ended` as nothing when completed, "Stopped." when
 interrupted, and an ErrorNotice when failed. A kind the page doesn't know draws nothing.
