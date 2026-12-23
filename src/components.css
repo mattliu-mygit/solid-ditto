@@ -835,3 +835,154 @@
   color: var(--s-text-muted);
   font-size: var(--s-size-sm);
 }
+
+/* SelectableList: a header row (the select-all checkbox, the caller's toolbar, the count, and the
+   action) over rows of a checkbox and the caller's content. Panels part by a border, not a fill. */
+.pt-selectable {
+  display: grid;
+  border: var(--s-border-thin) var(--s-border-style) var(--s-border-muted);
+  border-radius: var(--s-radius-md);
+  color: var(--s-text);
+  font-size: var(--s-size-sm);
+}
+
+.pt-selectable-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-space-8) var(--s-space-12);
+  padding: var(--s-space-8) var(--s-space-12);
+  border-block-end: var(--s-border-thin) var(--s-border-style) var(--s-border-muted);
+}
+
+.pt-selectable-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-space-8);
+}
+
+.pt-selectable-summary {
+  margin-inline-start: auto;
+  color: var(--s-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-selectable-check {
+  flex: none;
+  margin: 0;
+  accent-color: var(--s-primary);
+  cursor: pointer;
+}
+
+.pt-selectable-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pt-selectable-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-space-12);
+  padding: var(--s-space-8) var(--s-space-12);
+}
+
+.pt-selectable-row + .pt-selectable-row {
+  border-block-start: var(--s-border-thin) var(--s-border-style) var(--s-border-muted);
+}
+
+.pt-selectable-row[data-selected] {
+  background: var(--s-surface);
+}
+
+.pt-selectable-row[aria-current="true"] {
+  box-shadow: inset 3px 0 0 var(--s-primary);
+}
+
+.pt-selectable-content {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.pt-selectable-empty {
+  margin: 0;
+  padding: var(--s-space-12);
+  color: var(--s-text-secondary);
+}
+
+/* BulkProgress: the run's words, the current item, Stop, and a bar of the item's real progress; then
+   the summary, in plain text: a failure is a word, not a color. */
+/* No gap: the summary's status is on the page, empty, while the run goes, and takes no room. */
+.pt-bulk {
+  display: grid;
+  color: var(--s-text);
+  font-size: var(--s-size-sm);
+}
+
+.pt-bulk-head,
+.pt-bulk-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-space-4) var(--s-space-12);
+}
+
+.pt-bulk[data-done] .pt-bulk-end {
+  padding: var(--s-space-8) var(--s-space-12);
+  border: var(--s-border-thin) var(--s-border-style) var(--s-border-muted);
+  border-radius: var(--s-radius-md);
+}
+
+.pt-bulk-title {
+  font-weight: var(--s-weight-semibold);
+}
+
+.pt-bulk-item {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pt-bulk-detail {
+  color: var(--s-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-bulk-stop {
+  margin-inline-start: auto;
+}
+
+.pt-bulk-bar {
+  block-size: 4px;
+  margin-block-start: var(--s-space-8);
+  overflow: hidden;
+  border-radius: var(--s-radius-full);
+  background: var(--s-border-muted);
+}
+
+/* No reported progress: a still, striped track, never a fill that moves on its own. */
+.pt-bulk-bar[data-indeterminate] {
+  background: repeating-linear-gradient(135deg, var(--s-border-muted) 0 6px, var(--s-surface) 6px 12px);
+}
+
+.pt-bulk-fill {
+  display: block;
+  block-size: 100%;
+  background: var(--s-primary);
+}
+
+.pt-bulk-summary {
+  flex: 1;
+  margin: 0;
+}
+
+@media (forced-colors: active) {
+  .pt-bulk-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .pt-bulk-fill {
+    background: Highlight;
+  }
+}

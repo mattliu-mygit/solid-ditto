@@ -203,3 +203,21 @@
   color: var(--s-text-subtle);
   font-size: var(--s-size-xs);
 }
+
+.gallery-cleanup-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem 8rem;
+  gap: var(--s-space-12);
+  align-items: baseline;
+}
+
+.gallery-cleanup-row code {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gallery-bulk {
+  display: grid;
+  gap: var(--s-space-16);
+}

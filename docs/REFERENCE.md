@@ -97,6 +97,37 @@ Solid 2 components that read Sigil's `--s-*` variables and nothing else. Class n
   />
   ```
 
+- **`SelectableList`** draws rows with a checkbox each, your content beside it, and a header with
+  a checkbox for the rows shown, your `toolbar` (such as a filter), "2 selected · 156 GiB · 1 not
+  shown", and one primary action. You keep the selection, a `Set` of ids: pass it as `selected`,
+  and `onSelectedChange` gets a new Set on every change. The list never drops an id, so rows your
+  filter hides stay selected and count as "not shown" (the selected ids none of `items` has); remove
+  an id yourself once its item is gone. `total` is the selection's total in your words, after the
+  count; the action's button is off while nothing is selected, or with `actionDisabled`. The header
+  checkbox is checked when every shown row is selected, half-checked when some are, and selects or
+  clears only the shown rows. Each row's checkbox is named by the row's text, or by `rowLabel(item)`.
+  Space toggles the focused checkbox; a Shift-click or Shift+Space sets every row from the last one
+  toggled to this one the same way. Each row's `<li>` has `data-key` (its id), so a page can scroll
+  to it, and `current` marks one row, such as the one a treemap's tile points to.
+
+  ```tsx
+  const [selected, setSelected] = createSignal(new Set<string>());
+  <SelectableList label="Items to clean" items={shown()} itemId={(item) => item.id}
+    selected={selected()} onSelectedChange={setSelected} total={gib(selectedSize())}
+    actionLabel={`Clean ${selected().size} items`} onAction={confirmClean} toolbar={<Select label="Show" … />}>
+    {(item) => <><code>{item.path}</code> {gib(item.size)}</>}
+  </SelectableList>
+  ```
+
+- **`BulkProgress`** is the live row of a long bulk action: `title` ("Cleaning 1 of 2"), the current
+  `item`, a bar of `value` of `max` (default 1) with `detail` ("61 of 150 GiB freed") beside it and
+  as its value for screen readers, and Stop when you pass `onStop` ("Stopping…" and off with
+  `stopping`). It draws only the progress you pass: without `value` the bar is a still, striped
+  track, never a fill that moves on its own, and you keep `value` from going back. Pass `summary`
+  when the run ends: its words ("2 deleted · 1 failed: permission denied on …/target/debug")
+  replace the progress in a status element screen readers announce, and stay until Dismiss calls
+  `onDismiss`, where you clear it. A failure is a word in the summary, not a color.
+
 - **`Kbd`** draws a key or shortcut, such as ⌘↵ inside a button. **`formatElapsed(ms)`** gives
   "12 s" or "3 min 5 s".
 

@@ -223,6 +223,19 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await search.press("Enter");
   const pickedText = await page.getByText("Palette pick: chat1").waitFor({ timeout: 2000 }).then(() => true, () => false);
   if (!pickedText) fail(`${name} core: Enter in the command palette didn't pick the matching item`);
+  // SelectableList: Space unchecks a row; Shift+Space two rows down checks all three; a row a filter hides
+  // stays selected and is counted as not shown. BulkProgress: Dismiss takes the summary away.
+  const rows = page.getByRole("list", { name: "Items to clean" });
+  const count = page.locator(".pt-selectable-summary");
+  await rows.getByRole("checkbox", { name: /^repos\/widgets\/target/ }).press("Space");
+  await rows.getByRole("checkbox", { name: /^\.npm\/_cacache/ }).press("Shift+Space");
+  if ((await count.textContent()) !== "4 selected · 180.2 GiB · 1 not shown") fail(`${name} core: Space and Shift+Space on the list's rows didn't select them (${await count.textContent()})`);
+  await page.getByRole("combobox", { name: "Show" }).selectOption("Check first");
+  if ((await count.textContent()) !== "4 selected · 180.2 GiB · 3 not shown") fail(`${name} core: switching the filter changed the selection (${await count.textContent()})`);
+  const allShown = page.getByRole("checkbox", { name: "Select all shown" });
+  if (!(await allShown.evaluate((el) => el.indeterminate))) fail(`${name} core: the header checkbox isn't half-checked with some shown rows selected`);
+  await page.getByRole("button", { name: "Dismiss" }).press("Enter");
+  if (await page.getByText("2 deleted · 1 failed").count()) fail(`${name} core: Dismiss didn't take the summary away`);
   // Markdown leaves no space below its last block, whatever kind it is or holds, so a short message
   // gets no extra space at its bottom; the blocks above keep 12px between them (8px under a heading).
   // The body is drawn as its own formatting context while measuring, so a margin that would collapse

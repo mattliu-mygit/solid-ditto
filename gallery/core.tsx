@@ -4,6 +4,7 @@ import "../src/styles.css";
 import "./core.css";
 import {
   applyTheme,
+  BulkProgress,
   Button,
   Checkbox,
   CommandPalette,
@@ -18,6 +19,7 @@ import {
   Menu,
   NumberField,
   Select,
+  SelectableList,
   StatusDot,
   Tabs,
   Textarea,
@@ -247,6 +249,8 @@ function Gallery() {
         </section>
 
         <DecoratedDiff layout={layout()} />
+
+        <GalleryBulk />
       </main>
 
       <ConfirmDialog
@@ -265,6 +269,85 @@ function Gallery() {
   );
 }
 
+
+interface CleanupItem {
+  id: string;
+  path: string;
+  gib: number;
+  verdict: "Can be deleted" | "Check first";
+}
+
+const CLEANUP: CleanupItem[] = [
+  { id: "target", path: "repos/widgets/target", gib: 150, verdict: "Can be deleted" },
+  { id: "uv", path: ".cache/uv", gib: 20, verdict: "Can be deleted" },
+  { id: "npm", path: ".npm/_cacache", gib: 4.2, verdict: "Can be deleted" },
+  { id: "sessions", path: ".codex/sessions", gib: 6, verdict: "Check first" },
+  { id: "worktree", path: "repos/widgets-old-branch", gib: 7.9, verdict: "Check first" },
+];
+
+/**
+ * A selectable list over a filter, with the selection kept here so it survives the filter, and
+ * BulkProgress in each of its states: running, stopping, without reported progress, and its summary.
+ */
+function GalleryBulk() {
+  const [show, setShow] = createSignal<CleanupItem["verdict"]>("Can be deleted");
+  const [selected, setSelected] = createSignal(new Set(["target", "sessions"]));
+  const [pressed, setPressed] = createSignal(0);
+  const [summary, setSummary] = createSignal(true);
+  const gib = (value: number) => `${Number(value.toFixed(1))} GiB`;
+  const total = () => gib(CLEANUP.filter((item) => selected().has(item.id)).reduce((sum, item) => sum + item.gib, 0));
+  return (
+    <section class="gallery-section" aria-labelledby="bulk-heading">
+      <h2 id="bulk-heading">Selectable list and bulk progress</h2>
+      <SelectableList
+        label="Items to clean"
+        items={CLEANUP.filter((item) => item.verdict === show())}
+        itemId={(item) => item.id}
+        selected={selected()}
+        onSelectedChange={setSelected}
+        total={total()}
+        actionLabel={`Clean ${selected().size} ${selected().size === 1 ? "item" : "items"}`}
+        onAction={() => setPressed((n) => n + 1)}
+        toolbar={
+          <Select
+            label="Show"
+            value={show()}
+            onChange={(event) => setShow(event.currentTarget.value as CleanupItem["verdict"])}
+            options={[
+              { value: "Can be deleted", label: "Can be deleted" },
+              { value: "Check first", label: "Check first" },
+            ]}
+          />
+        }
+      >
+        {(item) => (
+          <div class="gallery-cleanup-row">
+            <code>{item.path}</code>
+            <span>{gib(item.gib)}</span>
+            <span>{item.verdict}</span>
+          </div>
+        )}
+      </SelectableList>
+      <p class="gallery-note">Clean pressed {pressed()} times. Shift-click a checkbox to set a range; switch Show and the checked rows stay checked.</p>
+      <div class="gallery-bulk">
+        <BulkProgress title="Cleaning 1 of 2" item="repos/widgets/target" value={61} max={150} detail="61 of 150 GiB freed" onStop={() => {}} />
+        <BulkProgress title="Cleaning 2 of 2" item=".cache/uv" value={12} max={20} detail="12 of 20 GiB freed" onStop={() => {}} stopping />
+        <BulkProgress title="Removing 1 of 1" item="docker volume pg-data" onStop={() => {}} />
+        <Show when={summary()} fallback={<Button onClick={() => setSummary(true)}>Show the summary again</Button>}>
+          <BulkProgress
+            title="Cleaning 3 of 3"
+            summary={
+              <>
+                2 deleted · 1 failed: permission denied on <code>…/target/debug</code>
+              </>
+            }
+            onDismiss={() => setSummary(false)}
+          />
+        </Show>
+      </div>
+    </section>
+  );
+}
 
 /** A growing text box, Markdown, a copy button, and a command palette that opens from a button. */
 function GalleryText() {
