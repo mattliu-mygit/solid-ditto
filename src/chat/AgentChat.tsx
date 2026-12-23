@@ -142,7 +142,9 @@ function Conversation(props: AgentChatProps) {
               <Step
                 title={step().title}
                 status={STEP_WORDS[step().status] ?? step().status}
-                tone={STEP_TONES[step().status] ?? "neutral"}
+                // A step can be left running when its turn ended before the agent reported its end. Once
+                // the chat is idle nothing will finish it, so it keeps its word but stops counting.
+                tone={step().status === "running" && !busy() ? "neutral" : (STEP_TONES[step().status] ?? "neutral")}
                 startedAt={step().started_at}
                 note={step().detail ?? undefined}
               />

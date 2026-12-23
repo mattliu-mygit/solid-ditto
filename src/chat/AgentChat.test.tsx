@@ -29,6 +29,10 @@ function chat(items: ChatItem[], more: Partial<ChatState> = {}): ChatState {
   return { format: 1, id: "c1", status: "idle", items, queue: [], queue_held: false, ...more };
 }
 
+function step(id: string, title: string, status: "pending" | "running" | "completed" | "failed", detail: string | null = null): ChatItem {
+  return { kind: "step", id, tool: "execute", title, detail, status, started_at: Date.now() - 4_000 };
+}
+
 /** Renders AgentChat over a state the test changes, with every action a spy. */
 function setup(initial: ChatState, props: Partial<AgentChatProps> = {}) {
   const [state, setState] = createSignal(initial);
@@ -62,15 +66,6 @@ describe("AgentChat", () => {
   });
 
   it("lists consecutive tool steps together, each with its status word, live seconds while running, and its detail, updating in place", async () => {
-    const step = (id: string, title: string, status: "pending" | "running" | "completed" | "failed", detail: string | null = null): ChatItem => ({
-      kind: "step",
-      id,
-      tool: "execute",
-      title,
-      detail,
-      status,
-      started_at: Date.now() - 4_000,
-    });
     const { setState } = setup(
       chat([USER, step("s1", "Read notes.txt", "completed", "~/notes.txt"), step("s2", "Run du -sh ~/.cache", "running"), ASSISTANT, step("s3", "Run rm -rf ~/.npm", "failed")], { status: "running" }),
     );
@@ -94,6 +89,19 @@ describe("AgentChat", () => {
     expect(within(first).getAllByRole("listitem")[1]).toBe(items[1]);
     expect(items[1]).toHaveTextContent("Done");
     expect(items[1].querySelector(".sc-step-meta")).toBeNull();
+  });
+
+  it("stops counting a step left running once the chat is idle, keeping its status word", () => {
+    const { setState } = setup(chat([USER, step("s1", "Run du -sh ~/.cache", "running")], { status: "running" }));
+    const item = screen.getByRole("listitem");
+    expect(item).toHaveAttribute("data-tone", "running");
+    expect(item.querySelector(".sc-step-meta")).toHaveTextContent(/\d s/);
+    // The turn ended before the agent reported the step's end, so eevee-chat keeps its last status.
+    setState(chat([USER, step("s1", "Run du -sh ~/.cache", "running"), { kind: "ended", id: "e1", reason: "interrupted", error: null }]));
+    flush();
+    expect(item).toHaveTextContent("Running");
+    expect(item).toHaveAttribute("data-tone", "neutral");
+    expect(item.querySelector(".sc-step-meta")).toBeNull();
   });
 
   it("says nothing for a completed turn, 'Stopped.' for an interrupted one, and the error for a failed one", () => {

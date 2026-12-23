@@ -95,12 +95,13 @@ export const AGENT_STATES: { title: string; name: string; state: ChatState; slot
     }),
   },
   {
-    title: "Stopped, the queue held",
+    title: "Stopped, a step left running, the queue held",
     name: "Stopped chat",
     state: chat({
       items: [
         ASKED,
         { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: false },
+        { kind: "step", id: "s1", tool: "execute", title: "Measure ~/.npm", detail: "du -sh ~/.npm", status: "running", started_at: Date.now() - 30_000 },
         { kind: "note", id: "n1", text: "The plugin stopped during this turn, so it stopped." },
         { kind: "ended", id: "e1", reason: "interrupted", error: null },
       ],
