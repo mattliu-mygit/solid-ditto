@@ -117,8 +117,8 @@ interface Placed {
  * A treemap: each tile's area is its value, its fill its tone, and a click, Enter, or Space on it
  * calls onSelect with its id. Tiles sit 2 pixels apart and write their label, value, and detail
  * when they are large enough; each tile's accessible name always holds them. The map is one Tab
- * stop: the arrow keys move to the nearest tile that way, Home and End to the largest and the
- * smallest. A busy tile is striped and shows its busy words, such as "Cleaning 41%".
+ * stop: the arrow keys move to the nearest tile that way, Home and End to the first and the last
+ * tile in reading order. A busy tile is striped and shows its busy words, such as "Cleaning 41%".
  */
 export function Treemap(props: TreemapProps) {
   const id = createUniqueId();

@@ -707,7 +707,7 @@ keeps its element and the focus while they change. A tile with `children` is a g
 label and value, with its label above them; its value sets its area, its children fill it in
 proportion to theirs, and what they leave is a plain gray block. One level of children is drawn.
 The map is one Tab stop: the arrow keys move to the nearest tile that way, Home and End to the
-largest and the smallest tile.
+first and the last tile in reading order.
 
 ## Plugin page
 
