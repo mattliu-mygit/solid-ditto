@@ -186,7 +186,7 @@ it typed.
 | Import | What |
 | --- | --- |
 | `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `Kbd`, `formatElapsed`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `tokens` |
-| `solid-ditto/chat` | `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`, `CodeBlock` |
+| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`, `CodeBlock` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `validateView`, `parseViewBlocks`, `AGENT_GUIDE`, `VIEW_FENCE`, `VIEW_KINDS`, `MAX_VIEW_BYTES`, and the view types |
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `PROTOCOL_VERSION`, the call limits, `ANSWER_TIMEOUT_MS`, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, the core controls' styles, the chat's `--sc-*` tokens and styles, and the charts' `--dt-*` colors and styles |

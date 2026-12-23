@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AgentChat } from "./AgentChat";
 import { ApprovalCard } from "./ApprovalCard";
 import { ChatView } from "./ChatView";
 import { CodeBlock } from "./CodeBlock";
@@ -49,6 +50,21 @@ describe("slots", () => {
         value=""
         onInput={noop}
         onSubmit={noop}
+      />
+    )],
+    ["AgentChat's renderText and renderProposal", 2, () => (
+      <AgentChat
+        state={{ format: 1, id: "c", status: "running", items: [{ kind: "assistant", id: "a", text: "t", streaming: true }, { kind: "proposal", id: "p", title: "t", body: "b", target: "x" }], queue: [], queue_held: false }}
+        actions={{ send: noop, steer: noop, stop: noop, answer: noop, queueEdit: noop, queueRemove: noop, queueResume: noop }}
+        renderText={() => <Slot />}
+        renderProposal={() => <Slot />}
+      />
+    )],
+    ["AgentChat's empty", 1, () => (
+      <AgentChat
+        state={{ format: 1, id: "c", status: "idle", items: [], queue: [], queue_held: false }}
+        actions={{ send: noop, steer: noop, stop: noop, answer: noop, queueEdit: noop, queueRemove: noop, queueResume: noop }}
+        empty={<Slot />}
       />
     )],
   ])("%s builds each slot once", (_name, slots, view) => {

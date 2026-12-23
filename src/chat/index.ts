@@ -1,6 +1,7 @@
 // solid-ditto/chat: plain Solid 2 components for an agent chat. Import "solid-ditto/styles.css"
 // once per page; restyle through the --sc-* variables. CopyButton, Kbd, and formatElapsed come
 // from "solid-ditto".
+export { AgentChat, type AgentChatActions, type AgentChatProps, type ChatItem, type ChatProposal, type ChatReply, type ChatState, type ChatStatus } from "./AgentChat";
 export { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard";
 export { ChatView, type ChatItemContext, type ChatViewProps, type ChatViewQueue, type ChatViewStatus, type ChatViewThread } from "./ChatView";
 export { CodeBlock, type CodeBlockProps } from "./CodeBlock";

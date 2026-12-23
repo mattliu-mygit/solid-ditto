@@ -142,6 +142,42 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await page.keyboard.press("Enter");
   if (await working.count()) fail(`${name}: Enter on Stop didn't stop Codex`);
   if ((await focusedName()) !== "Message to Codex") fail(`${name}: after Stop the focus didn't come back to the box (focus on ${await focusedName()})`);
+  // AgentChat: Esc in a running chat's box calls stop(); "2 requests waiting" moves the focus to the
+  // first request's first option, and Enter on it calls answer().
+  const agentEntry = (chatName) => light.locator("section.g-section", { has: page.locator(`[data-agent-chat="${chatName}"]`) });
+  const runningChat = agentEntry("Running chat");
+  await runningChat.getByRole("textbox", { name: "Message", exact: true }).press("Escape");
+  if ((await runningChat.locator(".g-note").textContent()) !== "Called stop()") fail(`${name}: Esc in AgentChat's box didn't call stop()`);
+  const needsYou = agentEntry("Chat that needs you");
+  await needsYou.getByRole("button", { name: "2 requests waiting" }).click();
+  if ((await focusedName()) !== "Deny") fail(`${name}: AgentChat's "2 requests waiting" didn't move the focus to the first request (focus on ${await focusedName()})`);
+  await page.keyboard.press("Enter");
+  if ((await needsYou.locator(".g-note").textContent()) !== 'Called answer("p1", {"option":"reject"})') fail(`${name}: Enter on an AgentChat approval's option didn't call answer()`);
+  // Tab reaches "Deny with guidance…" after the options; Enter opens its box, which takes the focus;
+  // "Deny and send" waits for text, then Enter on it calls answer() with the guidance.
+  for (let i = 0; i < 3; i++) await page.keyboard.press(tab);
+  if ((await focusedName()) !== "Deny with guidance…") fail(`${name}: Tab after an AgentChat approval's options didn't reach "Deny with guidance…" (focus on ${await focusedName()})`);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.closest("label")?.textContent === "What should the agent do instead?", null, { timeout: 2000 }).catch(() => fail(`${name}: AgentChat's guidance box didn't take the focus`));
+  const guideSend = needsYou.getByRole("button", { name: "Deny and send" });
+  if (!(await guideSend.isDisabled())) fail(`${name}: AgentChat's "Deny and send" is on while the guidance is empty`);
+  await page.keyboard.type("Skip caches you can't read");
+  await page.keyboard.press(tab);
+  await page.keyboard.press("Enter");
+  if ((await needsYou.locator(".g-note").textContent()) !== 'Called answer("p1", {"option":"reject","guidance":"Skip caches you can\'t read"})') fail(`${name}: Enter on "Deny and send" didn't call answer() with the guidance`);
+  // The open guidance box in both themes passes axe, once the fade-ins it set off (the thread's jump
+  // button, as the taller card scrolled the end out of view) have finished.
+  await page.getByRole("group", { name: "dark theme" }).locator('[data-agent-chat="Chat that needs you"]').getByRole("button", { name: "Deny with guidance…" }).click();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  const guideViolations = await page.evaluate(async () => {
+    const found = [];
+    for (const mode of ["light", "dark"]) {
+      const result = await window.axe.run({ include: [[`[data-theme="${mode}"] [data-agent-chat="Chat that needs you"]`]] }, { rules: { region: { enabled: false } } });
+      found.push(...result.violations.map((v) => `${mode} ${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`));
+    }
+    return found;
+  });
+  if (guideViolations.length) fail(`${name} axe, AgentChat's guidance box open: ${guideViolations.join("; ")}`);
   // Action labels keep their whole text.
   const action = light.getByRole("button", { name: "Add as draft comment on config.go:18" });
   const cut = await action.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

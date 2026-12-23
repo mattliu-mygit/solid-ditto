@@ -1,0 +1,400 @@
+import { createMemo, createSignal, createUniqueId, For, Show, untrack, type Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import type { Chat, Item, Status } from "./agentChat.gen";
+import { ApprovalCard } from "./ApprovalCard";
+import { ChatView } from "./ChatView";
+import { ErrorNotice } from "./ErrorNotice";
+import { Message } from "./Message";
+import { StreamingText } from "./StreamingText";
+
+/** An agent's chat as eevee-chat's read action returns it (its format 1). */
+export type ChatState = Chat;
+/** One thing said in the chat: the user's or the agent's message, an approval, a question, a proposal, a note, or a turn's end. */
+export type ChatItem = Item;
+/** Where the chat's turn is: idle, waiting, running, needs_you, or stopping. */
+export type ChatStatus = Status;
+type Kind<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
+/** A card the agent proposed, pointing at one of the page's own buttons by `target`. */
+export type ChatProposal = Kind<"proposal">;
+
+/**
+ * What the user answers an approval or a question with: an approval's option by its id, or a
+ * question's answers, one per question. `guidance` goes only with a `reject_once` option: it rejects
+ * the call once and sends the agent the user's text as its next message.
+ */
+export type ChatReply = { option: string; guidance?: string } | { answers: string[] };
+
+/**
+ * The plugin's actions AgentChat calls; each may return a promise, which AgentChat doesn't wait for.
+ * The page re-reads the chat when its plugin's state changes and passes the new state.
+ */
+export interface AgentChatActions {
+  /** Sends the user's message: an idle chat runs it; otherwise it joins the queue. */
+  send(text: string): void;
+  /** Runs a new message, or the queued message with this id, next, stopping the running turn for it. */
+  steer(message: { text: string } | { queued: string }): void;
+  /** Stops the turn; the queue then waits until the user resumes it. */
+  stop(): void;
+  /**
+   * Answers the approval or question `request` (its item's id). The plugin routes it to its
+   * confirmed action, which shows the user what the answer does before sending it.
+   */
+  answer(request: string, reply: ChatReply): void;
+  queueEdit(id: string, text: string): void;
+  queueRemove(id: string): void;
+  /** Lets a held queue go. */
+  queueResume(): void;
+}
+
+export interface AgentChatProps {
+  /** The chat the plugin's read action returned. A format other than 1 shows an error instead. */
+  state: ChatState;
+  actions: AgentChatActions;
+  /** Draws the agent's message text, such as with Markdown. Read text() in JSX, so a streaming message updates in place. Default: plain text. */
+  renderText?(text: Accessor<string>): JSX.Element;
+  /** Draws a proposal, such as a card with the page's button it points at. Default: a card with its title and body. */
+  renderProposal?(item: Accessor<ChatProposal>): JSX.Element;
+  /** In the conversation while there are no items. */
+  empty?: JSX.Element;
+  /** The heading level of the approvals', questions', and fallback proposals' titles. Default 4. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+  /** The composer's accessible name. Default "Message composer". */
+  label?: string;
+  /** The queue's accessible name. Default "Queued messages". */
+  queueLabel?: string;
+  class?: string;
+}
+
+/** The format AgentChat reads. */
+const FORMAT = 1;
+
+/** The working line's words for each status but idle. */
+const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", running: "Working…", needs_you: "Waiting for you", stopping: "Stopping…" };
+
+/**
+ * An agent's whole chat, drawn from eevee-chat's format: ChatView with each item as a Message,
+ * ApprovalCard, or ErrorNotice. It keeps only the draft and the queue editor; the actions it calls
+ * change the chat, and the page passes the chat it reads back. While a turn runs or waits, Enter
+ * steers, ⌘↵ queues, and Esc stops.
+ */
+export function AgentChat(props: AgentChatProps) {
+  return (
+    <Show
+      when={props.state.format === FORMAT}
+      fallback={
+        <ErrorNotice title="Can't show this chat:" class={props.class}>
+          {`it's in format ${props.state.format}, and this page reads format ${FORMAT}. Update the page.`}
+        </ErrorNotice>
+      }
+    >
+      <Conversation {...props} />
+    </Show>
+  );
+}
+
+function Conversation(props: AgentChatProps) {
+  const id = createUniqueId();
+  const [draft, setDraft] = createSignal("");
+  const [editing, setEditing] = createSignal<string | null>(null);
+  const status = () => props.state.status;
+  const busy = () => status() !== "idle";
+  const waiting = createMemo(() => props.state.items.filter((item) => (item.kind === "approval" || item.kind === "question") && item.status === "waiting").length);
+  const take = () => {
+    const text = draft().trim();
+    setDraft("");
+    return text;
+  };
+  const answer = (request: string, reply: ChatReply) => props.actions.answer(request, reply);
+  const jump = () => {
+    const card = document.getElementById(id)?.querySelector<HTMLElement>("[data-waiting]");
+    card?.scrollIntoView({ block: "center" });
+    card?.querySelector<HTMLElement>("button, input, textarea")?.focus({ preventScroll: true });
+  };
+
+  const entry = (item: Accessor<ChatItem>): JSX.Element => {
+    // An item's kind never changes, so it is read once.
+    const kind = untrack(() => item().kind);
+    if (kind === "user") {
+      const user = item as Accessor<Kind<"user">>;
+      return (
+        <Message role="user" time={user().at}>
+          <p class="sc-plain">{user().text}</p>
+        </Message>
+      );
+    }
+    if (kind === "assistant") {
+      const reply = item as Accessor<Kind<"assistant">>;
+      const renderText = untrack(() => props.renderText);
+      return (
+        <Message role="assistant">
+          <StreamingText streaming={reply().streaming}>{renderText ? renderText(() => reply().text) : <p class="sc-plain">{reply().text}</p>}</StreamingText>
+        </Message>
+      );
+    }
+    if (kind === "approval") return <Approval item={item as Accessor<Kind<"approval">>} answer={answer} headingLevel={props.headingLevel} />;
+    if (kind === "question") return <Questions item={item as Accessor<Kind<"question">>} answer={answer} headingLevel={props.headingLevel} />;
+    if (kind === "proposal") {
+      const proposal = item as Accessor<ChatProposal>;
+      const renderProposal = untrack(() => props.renderProposal);
+      return renderProposal ? (
+        renderProposal(proposal)
+      ) : (
+        <ApprovalCard title={proposal().title} source="Proposal" headingLevel={props.headingLevel}>
+          <p class="sc-plain">{proposal().body}</p>
+        </ApprovalCard>
+      );
+    }
+    if (kind === "note") {
+      const note = item as Accessor<Kind<"note">>;
+      return (
+        <Message role="system">
+          <p class="sc-plain">{note().text}</p>
+        </Message>
+      );
+    }
+    if (kind === "ended") {
+      // A turn that completed says nothing; its answer is above it.
+      const ended = item as Accessor<Kind<"ended">>;
+      return (
+        <Show when={ended().reason !== "completed"}>
+          <Show
+            when={ended().reason === "failed"}
+            fallback={
+              <Message role="system">
+                <p class="sc-plain">Stopped.</p>
+              </Message>
+            }
+          >
+            <ErrorNotice title="Failed:">{ended().error ?? "the agent's turn ended with an error."}</ErrorNotice>
+          </Show>
+        </Show>
+      );
+    }
+    // A kind a newer eevee-chat added, which this page doesn't know.
+    return null;
+  };
+
+  return (
+    <ChatView<ChatItem, string>
+      id={id}
+      class={props.class}
+      items={props.state.items}
+      itemKey={(item) => item.id}
+      renderItem={entry}
+      empty={props.empty}
+      status={{
+        label: WORKING[status()] ?? null,
+        attention: waiting() ? { text: waiting() === 1 ? "1 request waiting" : `${waiting()} requests waiting`, onJump: jump } : null,
+      }}
+      queue={{
+        items: props.state.queue,
+        label: props.queueLabel,
+        paused: props.state.queue_held ? "" : null,
+        pausedText: "Queue paused until you resume it",
+        onResume: () => props.actions.queueResume(),
+        onSendNow: (queued) => props.actions.steer({ queued }),
+        onRemove: (queued) => props.actions.queueRemove(queued),
+        editing: editing(),
+        onEdit: setEditing,
+        onSaveEdit: (queued, text) => {
+          props.actions.queueEdit(queued, text);
+          setEditing(null);
+        },
+        onCancelEdit: () => setEditing(null),
+      }}
+      value={draft()}
+      onInput={setDraft}
+      onSubmit={() => props.actions.send(take())}
+      running={busy()}
+      onSteer={() => props.actions.steer({ text: take() })}
+      onQueue={() => props.actions.send(take())}
+      onStop={busy() ? () => props.actions.stop() : undefined}
+      stopDisabled={status() === "stopping"}
+      label={props.label}
+    />
+  );
+}
+
+const CANCELLED = "Not answered, so the agent took it as denied.";
+
+/** What an approval or a question card takes. */
+interface CardProps<K extends "approval" | "question"> {
+  item: Accessor<Kind<K>>;
+  answer(request: string, reply: ChatReply): void;
+  headingLevel?: AgentChatProps["headingLevel"];
+}
+
+/**
+ * An approval: its options as buttons while it waits, then the option chosen. With a reject_once
+ * option, "<its label> with guidance…" swaps the buttons for a text box and "<its label> and send",
+ * which rejects the call once and sends the agent the text.
+ */
+function Approval(props: CardProps<"approval">) {
+  const [guiding, setGuiding] = createSignal(false);
+  const [guidance, setGuidance] = createSignal("");
+  let guideButton: HTMLButtonElement | undefined;
+  const approval = () => props.item();
+  const waiting = () => approval().status === "waiting";
+  const chosen = () => approval().options.find((option) => option.option_id === approval().answer)?.label ?? approval().answer;
+  const reject = () => approval().options.find((option) => option.kind === "reject_once");
+  // The reject_once option while its guidance box is open.
+  const editing = () => (waiting() && guiding() ? reject() : undefined);
+  const cancel = () => {
+    setGuiding(false);
+    requestAnimationFrame(() => guideButton?.focus());
+  };
+  return (
+    <ApprovalCard
+      title={approval().title}
+      headingLevel={props.headingLevel}
+      data-waiting={waiting() ? "" : undefined}
+      actions={
+        waiting() ? (
+          <Show
+            when={editing()}
+            fallback={
+              <>
+                <For each={approval().options} keyed={(option) => option.option_id}>
+                  {(option) => (
+                    <button
+                      type="button"
+                      class="sc-button"
+                      data-variant={option().kind === "allow_once" ? "primary" : undefined}
+                      onClick={() => props.answer(approval().id, { option: option().option_id })}
+                    >
+                      {option().label}
+                    </button>
+                  )}
+                </For>
+                <Show when={reject()}>
+                  {(option) => (
+                    <button type="button" class="sc-button" ref={(element: HTMLButtonElement) => (guideButton = element)} onClick={() => setGuiding(true)}>
+                      {option().label} with guidance…
+                    </button>
+                  )}
+                </Show>
+              </>
+            }
+          >
+            {(option) => (
+              <>
+                <button
+                  type="button"
+                  class="sc-button"
+                  data-variant="primary"
+                  disabled={!guidance().trim()}
+                  onClick={() => props.answer(approval().id, { option: option().option_id, guidance: guidance().trim() })}
+                >
+                  {option().label} and send
+                </button>
+                <button type="button" class="sc-button" onClick={cancel}>
+                  Cancel
+                </button>
+              </>
+            )}
+          </Show>
+        ) : undefined
+      }
+      status={approval().status === "answered" ? `Answered: ${chosen()}` : approval().status === "cancelled" ? CANCELLED : undefined}
+    >
+      <Show when={approval().detail}>{(detail) => <p class="sc-plain">{detail()}</p>}</Show>
+      <Show when={editing()}>
+        <label class="sc-question">
+          <span class="sc-approval-quiet">What should the agent do instead?</span>
+          <textarea
+            class="sc-composer-field"
+            rows={2}
+            value={guidance()}
+            ref={(element: HTMLTextAreaElement) => requestAnimationFrame(() => element.focus())}
+            onInput={(event) => setGuidance(event.currentTarget.value)}
+          />
+        </label>
+      </Show>
+    </ApprovalCard>
+  );
+}
+
+/**
+ * The agent's questions: a choice of its options, or a text box, for each, and Answer, while they
+ * wait; then each question with its answer. One answer per question, as eevee-chat sends them.
+ */
+function Questions(props: CardProps<"question">) {
+  const formId = createUniqueId();
+  const [answers, setAnswers] = createSignal<readonly string[]>([]);
+  const asked = () => props.item();
+  const single = () => asked().questions.length === 1;
+  const complete = () => asked().questions.every((_, i) => !!answers()[i]?.trim());
+  const set = (index: number, value: string) =>
+    setAnswers((all) => {
+      const next = [...all];
+      next[index] = value;
+      return next;
+    });
+  // An answer names an option by its id or its label; text answers are shown as written.
+  const shown = (index: number) => {
+    const given = asked().answers[index];
+    if (given === undefined) return "No answer";
+    return asked().questions[index]?.options.find((option) => option.option_id === given || option.label === given)?.label ?? given;
+  };
+  return (
+    <ApprovalCard
+      title={single() ? asked().questions[0].question : `${asked().questions.length} questions`}
+      headingLevel={props.headingLevel}
+      data-waiting={asked().status === "waiting" ? "" : undefined}
+      details={asked().status === "waiting" ? undefined : asked().questions.map((question, i) => ({ term: question.question, value: shown(i) }))}
+      actions={
+        asked().status === "waiting" ? (
+          <button type="submit" form={formId} class="sc-button" data-variant="primary" disabled={!complete()}>
+            Answer
+          </button>
+        ) : undefined
+      }
+      status={asked().status === "cancelled" ? CANCELLED : undefined}
+    >
+      <Show when={asked().status === "waiting"}>
+        <form
+          id={formId}
+          class="sc-questions"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (complete()) props.answer(asked().id, { answers: asked().questions.map((_, i) => answers()[i].trim()) });
+          }}
+        >
+          <For each={asked().questions} keyed={(question) => question.id}>
+            {(question, index) => (
+              <fieldset class="sc-question">
+                <legend class={{ "sc-visually-hidden": single() }}>{question().question}</legend>
+                <Show
+                  when={question().options.length > 0}
+                  fallback={
+                    <textarea
+                      class="sc-composer-field"
+                      aria-label={question().question}
+                      rows={2}
+                      value={answers()[index()] ?? ""}
+                      onInput={(event) => set(index(), event.currentTarget.value)}
+                    />
+                  }
+                >
+                  <For each={question().options} keyed={(option) => option.option_id}>
+                    {(option) => (
+                      <label class="sc-question-option">
+                        <input
+                          type="radio"
+                          name={`${formId}-${index()}`}
+                          checked={answers()[index()] === option().option_id}
+                          onChange={() => set(index(), option().option_id)}
+                        />
+                        {option().label}
+                      </label>
+                    )}
+                  </For>
+                </Show>
+              </fieldset>
+            )}
+          </For>
+        </form>
+      </Show>
+    </ApprovalCard>
+  );
+}

@@ -59,6 +59,13 @@ body {
   overflow: hidden;
 }
 
+.g-agent {
+  block-size: 420px;
+  border: 1px solid var(--sc-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
 .g-md p {
   margin: 0 0 8px;
 }

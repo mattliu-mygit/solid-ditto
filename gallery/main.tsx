@@ -1,6 +1,7 @@
 import { render, type JSX } from "@solidjs/web";
 import { createSignal, For, onSettled, Show, untrack, type Accessor } from "solid-js";
 import {
+  AgentChat,
   ApprovalCard,
   ChatView,
   CodeBlock,
@@ -16,6 +17,7 @@ import {
   StreamingText,
   Suggestions,
   Thread,
+  type AgentChatActions,
   type ChatItemContext,
   type QueueItem,
   type StepTone,
@@ -23,7 +25,7 @@ import {
 import { CopyButton, Kbd } from "../src";
 import "../src/styles.css";
 import "./gallery.css";
-import { ANSWER, CODEX_STREAM, GO, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
+import { AGENT_STATES, ANSWER, CODEX_STREAM, GO, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
 
 /** The gallery's stand-in for an app's Markdown: paragraphs, inline code, and fenced Go blocks. */
 function Markdown(props: { content: string }) {
@@ -287,6 +289,68 @@ function CodexChat(props: { mode: "light" | "dark" }) {
   );
 }
 
+/**
+ * AgentChat over one fixed state per entry. Its actions don't change the state, as a plugin's
+ * would once it read the chat again; each writes the call it got under the chat.
+ */
+function AgentChats() {
+  return (
+    <For each={AGENT_STATES}>
+      {(entry) => {
+        const [called, setCalled] = createSignal("");
+        const log =
+          (name: string) =>
+          (...args: unknown[]) =>
+            setCalled(`${name}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`);
+        const actions: AgentChatActions = {
+          send: log("send"),
+          steer: log("steer"),
+          stop: log("stop"),
+          answer: log("answer"),
+          queueEdit: log("queueEdit"),
+          queueRemove: log("queueRemove"),
+          queueResume: log("queueResume"),
+        };
+        return (
+          <Section title={`AgentChat: ${entry.title}`}>
+            <div class={entry.state.format === 1 ? "g-agent" : undefined} data-agent-chat={entry.name}>
+              <AgentChat
+                state={entry.state}
+                actions={actions}
+                renderText={(text) => <Markdown content={text()} />}
+                renderProposal={
+                  entry.slot
+                    ? (item) => (
+                        <ApprovalCard
+                          title={item().title}
+                          source="Suggested"
+                          headingLevel={3}
+                          actions={
+                            <button type="button" class="sc-button" data-variant="primary" onClick={() => setCalled(`the page's ${item().target} button`)}>
+                              Add to selection
+                            </button>
+                          }
+                        >
+                          <p class="sc-plain">{item().body}</p>
+                        </ApprovalCard>
+                      )
+                    : undefined
+                }
+                headingLevel={3}
+                label={entry.name}
+                queueLabel={`Queued in ${entry.name.toLowerCase()}`}
+              />
+            </div>
+            <p class="g-note" role="status">
+              {called() ? `Called ${called()}` : ""}
+            </p>
+          </Section>
+        );
+      }}
+    </For>
+  );
+}
+
 function Theme(props: { mode: "light" | "dark" }) {
   const [open, setOpen] = createSignal<string | null>("t2");
   const [picked, setPicked] = createSignal<string | null>(null);
@@ -300,6 +364,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <Section title="ChatView: Codex working, a request waiting, a queue; Enter steers, ⌘↵ queues, Esc stops">
         <CodexChat mode={props.mode} />
       </Section>
+      <AgentChats />
       <Section title="Tool steps, folded and open">
         <div class="g-card">
           <Steps label="Completed operations" summary="3 completed operations" note="Codex · Auth refactor" defaultOpen intro="Activity in the loaded history.">

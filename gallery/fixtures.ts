@@ -1,4 +1,6 @@
-// Invented data for the gallery: a review of a cache config change.
+// Invented data for the gallery: a review of a cache config change, and an agent chat about disk space.
+import type { ChatItem, ChatState } from "../src/chat";
+
 export const QUOTE = "const DefaultTTL = 18 * time.Minute";
 
 export const ANSWER = `It matches the upstream proxy's eviction window. \`DefaultTTL\` was 15 minutes until the proxy moved to 20; 18 keeps entries a little under the proxy's window so a stale entry never outlives it.
@@ -31,3 +33,95 @@ import "time"
 
 // DefaultTTL keeps entries under the upstream proxy's 20-minute window.
 const DefaultTTL = 18 * time.Minute`;
+
+// AgentChat's states, in eevee-chat's format 1.
+
+const ASKED: ChatItem = { kind: "user", id: "u1", text: "What takes the most space in my home folder?", at: Date.now() - 90_000 };
+const FOUND = "`~/Library/Caches` holds 14 GB and `~/.npm` 6 GB. Both refill on their own, so clearing them loses nothing but time.";
+const QUEUED = [
+  { id: "m1", text: "Then check ~/Downloads for installers" },
+  { id: "m2", text: "Sum it up in one table" },
+];
+const DU: ChatItem = {
+  kind: "approval",
+  id: "p1",
+  title: "Run du -sh ~/Library/Caches",
+  detail: "du -sh /Users/me/Library/Caches",
+  options: [
+    { option_id: "reject", label: "Deny", kind: "reject_once" },
+    { option_id: "always", label: "Always allow du", kind: "allow_always" },
+    { option_id: "allow", label: "Allow once", kind: "allow_once" },
+  ],
+  status: "waiting",
+  answer: null,
+};
+const chat = (more: Partial<ChatState>): ChatState => ({ format: 1, id: "c1", status: "idle", items: [], queue: [], queue_held: false, ...more });
+
+export const AGENT_STATES: { title: string; name: string; state: ChatState; slot?: boolean }[] = [
+  {
+    title: "Running, one message queued",
+    name: "Running chat",
+    state: chat({ status: "running", items: [ASKED, { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: true }], queue: QUEUED.slice(0, 1) }),
+  },
+  {
+    title: "Needs you: an approval and a question",
+    name: "Chat that needs you",
+    state: chat({
+      status: "needs_you",
+      items: [
+        ASKED,
+        DU,
+        {
+          kind: "question",
+          id: "q1",
+          questions: [
+            { id: "scope", question: "Which folders may I read?", options: [{ option_id: "home", label: "All of ~" }, { option_id: "library", label: "Only ~/Library" }], multiple: false },
+            { id: "keep", question: "Anything I should never suggest deleting?", options: [], multiple: false },
+          ],
+          status: "waiting",
+          answers: [],
+        },
+      ],
+    }),
+  },
+  {
+    title: "Stopped, the queue held",
+    name: "Stopped chat",
+    state: chat({
+      items: [
+        ASKED,
+        { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: false },
+        { kind: "note", id: "n1", text: "The plugin stopped during this turn, so it stopped." },
+        { kind: "ended", id: "e1", reason: "interrupted", error: null },
+      ],
+      queue: QUEUED,
+      queue_held: true,
+    }),
+  },
+  {
+    title: "Failed, after an answered approval and a proposal without a slot",
+    name: "Failed chat",
+    state: chat({
+      items: [
+        ASKED,
+        { ...DU, status: "answered", answer: "allow" },
+        { kind: "proposal", id: "r1", title: "Clear ~/.npm", body: "6 GB of package tarballs; npm downloads them again when a project needs them.", target: "npm-cache" },
+        { kind: "ended", id: "e1", reason: "failed", error: "the agent exited with status 1." },
+      ],
+    }),
+  },
+  {
+    title: "A proposal through the plugin's slot",
+    name: "Chat with a proposal",
+    slot: true,
+    state: chat({
+      items: [
+        ASKED,
+        { kind: "assistant", id: "a1", text: FOUND, streaming: false },
+        { kind: "proposal", id: "r1", title: "Add 2 folders to the selection", body: "~/Library/Caches and ~/.npm: 20 GB that refill on their own.", target: "selection" },
+        { kind: "ended", id: "e1", reason: "completed", error: null },
+      ],
+    }),
+  },
+  { title: "Format 2, which this page doesn't read", name: "Newer chat", state: { ...chat({ items: [ASKED] }), format: 2 } },
+];

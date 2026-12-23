@@ -1,0 +1,253 @@
+import { fireEvent, screen, within } from "@testing-library/dom";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createSignal, flush } from "solid-js";
+import { describe, expect, it, vi } from "vitest";
+import { AgentChat, type AgentChatActions, type AgentChatProps, type ChatItem, type ChatState, type ChatStatus } from "./AgentChat";
+import { axeViolations, render } from "../test/render";
+
+const USER: ChatItem = { kind: "user", id: "u1", text: "Which folders hold caches?", at: Date.UTC(2026, 0, 5, 15, 12) };
+const ASSISTANT: ChatItem = { kind: "assistant", id: "a1", text: "Three of them:\n~/.cache", streaming: false };
+const APPROVAL: ChatItem = {
+  kind: "approval",
+  id: "p1",
+  title: "Run du -sh ~/.cache",
+  detail: "du -sh /Users/me/.cache",
+  options: [
+    { option_id: "reject", label: "Deny", kind: "reject_once" },
+    { option_id: "allow", label: "Allow once", kind: "allow_once" },
+  ],
+  status: "waiting",
+  answer: null,
+};
+const WHICH = { id: "which", question: "Which folder first?", options: [{ option_id: "cache", label: "~/.cache" }, { option_id: "tmp", label: "/tmp" }], multiple: false };
+const KEEP = { id: "keep", question: "Anything to keep?", options: [], multiple: false };
+const QUESTION: ChatItem = { kind: "question", id: "q1", questions: [WHICH, KEEP], status: "waiting", answers: [] };
+
+/** A chat in format 1 with these items, as a plugin's read action returns it. */
+function chat(items: ChatItem[], more: Partial<ChatState> = {}): ChatState {
+  return { format: 1, id: "c1", status: "idle", items, queue: [], queue_held: false, ...more };
+}
+
+/** Renders AgentChat over a state the test changes, with every action a spy. */
+function setup(initial: ChatState, props: Partial<AgentChatProps> = {}) {
+  const [state, setState] = createSignal(initial);
+  const actions = { send: vi.fn(), steer: vi.fn(), stop: vi.fn(), answer: vi.fn(), queueEdit: vi.fn(), queueRemove: vi.fn(), queueResume: vi.fn() } satisfies AgentChatActions;
+  render(() => <AgentChat state={state()} actions={actions} {...props} />);
+  const box = screen.getByRole("textbox", { name: "Message" });
+  const type = (value: string) => {
+    fireEvent.input(box, { target: { value } });
+    flush();
+  };
+  return { actions, box, type, setState };
+}
+
+describe("AgentChat", () => {
+  it("draws the user's message, the agent's through renderText, streaming in place, and a note", async () => {
+    const { setState } = setup(chat([USER, { ...ASSISTANT, streaming: true }, { kind: "note", id: "n1", text: "The plugin stopped during this turn, so it stopped." }]), {
+      renderText: (text) => <p class="sc-plain" data-rendered>{text()}</p>,
+    });
+    expect(screen.getByRole("article", { name: "Your message" })).toHaveTextContent("Which folders hold caches?");
+    const reply = screen.getByRole("article", { name: "Assistant message" });
+    const text = reply.querySelector("[data-rendered]")!;
+    expect(text.textContent).toBe("Three of them:\n~/.cache");
+    expect(reply.querySelector(".sc-streaming")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("article", { name: "Notice" })).toHaveTextContent("The plugin stopped during this turn");
+    setState(chat([USER, { ...ASSISTANT, text: "Three of them:\n~/.cache\n~/Library/Caches" }]));
+    flush();
+    expect(reply.querySelector("[data-rendered]")).toBe(text);
+    expect(text.textContent).toBe("Three of them:\n~/.cache\n~/Library/Caches");
+    expect(reply.querySelector(".sc-streaming")).toHaveAttribute("aria-busy", "false");
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("says nothing for a completed turn, 'Stopped.' for an interrupted one, and the error for a failed one", () => {
+    setup(
+      chat([
+        USER,
+        { kind: "ended", id: "e1", reason: "completed", error: null },
+        { kind: "ended", id: "e2", reason: "interrupted", error: null },
+        { kind: "ended", id: "e3", reason: "failed", error: "codex exited with status 1" },
+      ]),
+    );
+    expect(screen.getAllByRole("article", { name: "Notice" }).map((notice) => notice.textContent)).toEqual(["Stopped."]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed: codex exited with status 1");
+  });
+
+  it("offers a waiting approval's options, answers with the chosen one, and then says what was chosen or that nobody answered", async () => {
+    const { actions, setState } = setup(chat([USER, APPROVAL], { status: "needs_you" }));
+    const card = screen.getByRole("article", { name: "Run du -sh ~/.cache" });
+    expect(card).toHaveTextContent("du -sh /Users/me/.cache");
+    expect(within(card).getByRole("button", { name: "Allow once" })).toHaveAttribute("data-variant", "primary");
+    expect(await axeViolations()).toEqual([]);
+    fireEvent.click(within(card).getByRole("button", { name: "Allow once" }));
+    expect(actions.answer).toHaveBeenCalledWith("p1", { option: "allow" });
+    // The answer goes through the plugin's confirmed action; until the host takes it, the card still waits.
+    expect(within(card).getByRole("button", { name: "Deny" })).toBeEnabled();
+    setState(chat([USER, { ...APPROVAL, status: "answered", answer: "allow" }], { status: "running" }));
+    flush();
+    expect(within(card).queryByRole("button")).toBeNull();
+    expect(within(card).getByRole("status")).toHaveTextContent("Answered: Allow once");
+    setState(chat([USER, { ...APPROVAL, status: "cancelled" }]));
+    flush();
+    expect(within(card).getByRole("status")).toHaveTextContent("Not answered, so the agent took it as denied.");
+  });
+
+  it("rejects with guidance: a text box for it, the reject_once option and the trimmed text, and Cancel back to the options", async () => {
+    const { actions } = setup(chat([USER, APPROVAL], { status: "needs_you" }));
+    const card = screen.getByRole("article", { name: "Run du -sh ~/.cache" });
+    fireEvent.click(within(card).getByRole("button", { name: "Deny with guidance…" }));
+    flush();
+    expect(within(card).queryByRole("button", { name: "Allow once" })).toBeNull();
+    const send = within(card).getByRole("button", { name: "Deny and send" });
+    const box = within(card).getByRole("textbox", { name: "What should the agent do instead?" });
+    expect(send).toBeDisabled();
+    fireEvent.input(box, { target: { value: "   " } });
+    flush();
+    expect(send).toBeDisabled();
+    fireEvent.input(box, { target: { value: " Use du -d 1 instead " } });
+    flush();
+    expect(await axeViolations()).toEqual([]);
+    fireEvent.click(send);
+    expect(actions.answer).toHaveBeenCalledWith("p1", { option: "reject", guidance: "Use du -d 1 instead" });
+    fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    flush();
+    expect(within(card).queryByRole("textbox")).toBeNull();
+    expect(within(card).getByRole("button", { name: "Allow once" })).toBeInTheDocument();
+  });
+
+  it("offers no guidance without a reject_once option", () => {
+    setup(chat([{ ...APPROVAL, options: [{ option_id: "allow", label: "Allow once", kind: "allow_once" }, { option_id: "never", label: "Always deny", kind: "reject_always" }] }], { status: "needs_you" }));
+    const card = screen.getByRole("article", { name: "Run du -sh ~/.cache" });
+    expect(within(card).getAllByRole("button").map((button) => button.textContent)).toEqual(["Allow once", "Always deny"]);
+  });
+
+  it("asks each question with its options or a text box, answers them all at once, then shows each answer", async () => {
+    const { actions, setState } = setup(chat([USER, QUESTION], { status: "needs_you" }));
+    const card = screen.getByRole("article", { name: "2 questions" });
+    const answer = within(card).getByRole("button", { name: "Answer" });
+    expect(answer).toBeDisabled();
+    fireEvent.click(within(card).getByRole("radio", { name: "/tmp" }));
+    flush();
+    expect(answer).toBeDisabled();
+    fireEvent.input(within(card).getByRole("textbox", { name: "Anything to keep?" }), { target: { value: " The npm cache " } });
+    flush();
+    expect(await axeViolations()).toEqual([]);
+    fireEvent.click(answer);
+    expect(actions.answer).toHaveBeenCalledWith("q1", { answers: ["tmp", "The npm cache"] });
+    setState(chat([USER, { ...QUESTION, status: "answered", answers: ["tmp", "The npm cache"] }]));
+    flush();
+    expect(within(card).queryByRole("radio")).toBeNull();
+    expect(within(card).getAllByRole("definition").map((value) => value.textContent)).toEqual(["/tmp", "The npm cache"]);
+  });
+
+  it("titles a single question by its text and says when a question went unanswered", () => {
+    setup(chat([{ ...QUESTION, questions: [WHICH], status: "cancelled" }]));
+    const card = screen.getByRole("article", { name: "Which folder first?" });
+    expect(within(card).getByRole("definition")).toHaveTextContent("No answer");
+    expect(within(card).getByRole("status")).toHaveTextContent("Not answered, so the agent took it as denied.");
+  });
+
+  it("draws a proposal as a plain card without renderProposal", () => {
+    const proposal: ChatItem = { kind: "proposal", id: "r1", title: "Add 3 folders", body: "They hold 2 GB of caches.", target: "selection" };
+    setup(chat([proposal]));
+    expect(screen.getByRole("article", { name: "Add 3 folders" })).toHaveTextContent("ProposalAdd 3 foldersThey hold 2 GB of caches.");
+  });
+
+  it("hands renderProposal the proposal", () => {
+    const proposal: ChatItem = { kind: "proposal", id: "r1", title: "Add 3 folders", body: "They hold 2 GB of caches.", target: "selection" };
+    setup(chat([proposal]), { renderProposal: (item) => <button type="button" data-target={item().target}>{item().title}</button> });
+    expect(screen.getByRole("button", { name: "Add 3 folders" })).toHaveAttribute("data-target", "selection");
+  });
+
+  it("while idle, sends with Enter, and has no working line or Stop", () => {
+    const { actions, box, type } = setup(chat([USER]));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    type("  Check ~/Library too ");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(actions.send).toHaveBeenCalledWith("Check ~/Library too");
+    flush();
+    expect(box).toHaveValue("");
+  });
+
+  it.each<[ChatStatus, string]>([
+    ["waiting", "Starting…"],
+    ["running", "Working…"],
+    ["needs_you", "Waiting for you"],
+  ])("while %s, says %s; Enter steers, ⌘↵ queues, and Esc stops", (status, words) => {
+    const { actions, box, type } = setup(chat([USER], { status }));
+    expect(screen.getByRole("status")).toHaveTextContent(words);
+    type("Skip ~/Downloads");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(actions.steer).toHaveBeenCalledWith({ text: "Skip ~/Downloads" });
+    type("Then sum it up");
+    fireEvent.keyDown(box, { key: "Enter", metaKey: true });
+    expect(actions.send).toHaveBeenCalledWith("Then sum it up");
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(actions.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("while stopping, says so and turns Stop off", () => {
+    const { actions, box } = setup(chat([USER], { status: "stopping" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Stopping…");
+    expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(actions.stop).not.toHaveBeenCalled();
+  });
+
+  it("points at the requests waiting, and the button moves the focus to the first", () => {
+    setup(chat([USER, APPROVAL, QUESTION], { status: "needs_you" }));
+    Element.prototype.scrollIntoView ??= () => {};
+    fireEvent.click(screen.getByRole("button", { name: "2 requests waiting" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Deny" }));
+  });
+
+  it("shows the queue with Send now, Edit, and Remove, and a held queue with Resume", async () => {
+    const { actions, setState } = setup(chat([USER], { status: "running", queue: [{ id: "m1", text: "Then sum it up" }] }));
+    const queue = screen.getByRole("region", { name: "Queued messages" });
+    expect(within(queue).queryByText(/Queue paused/)).toBeNull();
+    fireEvent.click(within(queue).getByRole("button", { name: "Send now" }));
+    expect(actions.steer).toHaveBeenCalledWith({ queued: "m1" });
+    fireEvent.click(within(queue).getByRole("button", { name: "Remove" }));
+    expect(actions.queueRemove).toHaveBeenCalledWith("m1");
+    fireEvent.click(within(queue).getByRole("button", { name: "Edit" }));
+    flush();
+    fireEvent.input(within(queue).getByRole("textbox", { name: "Queued message" }), { target: { value: "Then sum it up in GB" } });
+    flush();
+    fireEvent.click(within(queue).getByRole("button", { name: /Save/ }));
+    flush();
+    expect(actions.queueEdit).toHaveBeenCalledWith("m1", "Then sum it up in GB");
+    expect(within(queue).queryByRole("textbox")).toBeNull();
+    setState(chat([USER, { kind: "ended", id: "e1", reason: "interrupted", error: null }], { queue: [{ id: "m1", text: "Then sum it up" }], queue_held: true }));
+    flush();
+    expect(within(queue).getByText(/Queue paused until you resume it/)).toBeInTheDocument();
+    fireEvent.click(within(queue).getByRole("button", { name: "Resume" }));
+    expect(actions.queueResume).toHaveBeenCalledTimes(1);
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("shows the empty slot without items", () => {
+    setup(chat([]), { empty: <p>Ask what takes the space.</p> });
+    expect(screen.getByRole("log", { name: "Conversation" })).toHaveTextContent("Ask what takes the space.");
+  });
+
+  it("refuses a format it doesn't read with an error, instead of misreading it", () => {
+    const actions = { send: vi.fn(), steer: vi.fn(), stop: vi.fn(), answer: vi.fn(), queueEdit: vi.fn(), queueRemove: vi.fn(), queueResume: vi.fn() };
+    render(() => <AgentChat state={{ ...chat([USER]), format: 2 }} actions={actions} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Can't show this chat: it's in format 2, and this page reads format 1. Update the page.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("agentChat.gen.ts", () => {
+  // scripts/sync-chat-format.mjs copies eevee-chat's bindings at a commit under a header naming it
+  // and the copied text's SHA-256; an edit by hand changes the text, not the SHA-256.
+  it("is eevee-chat's chat-format.ts as copied at the commit its header names", () => {
+    const [commit, from, sha, ...rest] = readFileSync("src/chat/agentChat.gen.ts", "utf8").split("\n");
+    expect(commit).toMatch(/^\/\/ Copied from eevee's crates\/eevee-chat\/bindings\/chat-format\.ts at commit [0-9a-f]{40}$/);
+    expect(from).toBe("// (github.com/mattliu-mygit/rust-eevee) by scripts/sync-chat-format.mjs; don't edit.");
+    const recorded = /^\/\/ SHA-256 of the copied text below: ([0-9a-f]{64})$/.exec(sha)?.[1];
+    expect(createHash("sha256").update(rest.join("\n")).digest("hex")).toBe(recorded);
+  });
+});

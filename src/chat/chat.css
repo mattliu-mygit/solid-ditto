@@ -846,6 +846,45 @@
   margin: 0;
 }
 
+/* AgentChat's questions: a choice of options, or a text box, for each */
+
+.sc-questions {
+  display: grid;
+  gap: var(--sc-space-3);
+}
+
+.sc-question {
+  display: grid;
+  gap: var(--sc-space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sc-question legend {
+  margin-block-end: var(--sc-space-1);
+  padding: 0;
+  font-size: var(--sc-size-sm);
+}
+
+.sc-question-option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sc-space-2);
+  font-size: var(--sc-size-sm);
+}
+
+.sc-question-option input {
+  margin: 0;
+  accent-color: var(--sc-accent);
+}
+
+.sc-question-option input:focus-visible {
+  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
 /* CodeBlock, whose Copy is the core CopyButton drawn with the chat's tokens */
 
 .sc-code {

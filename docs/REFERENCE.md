@@ -116,9 +116,52 @@ ChatView, which puts them together. No markdown or code highlighting inside: pas
 
 Most components take `class` and pass `id`, `data-*`, and `aria-*` props to their root element. The
 exceptions: Thread passes them to its scroller and `class` to the box around it; Composer and ChatView
-take only `class` and `id` (ChatView's other props go to its parts). Labels are props with English
-defaults, except the Queue's own buttons (Send now, Edit, Remove, Resume, Clear, Save, Cancel),
-which are fixed English. `CodeBlock`'s Copy is the core `CopyButton`, drawn with the `--sc-*` tokens.
+take only `class` and `id` (ChatView's other props go to its parts), and AgentChat only `class`.
+Labels are props with English defaults, except the Queue's own buttons (Send now, Edit, Remove,
+Resume, Clear, Save, Cancel) and AgentChat's words (its working line, Answer, the guidance box's
+words, and the cards' statuses), which are fixed English. `CodeBlock`'s Copy is the core `CopyButton`, drawn with the `--sc-*` tokens.
+
+#### AgentChat
+
+A ready-made chat for an agent run by [eevee-chat](https://github.com/mattliu-mygit/rust-eevee):
+it draws the chat that eevee-chat's read action returns (`ChatState`, its format 1) with ChatView,
+and calls the plugin's actions when the user acts. It keeps only the draft and the queue editor;
+the page passes the chat it reads again after each change.
+
+```tsx
+<AgentChat
+  state={chat()}
+  actions={{ send, steer, stop, answer, queueEdit, queueRemove, queueResume }}
+  renderText={(text) => <Markdown content={text()} />}
+  renderProposal={(item) => <SuggestedCard proposal={item()} />}
+  empty={<EmptyState title="What takes the space?" />}
+/>
+```
+
+| Prop | Default | |
+| --- | --- | --- |
+| `state` | required | the chat, in format 1. Any other `format` shows an ErrorNotice instead of a misread chat |
+| `actions` | required | `send(text)`, `steer({ text } \| { queued: id })`, `stop()`, `answer(request, { option, guidance? } \| { answers })`, `queueEdit(id, text)`, `queueRemove(id)`, `queueResume()`. AgentChat confirms nothing: `answer` goes to the plugin's confirmed action, and the card waits until the chat says it was answered |
+| `renderText(text)` | plain text | the agent's message text, such as Markdown; read `text()` in JSX so a streaming message updates in place |
+| `renderProposal(item)` | a card with the title and body | a proposal, such as a card with the page's button its `target` names |
+| `empty` | | in the conversation while there are no items |
+| `headingLevel` | `4` | of the approval, question, and fallback proposal cards' titles |
+| `label`, `queueLabel` | `"Message composer"`, `"Queued messages"` | the composer's and the queue's accessible names |
+
+Each item kind draws as: `user` and `assistant` a Message; `approval` an ApprovalCard with an
+option button each while it waits, then the option chosen (with a `reject_once` option, "Deny with
+guidance…", named by that option's label, opens a text box and "Deny and send", which answers
+`{ option, guidance }`: eevee-chat rejects the call once and sends the text as the user's next
+message, so the card shows only the option chosen); `question` an ApprovalCard with a choice
+of options or a text box per question and Answer, then each answer; `proposal` through
+`renderProposal`; `note` a notice; `ended` nothing when completed, "Stopped." when interrupted, and
+an ErrorNotice when failed. A kind the page doesn't know draws nothing. While the status isn't
+`idle`, the working line says Starting…, Working…, Waiting for you (with a button to the waiting
+requests), or Stopping…, and Enter steers, ⌘↵ queues, and Esc stops. A held queue shows Resume.
+
+`src/chat/agentChat.gen.ts` is eevee-chat's `bindings/chat-format.ts`, copied at the eevee commit
+its header names by `node scripts/sync-chat-format.mjs <eevee checkout>`; a test fails when the
+copy was edited by hand. A format change is released in eevee-chat and Ditto together.
 
 #### ChatView
 
