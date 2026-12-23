@@ -81,6 +81,11 @@ function Theme(props: { mode: "light" | "dark" }) {
           </For>
         </div>
       </Section>
+      <Section title="series over time, compact and 120 pixels tall (chartHeight), as on a summary card">
+        <div data-chart-height="">
+          <ViewFigure view={{ ...freeSpace, title: "Free space since the first scan, 120 pixels tall" }} chartHeight={120} />
+        </div>
+      </Section>
       <Section title="experiment of sections: one answer per question, compact 430 pixels wide (a side panel) and full">
         <div class="g-edges" data-answers="">
           <ViewFigure view={answers} mode="full" remember={`gallery.${props.mode}.answers-full`} />

@@ -52,6 +52,13 @@ export interface ViewFigureProps {
    * while on screen.
    */
   remember?: string;
+  /**
+   * Draws a series chart this many pixels tall (96 at least) across the figure's width, with its
+   * text at its usual size, such as a 120-pixel chart on a summary card that leaves the page below
+   * it in view. Without it, a series chart keeps its proportions and grows with its width. Other
+   * kinds ignore it, and Maximize draws the chart at its usual size.
+   */
+  chartHeight?: number;
 }
 
 /** table: the rows as the view gives them, numbers with their column's decimals. */
@@ -341,6 +348,7 @@ function Figure(props: ViewFigureProps & { fit: boolean }) {
     pickLabel: props.pickLabel ?? "Open",
     onPick: props.onPick,
     remember: props.remember,
+    chartHeight: props.chartHeight,
     openLarger: mode() === "compact" ? () => (props.onOpenLarger ? props.onOpenLarger(props.view) : setLarge(true)) : undefined,
   }));
   return (

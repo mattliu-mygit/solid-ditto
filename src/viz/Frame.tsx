@@ -37,6 +37,8 @@ export interface ViewContext {
   remember?: string;
   /** Inside a section, whose question and answer caption its charts: a chart's title draws quieter and its summary is read, not drawn. */
   inSection?: boolean;
+  /** A series chart's height in pixels; see ViewFigureProps.chartHeight. Unset in the larger view. */
+  chartHeight?: number;
 }
 
 /** One table cell: its text and, optionally, a tone word beside it. */

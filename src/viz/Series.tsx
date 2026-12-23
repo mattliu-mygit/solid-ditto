@@ -1,11 +1,16 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { axisFor, bestSoFar, formatNumber, pressKeys, scale, seriesColor, spreadApart, timeText, timeTickText, timeTicks } from "./common";
 import { Frame, PickButton, tickCount, type TableModel, type ViewContext } from "./Frame";
 import { Legend, Mark, YAxis } from "./parts";
 import type { SeriesView } from "./spec";
 
+/** The chart's size in its own units, which scale to the box's width; with chartHeight, its size in pixels until the width is measured. */
 const WIDTH = 640;
 const HEIGHT = 280;
+/** The shortest chartHeight drawn, in pixels: room for two y ticks, the x ticks, and the x label. */
+const MIN_CHART_HEIGHT = 96;
+/** The least room between y ticks, in pixels, so a short chart's labels don't touch. */
+const Y_TICK_ROOM = 24;
 const LEFT = 48;
 const RIGHT = 36;
 const TOP = 16;
@@ -35,6 +40,20 @@ const DAY = 86_400_000;
  */
 export function Series(props: { view: SeriesView; ctx: ViewContext }) {
   const [picked, setPicked] = createSignal<{ line: string; index: number | null } | null>(null);
+  // With chartHeight, the chart draws in pixels at its measured width, so its text stays 11px
+  // however short it is; without it, in its own units scaled to the width.
+  const [measured, setMeasured] = createSignal(0);
+  let svg: SVGSVGElement | undefined;
+  onSettled(() => {
+    if (!svg) return;
+    const target = svg;
+    const observer = new ResizeObserver(() => setMeasured(target.getBoundingClientRect().width));
+    observer.observe(target);
+    return () => observer.disconnect();
+  });
+  const sized = () => props.ctx.chartHeight !== undefined;
+  const w = () => (sized() && measured() > 0 ? measured() : WIDTH);
+  const h = () => (sized() ? Math.max(MIN_CHART_HEIGHT, props.ctx.chartHeight!) : HEIGHT);
   const time = () => props.view.data.x.kind === "time";
   const metric = () => props.view.metric;
   const lines = createMemo(() =>
@@ -53,9 +72,10 @@ export function Series(props: { view: SeriesView; ctx: ViewContext }) {
     const span = max - min || DAY;
     return { min, max: min + span, ...timeTicks(min, min + span, tickCount(props.ctx) + 1, utc()) };
   });
-  const yAxis = createMemo(() => axisFor(all().flatMap((p) => [p.y, p.lo ?? p.y, p.hi ?? p.y]), metric() ?? {}, tickCount(props.ctx)));
-  const x = (value: number) => scale(xAxis().min, xAxis().max, LEFT, WIDTH - RIGHT)(value);
-  const y = (value: number) => scale(yAxis().min, yAxis().max, HEIGHT - BOTTOM, TOP)(value);
+  const yTicks = () => Math.max(2, Math.min(tickCount(props.ctx), Math.floor((h() - TOP - BOTTOM) / Y_TICK_ROOM)));
+  const yAxis = createMemo(() => axisFor(all().flatMap((p) => [p.y, p.lo ?? p.y, p.hi ?? p.y]), metric() ?? {}, yTicks()));
+  const x = (value: number) => scale(xAxis().min, xAxis().max, LEFT, w() - RIGHT)(value);
+  const y = (value: number) => scale(yAxis().min, yAxis().max, h() - BOTTOM, TOP)(value);
   /** A point's x: its number, or its time with the day. */
   const xText = (value: number | string) => (typeof value === "string" ? timeText(Date.parse(value), "both", utc()) : formatNumber(value));
   const tickText = (tick: number) => (time() ? timeTickText(tick, xAxis().step, utc()) : formatNumber(tick));
@@ -66,7 +86,7 @@ export function Series(props: { view: SeriesView; ctx: ViewContext }) {
   const focusable = () => all().length <= FOCUSABLE_POINTS;
   const ends = createMemo(() => {
     const last = lines().map((entry) => entry.points.at(-1));
-    const spread = spreadApart(last.map((p) => (p ? y(p.y) : HEIGHT / 2)), LABEL_GAP, TOP, HEIGHT - BOTTOM);
+    const spread = spreadApart(last.map((p) => (p ? y(p.y) : h() / 2)), LABEL_GAP, TOP, h() - BOTTOM);
     return lines().map((entry, i) => ({ entry, point: last[i], labelY: spread[i] }));
   });
   const pointWords = (label: string, p: Point, best?: number) =>
@@ -129,17 +149,24 @@ export function Series(props: { view: SeriesView; ctx: ViewContext }) {
         </Show>
       }
     >
-      <svg class="dt-svg" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{ "min-inline-size": props.ctx.mode === "compact" ? undefined : `${Math.round(WIDTH * 0.7)}px` }} role="group" aria-label={`${props.view.title}: chart`}>
-        <YAxis ticks={yAxis().ticks} y={y} left={LEFT} right={WIDTH - RIGHT} />
+      <svg
+        ref={(element: SVGSVGElement) => (svg = element)}
+        class="dt-svg"
+        viewBox={`0 0 ${w()} ${h()}`}
+        style={sized() ? { "block-size": `${h()}px` } : { "min-inline-size": props.ctx.mode === "compact" ? undefined : `${Math.round(WIDTH * 0.7)}px` }}
+        role="group"
+        aria-label={`${props.view.title}: chart`}
+      >
+        <YAxis ticks={yAxis().ticks} y={y} left={LEFT} right={w() - RIGHT} />
         <g aria-hidden="true">
           <For each={xAxis().ticks}>
             {(tick) => (
-              <text class="dt-axis-text" x={x(tick)} y={HEIGHT - BOTTOM + 16} text-anchor="middle">
+              <text class="dt-axis-text" x={x(tick)} y={h() - BOTTOM + 16} text-anchor="middle">
                 {tickText(tick)}
               </text>
             )}
           </For>
-          <text class="dt-axis-text" x={(LEFT + WIDTH - RIGHT) / 2} y={HEIGHT - 6} text-anchor="middle">
+          <text class="dt-axis-text" x={(LEFT + w() - RIGHT) / 2} y={h() - 6} text-anchor="middle">
             {props.view.data.x.label}
           </text>
         </g>

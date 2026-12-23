@@ -431,6 +431,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await page.keyboard.press("Enter");
   const tilePicked = vizLight.locator("[data-treemap=light] .dt-tile[aria-current='true']");
   if (!tileName || tileName.startsWith("widgets/target") || (await tilePicked.getAttribute("aria-label")) !== tileName) fail(`${name} viz: ArrowRight and Enter on the treemap didn't pick the next tile (focus on ${tileName})`);
+  // chartHeight: the series is 120 pixels tall and draws in pixels at its width, so its 11px text isn't scaled down.
+  const short = await vizLight.locator("[data-chart-height] svg.dt-svg").evaluate((svg) => ({ box: svg.getBoundingClientRect().toJSON(), view: svg.viewBox.baseVal.width }));
+  if (Math.round(short.box.height) !== 120 || Math.abs(short.box.width - short.view) > 1) fail(`${name} viz: the chartHeight series is ${short.box.width}×${short.box.height}, drawn ${short.view} wide`);
   // A section folds to its answer on Enter and opens again; Enter on an outcome row writes its counts.
   const sectionFold = vizLight.getByRole("button", { name: /^Do the judges agree with each other\?/ }).first();
   await sectionFold.focus();

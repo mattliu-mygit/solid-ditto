@@ -142,6 +142,27 @@ describe("ViewFigure", () => {
     }
   });
 
+  it("draws a series chartHeight pixels tall across its width, text at its usual size, and Maximize at the usual size", async () => {
+    // jsdom lays nothing out: the chart measures 1020 pixels wide, as on a page column.
+    const observers = vi.spyOn(globalThis, "ResizeObserver").mockImplementation(function (this: unknown, callback: ResizeObserverCallback) {
+      return { observe: () => callback([], this as ResizeObserver), unobserve() {}, disconnect() {} };
+    } as unknown as typeof ResizeObserver);
+    const width = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: 1020 } as DOMRect);
+    try {
+      render(() => <ViewFigure view={freeSpace} chartHeight={120} />);
+      const svg = figure(freeSpace.title).querySelector<SVGSVGElement>("svg.dt-svg")!;
+      expect(svg.getAttribute("viewBox")).toBe("0 0 1020 120");
+      expect(svg.style.blockSize).toBe("120px");
+      // Two y ticks fit in 120 pixels, not three.
+      expect(svg.querySelectorAll(".dt-grid")).toHaveLength(2);
+      click(within(figure(freeSpace.title)).getByRole("button", { name: "Maximize" }));
+      expect(within(await screen.findByRole("dialog")).getByRole("figure").querySelector("svg.dt-svg")!.getAttribute("viewBox")).toBe("0 0 640 280");
+    } finally {
+      observers.mockRestore();
+      width.mockRestore();
+    }
+  });
+
   describe("time axes", () => {
     const zone = process.env.TZ;
     afterEach(() => {
