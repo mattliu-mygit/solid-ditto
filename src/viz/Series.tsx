@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { axisFor, bestSoFar, formatNumber, pressKeys, scale, seriesColor, spreadApart } from "./common";
+import { axisFor, bestSoFar, formatNumber, pressKeys, scale, seriesColor, spreadApart, timeText, timeTickText, timeTicks } from "./common";
 import { Frame, PickButton, tickCount, type TableModel, type ViewContext } from "./Frame";
 import { Legend, Mark, YAxis } from "./parts";
 import type { SeriesView } from "./spec";
@@ -45,22 +45,20 @@ export function Series(props: { view: SeriesView; ctx: ViewContext }) {
     }),
   );
   const all = () => lines().flatMap((entry) => entry.points);
+  const utc = () => props.view.data.x.time_zone === "utc";
   const xAxis = createMemo(() => {
     const xs = all().map((p) => p.x);
-    if (!time()) return axisFor(xs, {}, tickCount(props.ctx) + 1);
+    if (!time()) return { ...axisFor(xs, {}, tickCount(props.ctx) + 1), step: 0 };
     const [min, max] = xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, 0];
     const span = max - min || DAY;
-    return { min, max: min + span, ticks: [0, 0.25, 0.5, 0.75, 1].map((share) => min + share * span) };
+    return { min, max: min + span, ...timeTicks(min, min + span, tickCount(props.ctx) + 1, utc()) };
   });
   const yAxis = createMemo(() => axisFor(all().flatMap((p) => [p.y, p.lo ?? p.y, p.hi ?? p.y]), metric() ?? {}, tickCount(props.ctx)));
   const x = (value: number) => scale(xAxis().min, xAxis().max, LEFT, WIDTH - RIGHT)(value);
   const y = (value: number) => scale(yAxis().min, yAxis().max, HEIGHT - BOTTOM, TOP)(value);
-  const xText = (value: number | string) => {
-    if (typeof value === "string") return value;
-    if (!time()) return formatNumber(value);
-    const date = new Date(value);
-    return xAxis().max - xAxis().min > 2 * DAY ? date.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" }) : `${date.toISOString().slice(11, 16)} UTC`;
-  };
+  /** A point's x: its number, or its time with the day. */
+  const xText = (value: number | string) => (typeof value === "string" ? timeText(Date.parse(value), "both", utc()) : formatNumber(value));
+  const tickText = (tick: number) => (time() ? timeTickText(tick, xAxis().step, utc()) : formatNumber(tick));
   const yText = (value: number) => formatNumber(value, metric()?.decimals);
   const path = (points: { x: number; y: number }[]) => points.map((p, i) => `${i ? "L" : "M"}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join("");
   // Flat until a point beats the best so far, then up (or down) to it.
@@ -137,7 +135,7 @@ export function Series(props: { view: SeriesView; ctx: ViewContext }) {
           <For each={xAxis().ticks}>
             {(tick) => (
               <text class="dt-axis-text" x={x(tick)} y={HEIGHT - BOTTOM + 16} text-anchor="middle">
-                {xText(tick)}
+                {tickText(tick)}
               </text>
             )}
           </For>

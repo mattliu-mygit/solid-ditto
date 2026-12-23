@@ -135,6 +135,19 @@ export const series: SeriesView = {
   },
 };
 
+/** A time series, as a disk-use page draws free space by scan: its ticks and points read in the viewer's time zone. */
+export const freeSpace: SeriesView = {
+  ditto_view: 2,
+  kind: "series",
+  title: "Free space since the first scan",
+  summary: "70.1 GiB free, up 12.4 GiB after a clean.",
+  metric: { label: "free space", unit: "GiB", min: 0 },
+  data: {
+    x: { label: "scan finished", kind: "time" },
+    lines: [{ id: "free", label: "free", points: [["2026-12-23T14:52:00Z", 57.7], ["2026-12-23T15:04:00Z", 57.2], ["2026-12-23T15:13:00Z", 69.6], ["2026-12-23T15:30:00Z", 70.1]] }],
+  },
+};
+
 export const scatter: ScatterView = {
   ditto_view: 2,
   kind: "scatter",

@@ -212,3 +212,53 @@ export const pressKeys = (act: () => void) => (event: KeyboardEvent) => {
   event.preventDefault();
   act();
 };
+
+const MINUTE = 60_000;
+const DAY_MINUTES = 1_440;
+/** The steps between time ticks, in minutes: the smallest that keeps an axis to `count` ticks wins. */
+const TIME_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, DAY_MINUTES, 2 * DAY_MINUTES, 7 * DAY_MINUTES, 14 * DAY_MINUTES];
+
+/** A time's calendar fields in the reader's time zone, or in UTC; `at` makes a time from them again, carrying any field past its range (minute 75 is 1:15). */
+const zone = (utc: boolean) =>
+  utc
+    ? { fields: (d: Date) => [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()], at: (y: number, mo: number, d: number, h: number, mi: number) => Date.UTC(y, mo, d, h, mi) }
+    : { fields: (d: Date) => [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()], at: (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).getTime() };
+
+/**
+ * Ticks for a time axis from min to max (milliseconds), at most `count`, on round clock times or
+ * midnights in the reader's time zone (or UTC): every 15 minutes, every 6 hours, every 2 days. Steps
+ * of a day or more start at min's midnight; past two weeks they are whole weeks.
+ */
+export function timeTicks(min: number, max: number, count: number, utc = false): { ticks: number[]; step: number } {
+  const span = (max - min) / MINUTE;
+  const step = TIME_STEPS.find((minutes) => span / minutes <= Math.max(1, count - 1)) ?? 7 * DAY_MINUTES * Math.ceil(span / Math.max(1, count - 1) / (7 * DAY_MINUTES));
+  const { fields, at } = zone(utc);
+  const [y, mo, d, h, mi] = fields(new Date(min));
+  // Walk on the calendar, not in milliseconds, so ticks stay on the hour, or at midnight, across a daylight saving change.
+  const tick =
+    step < 60 ? (i: number) => at(y, mo, d, h, Math.floor(mi / step) * step + i * step)
+    : step < DAY_MINUTES ? (i: number) => at(y, mo, d, Math.floor(h / (step / 60)) * (step / 60) + (i * step) / 60, 0)
+    : (i: number) => at(y, mo, d + (i * step) / DAY_MINUTES, 0, 0);
+  const ticks: number[] = [];
+  // A time the clocks skip, such as 2 AM when they spring forward, comes out as the next tick's; draw it once.
+  for (let i = 0; tick(i) <= max; i++) if (tick(i) >= min && tick(i) > (ticks.at(-1) ?? -Infinity)) ticks.push(tick(i));
+  return { ticks, step: step * MINUTE };
+}
+
+/**
+ * A time as an axis or a point names it, in the reader's time zone and locale ("9:52 AM", "Dec 23",
+ * "Dec 23, 9:52 AM"), or in UTC ("17:52 UTC", "Dec 23", "Dec 23, 17:52 UTC"). `as`: `clock` for the
+ * time of day, `date` for the day, `both` for a point.
+ */
+export function timeText(value: number, as: "clock" | "date" | "both", utc = false): string {
+  const date = new Date(value);
+  const day = date.toLocaleDateString(utc ? "en" : undefined, { month: "short", day: "numeric", ...(utc ? { timeZone: "UTC" } : {}) });
+  const clock = utc ? `${date.toISOString().slice(11, 16)} UTC` : date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return as === "clock" ? clock : as === "date" ? day : `${day}, ${clock}`;
+}
+
+/** A time tick's label: its day when the ticks are a day or more apart or it falls on midnight, so an axis over two days names each; else its clock time. */
+export function timeTickText(value: number, step: number, utc = false): string {
+  const [, , , hours, minutes] = zone(utc).fields(new Date(value));
+  return timeText(value, step >= DAY_MINUTES * MINUTE || (hours === 0 && minutes === 0) ? "date" : "clock", utc);
+}

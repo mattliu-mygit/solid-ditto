@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreement, agreementCounts, answers, bump, counts, experiment, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, scatter, section, series, strips, table, tested } from "../../gallery/viz-fixtures";
+import { agreement, agreementCounts, answers, bump, counts, experiment, freeSpace, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, scatter, section, series, strips, table, tested } from "../../gallery/viz-fixtures";
 import { AGENT_GUIDE } from "./guide";
 import { MAX_VIEW_BYTES, validateView, type Problem } from "./spec";
 
@@ -12,7 +12,7 @@ const base = { ditto_view: 2, kind: "ranking", title: "T", summary: "S.", data: 
 
 describe("validateView", () => {
   it("accepts every gallery fixture, as objects and as text", () => {
-    for (const view of [ranking, intervals, ladder, heatmap, series, scatter, table, judges, agreement, strips, counts, latency, frontier, bump, experiment, order, outcomes, agreementCounts, items, tested, section, answers]) {
+    for (const view of [ranking, intervals, ladder, heatmap, series, freeSpace, scatter, table, judges, agreement, strips, counts, latency, frontier, bump, experiment, order, outcomes, agreementCounts, items, tested, section, answers]) {
       expect(codes(view)).toEqual([]);
       expect(validateView(JSON.stringify(view))).toMatchObject({ ok: true, view: { kind: view.kind } });
     }
@@ -65,6 +65,8 @@ describe("validateView", () => {
     expect(codes({ ...series, data: { ...series.data, lines: [{ id: "a", label: "A", points: [[1, 2, 3]] }] } })).toEqual(["bad_shape /data/lines/0/points/0"]);
     expect(codes({ ...series, data: { x: { label: "day", kind: "time" }, lines: [{ id: "a", label: "A", points: [["yesterday", 2]] }] } })).toEqual(["bad_time /data/lines/0/points/0/0"]);
     expect(codes({ ...series, data: { x: { label: "day", kind: "time" }, lines: [{ id: "a", label: "A", points: [["2026-12-10T09:00:00Z", 2]] }] } })).toEqual([]);
+    expect(codes({ ...series, data: { x: { label: "day", kind: "time", time_zone: "utc" }, lines: [{ id: "a", label: "A", points: [["2026-12-10T09:00:00Z", 2]] }] } })).toEqual([]);
+    expect(codes({ ...series, data: { x: { label: "day", kind: "time", time_zone: "PST" }, lines: [] } })).toEqual(["bad_value /data/x/time_zone"]);
   });
 
   it("checks an experiment's leaderboard and child views, and refuses nested experiments", () => {

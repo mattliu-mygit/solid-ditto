@@ -1,8 +1,8 @@
 import { fireEvent, screen, within } from "@testing-library/dom";
 import { flush } from "solid-js";
-import { describe, expect, it, vi } from "vitest";
-import { agreement, agreementCounts, answers, bump, counts, experiment, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, REPLY, scatter, section, series, strips, table, tested } from "../../gallery/viz-fixtures";
-import { scaleAxis } from "./common";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { agreement, agreementCounts, answers, bump, counts, experiment, freeSpace, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, REPLY, scatter, section, series, strips, table, tested } from "../../gallery/viz-fixtures";
+import { scaleAxis, timeTicks } from "./common";
 import { distMode } from "./Dist";
 import { Markdown } from "../Markdown";
 import { axeViolations, render } from "../test/render";
@@ -140,6 +140,44 @@ describe("ViewFigure", () => {
       render(() => <ViewFigure mode="full" view={view} />);
       expect(figure(view.title).innerHTML).not.toContain("NaN");
     }
+  });
+
+  describe("time axes", () => {
+    const zone = process.env.TZ;
+    afterEach(() => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
+    const ticks = (title: string) => [...figure(title).querySelectorAll(".dt-axis-text")].map((text) => text.textContent).slice(0, -1);
+
+    it("labels ticks and points in the reader's time zone, on round clock times", () => {
+      process.env.TZ = "America/New_York";
+      render(() => <ViewFigure view={freeSpace} />);
+      // Scans from 9:52 to 10:30 AM in New York (14:52 to 15:30 UTC): a tick every 15 minutes.
+      expect(ticks(freeSpace.title)).toEqual(["10:00 AM", "10:15 AM", "10:30 AM"]);
+      expect(within(figure(freeSpace.title)).getByRole("button", { name: "1. free, scan finished Dec 23, 9:52 AM: 57.7 GiB" })).toBeInTheDocument();
+    });
+
+    it("labels them in UTC with time_zone utc", () => {
+      process.env.TZ = "America/New_York";
+      const view = { ...freeSpace, title: "In UTC", data: { ...freeSpace.data, x: { ...freeSpace.data.x, time_zone: "utc" } } } as View;
+      render(() => <ViewFigure view={view} />);
+      expect(ticks("In UTC")).toEqual(["15:00 UTC", "15:15 UTC", "15:30 UTC"]);
+      expect(within(figure("In UTC")).getByRole("button", { name: "1. free, scan finished Dec 23, 14:52 UTC: 57.7 GiB" })).toBeInTheDocument();
+    });
+
+    it("names the day at midnight, and keeps ticks on the clock across a daylight saving change", () => {
+      process.env.TZ = "America/New_York";
+      const local = (text: string) => new Date(text).getTime();
+      // 8 PM Dec 22 to 8 AM Dec 24, at most 6 ticks: every 12 hours, the midnights named by their day.
+      const view = { ...freeSpace, title: "Two days", data: { ...freeSpace.data, lines: [{ id: "free", label: "free", points: [["2026-12-23T01:00:00Z", 60], ["2026-12-24T13:00:00Z", 61]] }] } } as View;
+      render(() => <ViewFigure view={view} mode="full" />);
+      expect(ticks("Two days")).toEqual(["Dec 23", "12:00 PM", "Dec 24"]);
+      // Clocks go from 2 to 3 AM on March 8, 2026: the ticks stay at 12, 3, and 6 AM, 2 and 3 hours apart.
+      expect(timeTicks(local("2026-03-07T22:00"), local("2026-03-08T06:00"), 4).ticks).toEqual([local("2026-03-08T00:00"), local("2026-03-08T03:00"), local("2026-03-08T06:00")]);
+      // Hourly, 2 AM doesn't exist that night: 3 AM shows once.
+      expect(timeTicks(local("2026-03-08T00:00"), local("2026-03-08T06:00"), 7).ticks).toEqual(["00:00", "01:00", "03:00", "04:00", "05:00", "06:00"].map((at) => local(`2026-03-08T${at}`)));
+    });
   });
 
   it("merges identical scatter points into one mark that says how many", () => {

@@ -216,7 +216,11 @@ export interface SeriesLine {
 export type SeriesView = Envelope<
   "series",
   {
-    x: { label: string; kind?: "index" | "number" | "time" };
+    /**
+     * The x axis. A time axis labels its ticks and points in the reader's time zone, or with
+     * `time_zone: "utc"` in UTC, for times that must read the same everywhere.
+     */
+    x: { label: string; kind?: "index" | "number" | "time"; time_zone?: "local" | "utc" };
     lines: SeriesLine[];
     /** Adds a dashed step line per line: the best value so far, by metric.better (higher by default). */
     derive?: "best_so_far";
@@ -716,7 +720,7 @@ const DATA: Record<Exclude<ViewKind, "experiment" | "section">, (multi: boolean)
       "value_label?": str(),
     }),
   heatmap: () => obj({ "row_label?": str(), "column_label?": str(), "cell_label?": str(), "mode?": oneOf(["grid", "matrix"]), "symmetric?": oneOf([true, false]), "scale?": oneOf(["metric", "data"]), "numbers?": oneOf(["all", "select"]), "numbered?": oneOf([true, false]), rows: arr(key("rows")), columns: arr(key("columns")), cells: arr(arr(heatCell)) }),
-  series: () => obj({ x: obj({ label: str(), "kind?": oneOf(["index", "number", "time"]) }), lines: arr(obj({ id: key("id"), label: str(), points: arr(seriesPoint), "ref?": str() })), "derive?": oneOf(["best_so_far"]) }),
+  series: () => obj({ x: obj({ label: str(), "kind?": oneOf(["index", "number", "time"]), "time_zone?": oneOf(["local", "utc"]) }), lines: arr(obj({ id: key("id"), label: str(), points: arr(seriesPoint), "ref?": str() })), "derive?": oneOf(["best_so_far"]) }),
   scatter: () =>
     obj({
       x: axis,
