@@ -125,7 +125,8 @@ function Conversation(props: AgentChatProps) {
   });
   // The steps of the turn still going, those after the last ended item. A step can be left running
   // when its turn ended before the agent reported its end; nothing will finish it, so it keeps its
-  // word but stops counting, also while a later turn runs.
+  // word but stops counting, also while a later turn runs. An idle chat has no turn going, so none
+  // of its steps counts, even one no ended item follows.
   const current = createMemo(() => {
     const ids = new Set<string>();
     for (const item of props.state.items) {
@@ -153,7 +154,7 @@ function Conversation(props: AgentChatProps) {
               <Step
                 title={step().title}
                 status={STEP_WORDS[step().status] ?? step().status}
-                tone={step().status === "running" && !current().has(step().id) ? "neutral" : (STEP_TONES[step().status] ?? "neutral")}
+                tone={step().status === "running" && (!busy() || !current().has(step().id)) ? "neutral" : (STEP_TONES[step().status] ?? "neutral")}
                 startedAt={step().started_at}
                 note={step().detail ?? undefined}
               />

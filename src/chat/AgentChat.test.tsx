@@ -115,6 +115,14 @@ describe("AgentChat", () => {
     expect(now.querySelector(".sc-step-meta")).toHaveTextContent(/\d s/);
   });
 
+  it("doesn't count a running step in an idle chat, even with no ended item after it", () => {
+    setup(chat([USER, step("s1", "Run du -sh ~/.cache", "running")]));
+    const item = screen.getByRole("listitem");
+    expect(item).toHaveTextContent("Running");
+    expect(item).toHaveAttribute("data-tone", "neutral");
+    expect(item.querySelector(".sc-step-meta")).toBeNull();
+  });
+
   it("says nothing for a completed turn, 'Stopped.' for an interrupted one, and the error for a failed one", () => {
     setup(
       chat([

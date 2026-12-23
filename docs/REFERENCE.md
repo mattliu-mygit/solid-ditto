@@ -151,7 +151,7 @@ the page passes the chat it reads again after each change.
 
 Each item kind draws as: `user` and `assistant` a Message; `step`, a tool call of the agent's, a
 Step with its title, its status (Waiting, Running with its live seconds, Done, or Failed), and its
-`detail` under it (a step still Running after an `ended` item, its turn ended before the agent
+`detail` under it (a step still Running after an `ended` item, or in an idle chat, its turn ended before the agent
 reported its end, keeps its word but neither counts nor brightens, also while a later turn runs), consecutive steps together in one Steps list, each updated in place as
 eevee-chat writes it again under its id; `approval` an ApprovalCard with an
 option button each while it waits, then the option chosen (with a `reject_once` option, "Deny with
