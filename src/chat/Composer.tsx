@@ -1,9 +1,18 @@
 import { children, createEffect, createUniqueId, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { ArrowUpIcon, StopIcon } from "../icons";
 import { Kbd } from "../Kbd";
 import { isApple } from "../time";
 
 export type SendKey = "enter" | "mod-enter";
+
+/**
+ * box: the text box and a row under it share one rounded box, as in a side panel's agent chat: the
+ * toolbar on the left, and on the right one icon button that sends and, while `running` with
+ * onStop, stops. buttons (deprecated; a later breaking release makes box the default): the text box
+ * alone, and a row of text buttons under it.
+ */
+export type ComposerLayout = "box" | "buttons";
 
 export interface ComposerProps {
   /** The text in the box; the app keeps it. */
@@ -35,17 +44,23 @@ export interface ComposerProps {
   /** The text box's accessible name. Default "Message". */
   fieldLabel?: string;
   placeholder?: string;
-  /** The box's height in lines before it grows. Default 2. */
+  /** See ComposerLayout. Read once, when the composer is drawn. Default "buttons", which is deprecated: pass "box". */
+  layout?: ComposerLayout;
+  /** The box's height in lines before it grows. Default 2, or 1 in the box layout. */
   rows?: number;
   /** enter: Enter sends, ⌘/Ctrl+Enter also sends. mod-enter: only ⌘/Ctrl+Enter sends. Shift+Enter is always a newline. Default "enter". */
   sendKey?: SendKey;
-  /** Show the send key inside the send button. Default: on for mod-enter. */
+  /** Show the send key inside the send button. Default: on for mod-enter. The box layout's icon button shows none. */
   keyHint?: boolean;
   /** The send button's label, such as "Send" or "Ask". Default "Send". While it steers or queues, steerLabel or queueLabel replaces it. */
   submitLabel?: JSX.Element;
   /** Whether sending and steering are off. Default: when the box holds only spaces. Queueing needs only text. */
   submitDisabled?: boolean;
-  /** With onStop, a Stop button sits beside the send button; neither turns the other off. A click on it puts the focus in the box. */
+  /**
+   * With onStop, a Stop button sits beside the send button; neither turns the other off. A click on it
+   * puts the focus in the box. In the box layout, while `running` the send button becomes Stop, and
+   * the button that steers or queues comes back beside it while the box holds text.
+   */
   onStop?(): void;
   /** Default "Stop". */
   stopLabel?: JSX.Element;
@@ -62,7 +77,7 @@ export interface ComposerProps {
   top?: JSX.Element;
   /** Under the box: errors and explanations. */
   notice?: JSX.Element;
-  /** Controls before Stop and Send, such as selects. */
+  /** Controls before Stop and Send, such as selects; in the box layout, on the left of the box's bottom row, such as an AgentPicker with variant="compact". */
   toolbar?: JSX.Element;
   /** Under everything, such as help text. */
   footer?: JSX.Element;
@@ -83,7 +98,7 @@ type SendAction = "submit" | "steer" | "queue";
 /**
  * The message box under a conversation. The box grows with the text up to 30% of the window's
  * height, then scrolls. Stop and Send sit side by side, so a message can be queued while an answer
- * runs, and Esc in the box stops. While `running`, onSteer and onQueue turn on steering and
+ * runs, and Esc in the box stops. `layout="box"` draws them as icon buttons inside the box. While `running`, onSteer and onQueue turn on steering and
  * queueing: with both, Enter steers and ⌘↵ queues, as in Devin Desktop. docs/keyboard-research.md
  * says which harnesses do what.
  */
@@ -186,10 +201,66 @@ export function Composer(props: ComposerProps) {
     if (!event.repeat) send(second ? secondary() : primary());
   };
 
+  const box = untrack(() => props.layout) === "box";
+  const textBox = () => (
+    <textarea
+      ref={(element: HTMLTextAreaElement) => {
+        field = element;
+        untrack(() => props.textareaRef)?.(element);
+      }}
+      class="sc-composer-field"
+      hidden={props.fieldHidden}
+      aria-label={props.fieldLabel ?? "Message"}
+      aria-describedby={[reason() && reasonId, showsHint() && hintId].filter(Boolean).join(" ") || undefined}
+      rows={props.rows ?? (box ? 1 : 2)}
+      placeholder={props.placeholder}
+      value={props.value}
+      disabled={props.disabled}
+      onInput={(event) => {
+        fit();
+        props.onInput(event.currentTarget.value);
+      }}
+      onKeyDown={onKeyDown}
+    />
+  );
+  const notes = () => (
+    <>
+      <Show when={showsHint()}>
+        <p id={hintId} class="sc-composer-hint">
+          {runningHint()}
+        </p>
+      </Show>
+      <Show when={reason()}>
+        <p id={reasonId} class="sc-composer-reason">
+          {reason()}
+        </p>
+      </Show>
+      <Show when={props.notice}>{(notice) => <div class="sc-composer-notice">{notice()}</div>}</Show>
+    </>
+  );
+  const stop = (content: JSX.Element, icon?: boolean) => (
+    <button
+      type="button"
+      class={["sc-button", { "sc-composer-icon": icon }]}
+      disabled={props.stopDisabled}
+      onClick={() => {
+        props.onStop?.();
+        refocus();
+      }}
+    >
+      {content}
+    </button>
+  );
+  // In the box layout, while running with onStop the send button is Stop; the button that steers or
+  // queues comes back beside it once the box holds text, so a mouse can still do either.
+  const stopping = () => !!props.running && !!props.onStop;
+  const sends = () => !stopping() || ((steers() || queues()) && hasText());
+
   return (
     <section
       id={props.id}
       class={["sc-composer", props.class]}
+      data-layout={box ? "box" : undefined}
       aria-label={props.label ?? "Message composer"}
       aria-busy={props.busy ? "true" : "false"}
       inert={props.inert}
@@ -202,78 +273,76 @@ export function Composer(props: ComposerProps) {
         }}
       >
         <Show when={props.top}>{(top) => <div class="sc-composer-top">{top()}</div>}</Show>
-        <textarea
-          ref={(element: HTMLTextAreaElement) => {
-            field = element;
-            untrack(() => props.textareaRef)?.(element);
-          }}
-          class="sc-composer-field"
-          hidden={props.fieldHidden}
-          aria-label={props.fieldLabel ?? "Message"}
-          aria-describedby={[reason() && reasonId, showsHint() && hintId].filter(Boolean).join(" ") || undefined}
-          rows={props.rows ?? 2}
-          placeholder={props.placeholder}
-          value={props.value}
-          disabled={props.disabled}
-          onInput={(event) => {
-            fit();
-            props.onInput(event.currentTarget.value);
-          }}
-          onKeyDown={onKeyDown}
-        />
-        <Show when={showsHint()}>
-          <p id={hintId} class="sc-composer-hint">
-            {runningHint()}
-          </p>
-        </Show>
-        <Show when={reason()}>
-          <p id={reasonId} class="sc-composer-reason">
-            {reason()}
-          </p>
-        </Show>
-        <Show when={props.notice}>{(notice) => <div class="sc-composer-notice">{notice()}</div>}</Show>
-        <div class="sc-composer-actions">
-          <Show when={props.toolbar}>{(toolbar) => <div class="sc-composer-toolbar">{toolbar()}</div>}</Show>
-          <div class="sc-composer-send">
-            <Show when={props.onStop}>
-              <button
-                type="button"
-                class="sc-button"
-                disabled={props.stopDisabled}
-                onClick={() => {
-                  props.onStop?.();
-                  refocus();
-                }}
-              >
-                {props.stopLabel ?? "Stop"}
-              </button>
-            </Show>
-            <Show when={both()}>
-              <button
-                type="button"
-                class="sc-button"
-                disabled={!allowed(secondary())}
-                onClick={() => {
-                  send(secondary());
-                  refocus();
-                }}
-              >
-                {label(secondary())}
-              </button>
-            </Show>
-            <button type="submit" class="sc-button" data-variant="primary" disabled={!allowed(primary())}>
-              {label(primary())}
-              <Show when={hint()}>
-                {(key) => (
-                  <>
-                    {" "}
-                    <Kbd>{key()}</Kbd>
-                  </>
-                )}
-              </Show>
-            </button>
+        <Show
+          when={box}
+          fallback={
+            <>
+              {textBox()}
+              {notes()}
+              <div class="sc-composer-actions">
+                <Show when={props.toolbar}>{(toolbar) => <div class="sc-composer-toolbar">{toolbar()}</div>}</Show>
+                <div class="sc-composer-send">
+                  <Show when={props.onStop}>{stop(props.stopLabel ?? "Stop")}</Show>
+                  <Show when={both()}>
+                    <button
+                      type="button"
+                      class="sc-button"
+                      disabled={!allowed(secondary())}
+                      onClick={() => {
+                        send(secondary());
+                        refocus();
+                      }}
+                    >
+                      {label(secondary())}
+                    </button>
+                  </Show>
+                  <button type="submit" class="sc-button" data-variant="primary" disabled={!allowed(primary())}>
+                    {label(primary())}
+                    <Show when={hint()}>
+                      {(key) => (
+                        <>
+                          {" "}
+                          <Kbd>{key()}</Kbd>
+                        </>
+                      )}
+                    </Show>
+                  </button>
+                </div>
+              </div>
+            </>
+          }
+        >
+          {/* A click on the box's empty space, around the text box and its buttons, puts the focus in the text box. */}
+          <div
+            class="sc-composer-box"
+            onClick={(event) => {
+              if (!(event.target as Element).closest("button, a, input, select, textarea, [role]")) refocus();
+            }}
+          >
+            {textBox()}
+            <div class="sc-composer-bar">
+              <Show when={props.toolbar}>{(toolbar) => <div class="sc-composer-toolbar">{toolbar()}</div>}</Show>
+              <div class="sc-composer-send">
+                <Show when={sends()}>
+                  <button type="submit" class="sc-button sc-composer-icon" data-variant="primary" disabled={!allowed(primary())}>
+                    <ArrowUpIcon />
+                    <span class="sc-visually-hidden">{label(primary())}</span>
+                  </button>
+                </Show>
+                <Show when={stopping()}>
+                  {stop(
+                    <>
+                      <StopIcon />
+                      <span class="sc-visually-hidden">{props.stopLabel ?? "Stop"}</span>
+                    </>,
+                    true,
+                  )}
+                </Show>
+              </div>
+            </div>
           </div>
-        </div>
+          {notes()}
+        </Show>
         <Show when={props.footer}>{(footer) => <div class="sc-composer-footer">{footer()}</div>}</Show>
       </form>
     </section>

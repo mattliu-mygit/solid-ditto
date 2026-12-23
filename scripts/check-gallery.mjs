@@ -205,6 +205,65 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   });
   if (stuck.splitTop > -100 || Math.abs(stuck.paneTop) > 1 || Math.abs(stuck.borderTop) > 1 || Math.abs(stuck.paneHeight - stuck.view) > 1 || Math.abs(stuck.borderHeight - stuck.view) > 1 || stuck.composerBottom > stuck.view + 1)
     fail(`${name}: scrolled, SplitPane's chat and border don't stay at the top of the view, as tall as it, with the composer in view (${JSON.stringify(stuck)})`);
+  // The side-panel chat, in each theme: the compact picker fits the composer's row at 320 pixels and
+  // chooses from its menu; the history searches, opens with Enter, and closes with Esc; the running
+  // chat's send button is Stop, with Steer beside it once the box holds text. Each open menu passes
+  // axe and is saved as a screenshot of the pane with it.
+  const paneShot = async (pane, popup, file) => {
+    const boxes = [await pane.boundingBox(), ...(popup ? [await popup.boundingBox()] : [])].filter(Boolean);
+    const [x, y] = [Math.min(...boxes.map((b) => b.x)) - 8, Math.min(...boxes.map((b) => b.y)) - 8];
+    const clip = { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x + 8, height: Math.max(...boxes.map((b) => b.y + b.height)) - y + 8 };
+    await page.screenshot({ path: `${out}/${file}`, clip });
+  };
+  const paneAxe = (selector) =>
+    page.evaluate(async (selector) => {
+      const result = await window.axe.run({ include: [[selector]] }, { rules: { region: { enabled: false } } });
+      return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
+    }, selector);
+  for (const mode of ["light", "dark"]) {
+    const theme = page.getByRole("group", { name: `${mode} theme` });
+    const idle = theme.locator('[data-side-pane="idle"]');
+    const note = theme.locator("section.g-section", { has: page.locator(`[data-side-pane="idle"]`) }).locator(".g-note");
+    await idle.scrollIntoViewIfNeeded();
+    const row = await idle.locator(".sc-composer-bar").evaluate((bar) => ({ height: bar.getBoundingClientRect().height, cut: [...bar.querySelectorAll("button")].some((b) => b.getBoundingClientRect().right > bar.getBoundingClientRect().right + 1) }));
+    if (row.height > 40 || row.cut) fail(`${name} ${mode}: the compact picker and the send button don't fit one row of the 320-pixel composer (${JSON.stringify(row)})`);
+    const trigger = idle.getByRole("button", { name: /^Agent: Devin · Claude Opus 5\.5 · Medium · Fast$/ });
+    await trigger.click();
+    const menu = page.locator(`[data-theme="${mode}"] .sc-agent-menu`).first();
+    await page.getByRole("menuitemradio", { name: "SWE-2" }).first().waitFor();
+    const menuViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
+    if (menuViolations.length) fail(`${name} ${mode} axe, the compact picker open: ${menuViolations.join("; ")}`);
+    await paneShot(idle, menu, `ditto-side-pane-${name}-${mode}-picker.png`);
+    await menu.getByRole("menuitemradio", { name: "SWE-2" }).click();
+    await note.filter({ hasText: 'Called onChoose({"ai":"devin","model":"swe-2"})' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing SWE-2 in the compact picker didn't call onChoose`));
+    await page.keyboard.press("Escape");
+    if ((await focusedName()) !== "Agent: Devin · SWE-2") fail(`${name} ${mode}: Esc in the compact picker didn't give the focus back to its button (focus on ${await focusedName()})`);
+    // The history: open, search, Enter; then open again for axe and the screenshot, and Esc.
+    const history = idle.getByRole("button", { name: "Chat history" });
+    await history.click();
+    const search = idle.getByRole("combobox", { name: "Search chats" });
+    await search.waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search chats", null, { timeout: 2000 }).catch(() => fail(`${name} ${mode}: the history's search box didn't take the focus`));
+    await page.keyboard.type("cargo");
+    await page.keyboard.press("Enter");
+    if ((await note.textContent()) !== 'Called onOpen("h2")') fail(`${name} ${mode}: Enter on the history's search didn't open the matching chat (${await note.textContent()})`);
+    if ((await focusedName()) !== "Chat history") fail(`${name} ${mode}: opening a chat didn't give the focus back to the history button`);
+    await history.click();
+    await search.waitFor();
+    const historyViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
+    if (historyViolations.length) fail(`${name} ${mode} axe, the history open: ${historyViolations.join("; ")}`);
+    await paneShot(idle, idle.locator(".sc-history"), `ditto-side-pane-${name}-${mode}-history.png`);
+    await page.keyboard.press("Escape");
+    if (await idle.locator(".sc-history").count()) fail(`${name} ${mode}: Esc didn't close the history`);
+    // The running chat: Stop alone, then Steer and Stop with text.
+    const running = theme.locator('[data-side-pane="running"]');
+    await running.scrollIntoViewIfNeeded();
+    const buttons = () => running.locator(".sc-composer-send button").evaluateAll((all) => all.map((b) => b.textContent));
+    if ((await buttons()).join() !== "Stop") fail(`${name} ${mode}: the running side-panel chat's send button isn't Stop (${await buttons()})`);
+    await running.getByRole("textbox", { name: "Message", exact: true }).fill("Skip ~/Library");
+    if ((await buttons()).join() !== "Steer,Stop") fail(`${name} ${mode}: with text, the running chat doesn't show Steer beside Stop (${await buttons()})`);
+    await paneShot(running, null, `ditto-side-pane-${name}-${mode}-running.png`);
+  }
   // Action labels keep their whole text.
   const action = light.getByRole("button", { name: "Add as draft comment on config.go:18" });
   const cut = await action.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

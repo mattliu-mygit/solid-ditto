@@ -159,3 +159,27 @@ export const RefreshIcon = () => (
     <path d="M8 16H3v5" />
   </Icon>
 );
+
+/** Opens a list of past chats. */
+export const HistoryIcon = () => (
+  <Icon>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M12 7v5l4 2" />
+  </Icon>
+);
+
+/** Sends a message. */
+export const ArrowUpIcon = () => (
+  <Icon>
+    <path d="m5 12 7-7 7 7" />
+    <path d="M12 19V5" />
+  </Icon>
+);
+
+/** Stops a running turn: a filled square. */
+export const StopIcon = () => (
+  <Icon>
+    <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+  </Icon>
+);

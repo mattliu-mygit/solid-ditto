@@ -22,6 +22,8 @@ export interface ChatViewProps extends Omit<ComposerProps, "class" | "id"> {
   /** The conversation: the app's messages, steps, and cards, in order. Draw a list with `<For keyed>`,
    * so a refresh that hands new copies keeps each item's element, its focus, and its open folds. */
   children?: JSX.Element;
+  /** A row above the conversation, such as the chat's title, ChatHistory, and NewChatButton; its first child takes the room left. */
+  header?: JSX.Element;
   status?: ChatViewStatus;
   /** The Queue under the conversation, shown only while it has items. */
   queue?: QueueProps<string>;
@@ -32,13 +34,13 @@ export interface ChatViewProps extends Omit<ComposerProps, "class" | "id"> {
 }
 
 /**
- * A whole chat: the conversation, a working line with an optional button to what waits for the
+ * A whole chat: an optional header, the conversation, a working line with an optional button to what waits for the
  * user, the queue, and the composer. It holds no messages: the app passes its conversation and
  * handlers, and the handlers it passes turn features on, as onSteer and onQueue do for the composer.
  * `class` and `id` go to the root; the composer's props pass through to the Composer.
  */
 export function ChatView(props: ChatViewProps) {
-  const composer = omit(props, "children", "status", "queue", "thread", "class", "id");
+  const composer = omit(props, "children", "header", "status", "queue", "thread", "class", "id");
   // Each read of an object prop such as status={{ … }} builds the object anew, with any element in it,
   // so each is read once here and its fields are read from the kept object.
   const status = createMemo(() => props.status);
@@ -50,6 +52,7 @@ export function ChatView(props: ChatViewProps) {
   const docked = () => !!status()?.label || !!status()?.attention || !!queue();
   return (
     <div id={props.id} class={["sc-chat-view", props.class]}>
+      <Show when={props.header}>{(header) => <div class="sc-chat-header">{header()}</div>}</Show>
       <Thread label="Conversation" {...thread()}>
         {props.children}
       </Thread>

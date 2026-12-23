@@ -1,5 +1,5 @@
 // Invented data for the gallery: a review of a cache config change, and an agent chat about disk space.
-import type { AgentChoices, ChatItem, ChatState } from "../src/chat";
+import type { AgentChoices, ChatItem, ChatState, ChatSummary } from "../src/chat";
 
 export const QUOTE = "const DefaultTTL = 18 * time.Minute";
 
@@ -175,3 +175,60 @@ export const PICKER_CHOICES: Record<string, AgentChoices> = {
     families: [{ id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: "gpt-6-sol", effort, fast: false, label: `GPT-6 Sol ${word(effort)}` })) }],
   },
 };
+
+// The side-panel chat: an idle chat and a running one, and the past chats its history lists.
+
+export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }[] = [
+  {
+    name: "idle",
+    title: "idle, the send button waiting for text",
+    state: chat({
+      items: [
+        ASKED,
+        { kind: "assistant", id: "a1", text: FOUND, streaming: false },
+        { kind: "ended", id: "e1", reason: "completed", error: null },
+      ],
+    }),
+  },
+  {
+    name: "running",
+    title: "running: the send button is Stop, and Steer comes back beside it while the box holds text",
+    state: chat({
+      status: "running",
+      items: [
+        ASKED,
+        { kind: "step", id: "s1", tool: "search", title: "List the largest folders in ~", detail: "du -d 1 -h ~", status: "completed", started_at: Date.now() - 80_000 },
+        { kind: "step", id: "s2", tool: "execute", title: "Measure ~/Library/Caches", detail: "du -sh ~/Library/Caches", status: "running", started_at: Date.now() - 12_000 },
+        { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: true },
+      ],
+    }),
+  },
+];
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const past = (id: string, title: string, minutes: number, more: Partial<ChatSummary> = {}): ChatSummary => ({
+  id,
+  title,
+  started_at: minutesAgo(minutes + 20),
+  last_at: minutesAgo(minutes),
+  ai: "devin",
+  model: "claude-opus-5-5-medium",
+  status: "idle",
+  messages: 6,
+  ...more,
+});
+
+/** The past chats, newest first, in two pages: the history shows the first and "Load more" adds the second. */
+export const CHAT_SUMMARIES: ChatSummary[][] = [
+  [
+    past("h1", "What takes the most space in my home folder?", 2, { status: "running" }),
+    past("h2", "Clear the cargo targets of old branches", 50),
+    past("h3", "Why is ~/Library/Caches 14 GB?", 4 * 60, { ai: "claude", model: "opus" }),
+    past("h4", "Docker images I haven't run this month", 26 * 60, { status: "needs_you" }),
+    past("h5", "", 3 * 24 * 60, { ai: "codex", model: null }),
+  ],
+  [
+    past("h6", "node_modules under ~/repos older than 90 days", 9 * 24 * 60),
+    past("h7", "Move the photo library to the external disk", 21 * 24 * 60, { ai: "claude", model: "sonnet" }),
+  ],
+];

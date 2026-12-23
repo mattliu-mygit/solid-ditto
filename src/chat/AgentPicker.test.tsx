@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/dom";
+import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { AgentPicker, type AgentChoice, type AgentChoices, type AgentPickerProps } from "./AgentPicker";
@@ -143,5 +143,89 @@ describe("AgentPicker", () => {
     setup({ ai: "devin", model: "opus-medium" }, DEVIN, { loading: true });
     setup({ ai: "claude" }, undefined, { label: "Second agent" });
     expect(await axeViolations()).toEqual([]);
+  });
+
+  describe('variant="compact"', () => {
+    const compact = (choice: AgentChoice, choices: AgentChoices | undefined, more: Partial<AgentPickerProps> = {}) => {
+      const result = setup(choice, choices, { variant: "compact", ...more });
+      const trigger = screen.getByRole("button", { name: /^Agent: / });
+      const open = async () => {
+        fireEvent.click(trigger);
+        const list = await screen.findByRole("menu");
+        await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
+        return list;
+      };
+      const group = (name: string) => within(screen.getByRole("group", { name: new RegExp(`^${name}`) }));
+      return { ...result, trigger, open, group };
+    };
+
+    it("is one button that says the AI, model, effort, and Fast", () => {
+      const { trigger, choose } = compact({ ai: "devin", model: "opus-medium-fast" }, DEVIN);
+      expect(trigger).toHaveAccessibleName("Agent: Devin · Claude Opus 5.5 · Medium · Fast");
+      expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+      choose({ ai: "devin", model: "swe-2" });
+      expect(trigger).toHaveAccessibleName("Agent: Devin · SWE-2");
+    });
+
+    it("opens a menu of the AIs, models, efforts, Fast, and Refresh models, the choice checked", async () => {
+      const { open, group } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
+      await open();
+      expect(group("AI").getByRole("menuitemradio", { name: "Devin" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Model").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Opus 5.5", "SWE-2"]);
+      expect(group("Model").getByRole("menuitemradio", { name: "Claude Opus 5.5" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Effort").getByRole("menuitemradio", { name: "Medium" })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("menuitemcheckbox", { name: "Fast" })).toHaveAttribute("aria-checked", "false");
+      expect(screen.getByRole("menuitem", { name: "Refresh models" })).toBeInTheDocument();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("chooses a model, an effort, and Fast with onChoose, keeping the menu open", async () => {
+      const { open, group, onChoose, choose } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
+      await open();
+      // The menu's machine handles a click after the event, so each check waits.
+      fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Fast" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-medium-fast" }));
+      choose({ ai: "devin", model: "opus-medium-fast" });
+      expect(screen.getByRole("menuitemcheckbox", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(group("Effort").getByRole("menuitemradio", { name: "High" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-high-fast" }));
+      fireEvent.click(group("Model").getByRole("menuitemradio", { name: "SWE-2" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "swe-2" }));
+      expect(onChoose).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
+
+    it("from the keyboard: arrows move, Enter on another AI starts a new chat and closes the menu", async () => {
+      const { open, trigger, onNewChat, onChoose } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
+      trigger.focus();
+      const list = await open();
+      fireEvent.keyDown(list, { key: "ArrowDown" });
+      fireEvent.keyDown(list, { key: "ArrowDown" });
+      await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Codex" })).toHaveAttribute("data-highlighted"));
+      fireEvent.keyDown(list, { key: "Enter" });
+      await waitFor(() => expect(onNewChat).toHaveBeenCalledExactlyOnceWith("codex"));
+      expect(onChoose).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    });
+
+    it("refreshes unless loading, and shows the choice alone before the models load", async () => {
+      const { open, group, onRefresh, trigger } = compact({ ai: "codex", model: "gpt-6-sol", effort: "high" }, undefined, { loading: true });
+      expect(trigger).toHaveAccessibleName("Agent: Codex · gpt-6-sol · High");
+      await open();
+      expect(group("Model").getByRole("menuitemradio", { name: "gpt-6-sol" })).toHaveAttribute("aria-disabled", "true");
+      const refresh = screen.getByRole("menuitem", { name: "Refreshing models…" });
+      expect(refresh).toHaveAttribute("aria-busy", "true");
+      fireEvent.click(refresh);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
+
+    it("calls onRefresh from Refresh models", async () => {
+      const { open, onRefresh } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
+      await open();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Refresh models" }));
+      await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce());
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
   });
 });

@@ -470,6 +470,72 @@
   margin-inline-start: auto;
 }
 
+/* The box layout: the text box and a row of controls under it in one rounded box, as in a side
+   panel's agent chat. The ring shows on the box while the text box has the keyboard. */
+.sc-composer-box {
+  display: grid;
+  gap: var(--s-space-4);
+  min-inline-size: 0;
+  padding: var(--s-space-8);
+  border: var(--s-border-thin) solid var(--s-border-strong);
+  border-radius: max(var(--s-radius-card), 0.75rem);
+  background: var(--s-background);
+  cursor: text;
+}
+
+.sc-composer-box:has(.sc-composer-field:focus-visible) {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 0;
+}
+
+.sc-composer-box .sc-composer-field {
+  padding: 0 var(--s-space-4);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.sc-composer-box .sc-composer-field:focus-visible {
+  outline: none;
+}
+
+.sc-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-space-8);
+  min-inline-size: 0;
+  cursor: default;
+}
+
+/* The toolbar takes the room the send button leaves, and its controls shrink before they wrap. */
+.sc-composer-bar .sc-composer-toolbar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-space-4);
+  min-inline-size: 0;
+}
+
+.sc-composer-bar .sc-composer-send {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: var(--s-space-4);
+}
+
+.sc-composer-icon {
+  inline-size: 28px;
+  block-size: 28px;
+  min-block-size: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.sc-composer-icon svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
 /* Queue: quieter than the conversation above it. */
 
 .sc-queue {
@@ -569,6 +635,32 @@
 
 .sc-chat-view > .sc-composer {
   padding-block: var(--s-space-8) var(--s-space-12);
+}
+
+/* ChatView's header: the app's title first, its buttons, such as ChatHistory and NewChatButton, at the end. */
+.sc-chat-header {
+  display: flex;
+  align-items: center;
+  gap: var(--s-space-4);
+  min-inline-size: 0;
+  padding: var(--s-space-8) var(--s-space-12);
+  border-block-end: var(--s-border-thin) solid var(--s-border);
+}
+
+.sc-chat-header > :first-child {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--s-size-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The header's icon buttons are quiet until hovered, as in a side panel's title bar. */
+.sc-chat-header .pt-icon-button:not(:hover, [aria-expanded="true"]) {
+  border-color: transparent;
+  background: transparent;
 }
 
 .sc-chat-status {
@@ -820,16 +912,187 @@
   }
 }
 
+/* The compact variant: one button whose words shrink to an ellipsis before the toolbar wraps. */
+.sc-agent-picker-compact {
+  flex-wrap: nowrap;
+  max-inline-size: 100%;
+}
+
+.sc-agent-picker-trigger {
+  min-inline-size: 0;
+  min-block-size: 28px;
+  padding-inline: var(--s-space-8);
+  border-color: transparent;
+  background: transparent;
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
+}
+
+.sc-agent-picker-trigger:hover,
+.sc-agent-picker-trigger[aria-expanded="true"] {
+  color: var(--s-text);
+}
+
+.sc-agent-menu {
+  min-inline-size: 14rem;
+  max-block-size: min(70vh, var(--available-height, 70vh));
+  overflow-y: auto;
+}
+
+.sc-agent-menu-group + .sc-agent-menu-group {
+  margin-block-start: var(--s-space-4);
+}
+
+.sc-agent-menu-label {
+  padding: var(--s-space-4) var(--s-space-8);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
+}
+
+.sc-agent-menu-separator {
+  margin: var(--s-space-4) 0;
+  border-block-start: var(--s-border-thin) solid var(--s-border);
+}
+
+.sc-agent-menu-refresh[aria-busy="true"] {
+  cursor: progress;
+}
+
+.sc-agent-menu-refresh[aria-busy="true"] svg {
+  animation: sc-spin 1s linear infinite;
+}
+
 .sc-agent-picker-hint {
   color: var(--s-text-muted);
   font-size: var(--s-size-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-agent-picker-refresh[aria-busy="true"] svg {
+  .sc-agent-picker-refresh[aria-busy="true"] svg,
+  .sc-agent-menu-refresh[aria-busy="true"] svg {
     animation: none;
     opacity: 0.5;
   }
+}
+
+/* ChatHistory: a panel fixed to the window under its clock button, a search box over the list. */
+.sc-history-root {
+  display: inline-flex;
+}
+
+.sc-history {
+  position: fixed;
+  z-index: var(--s-overlay-z-index);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-space-4);
+  padding: var(--s-space-8);
+  border: var(--s-overlay-border);
+  border-radius: var(--s-radius-popover);
+  background: var(--s-overlay-surface);
+  box-shadow: var(--s-shadow-dropdown);
+  color: var(--s-text);
+  font-size: var(--s-size-sm);
+}
+
+.sc-history-search {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--s-control-height-sm);
+  padding: 0 var(--s-space-8);
+  border: var(--s-border-thin) solid var(--s-border-strong);
+  border-radius: var(--s-radius-input);
+  background: var(--s-background);
+  color: var(--s-text);
+  font: inherit;
+}
+
+.sc-history-search::placeholder {
+  color: var(--s-text-muted);
+}
+
+.sc-history-search:focus-visible {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 0;
+}
+
+.sc-history-list {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sc-history-item {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-space-4) var(--s-space-8);
+  border-radius: var(--s-radius-sm);
+  cursor: pointer;
+}
+
+.sc-history-item[aria-selected="true"] {
+  background: var(--s-secondary-hover);
+}
+
+/* Muted text is too faint on the active row's background, so the row's small text takes the text color. */
+.sc-history-item[aria-selected="true"] :is(.sc-history-current, .sc-history-meta) {
+  color: var(--s-text);
+}
+
+.sc-history-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-space-8);
+  min-inline-size: 0;
+}
+
+.sc-history-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-history-item[data-current] .sc-history-name {
+  font-weight: var(--s-weight-semibold);
+}
+
+.sc-history-current,
+.sc-history-meta,
+.sc-history-empty,
+.sc-history-status {
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
+}
+
+.sc-history-current {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.sc-history-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-history-empty,
+.sc-history-status {
+  margin: 0;
+  padding-inline: var(--s-space-8);
+}
+
+.sc-history-status:empty {
+  display: none;
+}
+
+.sc-history-more {
+  align-self: flex-start;
+  margin-inline: var(--s-space-8);
+  font-size: var(--s-size-xs);
 }
 
 /* SplitPane: the main content and a pane, with a 1-pixel border between them that a drag or the

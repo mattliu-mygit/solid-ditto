@@ -68,6 +68,12 @@ export interface AgentChatProps {
   headingLevel?: 2 | 3 | 4 | 5 | 6;
   /** The composer's accessible name. Default "Message composer". */
   label?: string;
+  /** The text box's placeholder, such as "Ask about your disk or memory…". */
+  placeholder?: string;
+  /** Controls in the composer's bottom row, left of the send button, such as `<AgentPicker variant="compact" …/>`. */
+  composerToolbar?: JSX.Element;
+  /** A row above the conversation, such as the chat's title, ChatHistory, and NewChatButton. */
+  header?: JSX.Element;
   /** The queue's accessible name. Default "Queued messages". */
   queueLabel?: string;
   class?: string;
@@ -91,7 +97,8 @@ const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", r
  * An agent's whole chat, drawn from eevee-chat's format: ChatView with each item as a Message,
  * ApprovalCard, or ErrorNotice, and the agent's consecutive tool steps as one Steps list. It keeps only the draft and the queue editor; the actions it calls
  * change the chat, and the page passes the chat it reads back. While a turn runs or waits, Enter
- * steers, ⌘↵ queues, and Esc stops.
+ * steers, ⌘↵ queues, and Esc stops. Its composer is the box layout, whose send button turns into
+ * Stop while a turn runs.
  */
 export function AgentChat(props: AgentChatProps) {
   return (
@@ -273,6 +280,10 @@ function Conversation(props: AgentChatProps) {
       onStop={busy() ? () => props.actions.stop() : undefined}
       stopDisabled={status() === "stopping"}
       label={props.label}
+      layout="box"
+      placeholder={props.placeholder}
+      toolbar={props.composerToolbar}
+      header={props.header}
     >
       <For each={rows()} keyed={(row) => row.id} fallback={props.empty}>
         {entry}

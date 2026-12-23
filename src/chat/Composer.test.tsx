@@ -339,4 +339,83 @@ describe("Composer", () => {
     expect(region).toHaveAttribute("aria-busy", "true");
     expect(region.hasAttribute("inert")).toBe(true);
   });
+
+  describe('layout="box"', () => {
+    it("draws one icon button, Send, that turns into Stop while running, and back", async () => {
+      const [running, setRunning] = createSignal(false);
+      const onStop = vi.fn();
+      const { box, type, onSubmit } = setup({
+        layout: "box",
+        placeholder: "Ask about your disk or memory…",
+        get running() {
+          return running();
+        },
+        get onStop() {
+          return running() ? onStop : undefined;
+        },
+      });
+      expect(box).toHaveAttribute("placeholder", "Ask about your disk or memory…");
+      expect(box).toHaveAttribute("rows", "1");
+      const send = screen.getByRole("button", { name: "Send" });
+      expect(send).toBeDisabled();
+      type("hi");
+      expect(send).toBeEnabled();
+      fireEvent.click(send);
+      expect(onSubmit).toHaveBeenCalledOnce();
+
+      setRunning(true);
+      flush();
+      expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+      const stop = screen.getByRole("button", { name: "Stop" });
+      fireEvent.click(stop);
+      expect(onStop).toHaveBeenCalledOnce();
+      expect(box).toHaveFocus();
+      expect(await axeViolations()).toEqual([]);
+
+      setRunning(false);
+      flush();
+      expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    });
+
+    it("Enter sends and Shift+Enter is a newline", () => {
+      const { box, type, onSubmit } = setup({ layout: "box" });
+      type("hi");
+      expect(fireEvent.keyDown(box, { key: "Enter", shiftKey: true })).toBe(true);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+      expect(onSubmit).toHaveBeenCalledOnce();
+    });
+
+    it("while running with text, keeps Stop and brings back the button that steers; Enter steers and ⌘↵ queues", () => {
+      const onSteer = vi.fn();
+      const onQueue = vi.fn();
+      const onStop = vi.fn();
+      const { box, type } = setup({ layout: "box", running: true, onSteer, onQueue, onStop });
+      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop"]);
+      type("look at /tmp too");
+      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Steer", "Stop"]);
+      expect(box).toHaveAccessibleDescription("Enter steers · ⌘↵ queues · Esc stops");
+      fireEvent.click(screen.getByRole("button", { name: "Steer" }));
+      expect(onSteer).toHaveBeenCalledOnce();
+      fireEvent.keyDown(box, { key: "Enter" });
+      expect(onSteer).toHaveBeenCalledTimes(2);
+      fireEvent.keyDown(box, { key: "Enter", metaKey: true });
+      expect(onQueue).toHaveBeenCalledOnce();
+      fireEvent.keyDown(box, { key: "Escape" });
+      expect(onStop).toHaveBeenCalledOnce();
+    });
+
+    it("puts the toolbar left of the send button, inside the box, and a click on the box's empty space focuses the text box", () => {
+      const { box } = setup({ layout: "box", toolbar: <button type="button">Devin · Opus 5.5</button> });
+      const bar = document.querySelector(".sc-composer-box .sc-composer-bar")!;
+      expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Devin · Opus 5.5", "Send"]);
+      fireEvent.click(bar);
+      expect(box).toHaveFocus();
+      const picker = screen.getByRole("button", { name: "Devin · Opus 5.5" });
+      picker.focus();
+      fireEvent.click(picker);
+      expect(picker).toHaveFocus();
+    });
+  });
 });

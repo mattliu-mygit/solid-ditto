@@ -127,6 +127,43 @@ wraps; put it on its own row under the title.
   onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />
 ```
 
+**A side panel's chat**, as in an editor's agent panel: `AgentChat` takes a `header` row above the
+conversation, whose first child (the title) takes the room left; a `placeholder`; and a
+`composerToolbar` for the left of the composer's bottom row. Its composer is the box layout below.
+
+```tsx
+<AgentChat state={chat} actions={actions} placeholder="Ask about your disk or memory…"
+  header={<><h2>Ask Trubbish</h2>
+    <ChatHistory chats={chats()} current={chat.id} onOpen={openChat} onMore={more() ? loadMore : undefined} loading={loading()} ais={AIS} />
+    <NewChatButton onClick={startChat} /></>}
+  composerToolbar={<AgentPicker variant="compact" ais={AIS} choice={chat.choice} choices={chat.choices}
+    loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
+```
+
+`Composer`'s `layout="box"` (`ChatView` passes it through) puts the text box and a row under it in
+one rounded box: `toolbar` on the left, and on the right one icon button named by `submitLabel`
+("Send"). While `running` with `onStop` that button is Stop; once the box holds text, the button
+that steers or queues (by the table under Keys) comes back beside it, so a mouse can still do
+either; the other of the two is only its key. The box starts one line tall and grows like the
+other layout. `layout="buttons"`, the default, is the separate row of text buttons; it is
+deprecated, and a later breaking release makes `"box"` the default.
+
+**`AgentPicker variant="compact"`** is one button, "Devin · Claude Opus 5.5 · Medium · Fast", for
+the composer's toolbar. It opens a menu, upward, with a group each for the AI, the model, and the
+effort, then Fast and Refresh models; the props and callbacks are the row's. Choosing an AI calls
+`onNewChat` and closes the menu; the other choices leave it open, so the effort and Fast can follow
+the model. The button's words end in "…" before the toolbar wraps.
+
+**`ChatHistory`** is a clock button for the header that opens the past chats over the page: a
+search box over a list, newest first by `last_at`, each with its title ("New chat" while empty), how
+long ago it last spoke, its AI and model, and a dot while a turn runs. The focus stays in the search
+box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each opening starts with the
+search cleared. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
+for the query. Pass `onMore` only while older chats remain. `ChatSummary` is defined here until
+eevee-chat's generated types carry its chat list. `NewChatButton` is the plus button beside it.
+Both popups are fixed to the window, so a pane that scrolls or clips doesn't cut them, and sit
+beside their button in the DOM, so they keep the theme around it.
+
 **`SplitPane`** lays out a page and its chat side by side, with a border the user drags to resize
 the chat. The border is a focusable separator whose value is the pane's width in pixels: Left and
 Right move it by 16, Home and End make the pane its narrowest and widest, and a double-click puts

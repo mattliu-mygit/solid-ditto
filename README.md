@@ -35,7 +35,8 @@ you pass and call you back when the user acts.
 - 💬 **Chat** (`solid-ditto/chat`). `ChatView` puts the conversation, a working line, the queue,
   and the composer together. While the agent works, Enter steers (sends into the current turn),
   ⌘↵ queues (sends after it), and Esc stops. Steps fold, approvals are cards, and the thread follows
-  the end until the reader scrolls up.
+  the end until the reader scrolls up. A side panel's chat gets a composer box with the model
+  picker inside it, a send button that turns into Stop, and a searchable chat history.
 - 📊 **Charts agents describe** (`solid-ditto/viz`). An app or an agent writes a small JSON
   "view" (a ranking, intervals, a ladder, a heatmap, series, a scatter, a table, a distribution, a
   bump chart, outcome bars, items to read, a section that folds a question to its answer, or a
@@ -186,7 +187,7 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 | Import | What |
 | --- | --- |
 | `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
-| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`), `SplitPane`, `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
+| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`), `ChatHistory` and `ChatSummary`, `NewChatButton`, `SplitPane`, `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer` and `ComposerLayout`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, and the view types |
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |

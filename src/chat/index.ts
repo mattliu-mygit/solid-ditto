@@ -3,8 +3,9 @@
 export { AgentChat, type AgentChatActions, type AgentChatProps, type ChatItem, type ChatProposal, type ChatReply, type ChatState, type ChatStatus } from "./AgentChat";
 export { AgentPicker, type AgentChoice, type AgentChoiceOption, type AgentChoices, type AgentPickerProps } from "./AgentPicker";
 export { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard";
+export { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary, type NewChatButtonProps } from "./ChatHistory";
 export { ChatView, type ChatViewProps, type ChatViewStatus } from "./ChatView";
-export { Composer, type ComposerProps, type SendKey } from "./Composer";
+export { Composer, type ComposerLayout, type ComposerProps, type SendKey } from "./Composer";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorNotice, type ErrorNoticeProps } from "./ErrorNotice";
 export { Message, type MessageProps, type MessageRole } from "./Message";

@@ -1,7 +1,9 @@
-import { createEffect, createMemo, For, Show } from "solid-js";
+import * as menu from "@zag-js/menu";
+import { createEffect, createMemo, createUniqueId, For, Show, untrack } from "solid-js";
 import { IconButton } from "../Button";
 import { Checkbox } from "../Checkbox";
-import { RefreshIcon } from "../icons";
+import { CheckIcon, ChevronDownIcon, RefreshIcon } from "../icons";
+import { spread, useMachine } from "../zag";
 
 /**
  * The models an AI offers, as eevee-chat lists them: families, such as Claude Opus 5.5, each with
@@ -33,8 +35,14 @@ export interface AgentPickerProps {
   onNewChat(ai: string): void;
   /** Fetch `choices` again. */
   onRefresh(): void;
-  /** The group's accessible name. Default "Agent". */
+  /** The group's accessible name, or the compact button's first word. Default "Agent". */
   label?: string;
+  /**
+   * row: a select for each, in a row that wraps, for the chat's header. compact: one button that
+   * reads "Devin · Opus 5.5 · Medium · Fast" and opens a menu of the same choices and Refresh
+   * models, for a composer's toolbar. Read once. Default "row".
+   */
+  variant?: "row" | "compact";
   class?: string;
 }
 
@@ -47,34 +55,17 @@ const NEW_CHAT = "Changing the AI starts a new chat: a conversation can't move f
  * The AI, model family, effort, and Fast of a chat-only plugin's agent, for the chat's header,
  * with a button that fetches the models again. Changing the AI calls onNewChat; the others call
  * onChoose with the option they pick. It keeps no choice: each select shows `choice` until the
- * caller passes a new one. It wraps onto more rows in a narrow pane.
+ * caller passes a new one. It wraps onto more rows in a narrow pane; `variant="compact"` draws one
+ * button that opens a menu instead, for a composer's toolbar.
  */
 export function AgentPicker(props: AgentPickerProps) {
-  const families = () => (props.choices?.ai === props.choice.ai ? props.choices.families : undefined);
-  // The family and option `choice` names: its model, and its effort when it has one.
-  const current = createMemo(() => {
-    for (const family of families() ?? []) {
-      const option = family.options.find((o) => o.model === props.choice.model && (props.choice.effort === undefined || o.effort === props.choice.effort));
-      if (option) return { family, option };
-    }
-    return undefined;
-  });
-  const efforts = createMemo(() => [...new Set(current()?.family.options.flatMap((o) => (o.effort === undefined ? [] : [o.effort])))]);
+  if (untrack(() => props.variant) === "compact") return <CompactPicker {...props} />;
+  const { families, current, efforts, choose, effort, fast } = picking(props);
   const familyOptions = createMemo<SelectOption[]>(() => {
     const listed = (families() ?? []).map((family) => ({ value: family.id, label: family.label }));
     // A model the list doesn't have, or none (the AI's default), shows as itself before the families.
     return current() ? listed : [{ value: "", label: props.choice.model ?? "Default model" }, ...listed];
   });
-  // Effort goes in the choice only when the model alone doesn't name the option, as with Claude
-  // Code's and Codex's efforts, which share a model; Devin's each have their own model.
-  const choose = (family: Family, ...prefer: ((option: AgentChoiceOption) => boolean)[]) => {
-    const option = narrow(family.options, prefer);
-    if (!option) return;
-    const shared = family.options.some((other) => other !== option && other.model === option.model);
-    props.onChoose(shared && option.effort !== undefined ? { ai: props.choice.ai, model: option.model, effort: option.effort } : { ai: props.choice.ai, model: option.model });
-  };
-  const effort = () => current()?.option.effort;
-  const fast = () => current()?.option.fast ?? false;
 
   return (
     <div role="group" aria-label={props.label ?? "Agent"} class={["sc-agent-picker", props.class]}>
@@ -143,6 +134,162 @@ export function AgentPicker(props: AgentPickerProps) {
         {props.choices?.stale ? "updating…" : ""}
       </span>
     </div>
+  );
+}
+
+/** What both variants read from the props: the families listed for `choice.ai`, the option `choice` names, and how to choose. */
+function picking(props: AgentPickerProps) {
+  const families = () => (props.choices?.ai === props.choice.ai ? props.choices.families : undefined);
+  // The family and option `choice` names: its model, and its effort when it has one.
+  const current = createMemo(() => {
+    for (const family of families() ?? []) {
+      const option = family.options.find((o) => o.model === props.choice.model && (props.choice.effort === undefined || o.effort === props.choice.effort));
+      if (option) return { family, option };
+    }
+    return undefined;
+  });
+  const efforts = createMemo(() => [...new Set(current()?.family.options.flatMap((o) => (o.effort === undefined ? [] : [o.effort])))]);
+  // Effort goes in the choice only when the model alone doesn't name the option, as with Claude
+  // Code's and Codex's efforts, which share a model; Devin's each have their own model.
+  const choose = (family: Family, ...prefer: ((option: AgentChoiceOption) => boolean)[]) => {
+    const option = narrow(family.options, prefer);
+    if (!option) return;
+    const shared = family.options.some((other) => other !== option && other.model === option.model);
+    props.onChoose(shared && option.effort !== undefined ? { ai: props.choice.ai, model: option.model, effort: option.effort } : { ai: props.choice.ai, model: option.model });
+  };
+  const effort = () => current()?.option.effort;
+  const fast = () => current()?.option.fast ?? false;
+  return { families, current, efforts, choose, effort, fast };
+}
+
+/** One row of the compact picker's menu. */
+type MenuRow = { value: string; label: string; checked: boolean; disabled?: boolean };
+
+/**
+ * The compact variant: a button with the choice in words, opening a menu with a group each for the
+ * AI, the model, and the effort, then Fast and Refresh models. Choosing an AI closes the menu, as
+ * it starts a new chat; the other choices leave it open, so the effort and Fast can follow the model.
+ */
+function CompactPicker(props: AgentPickerProps) {
+  const id = createUniqueId();
+  const { families, current, efforts, choose, effort, fast } = picking(props);
+  const aiLabel = () => props.ais.find((ai) => ai.id === props.choice.ai)?.label ?? props.choice.ai;
+  const modelLabel = () => current()?.family.label ?? props.choice.model ?? "Default model";
+  const effortLabel = () => {
+    const shown = effort() ?? (families() ? undefined : props.choice.effort);
+    return shown === undefined ? undefined : capitalize(shown);
+  };
+  const summary = () => [aiLabel(), modelLabel(), effortLabel(), fast() && "Fast"].filter(Boolean).join(" · ");
+  const hasFast = () => !!current()?.family.options.some((o) => o.fast);
+
+  const models = createMemo<MenuRow[]>(() => {
+    const listed = (families() ?? []).map((family) => ({ value: `model:${family.id}`, label: family.label, checked: family.id === current()?.family.id }));
+    // As in the row: a model the list doesn't have, or none, shows as itself, checked and not choosable.
+    return current() ? listed : [{ value: "model:", label: props.choice.model ?? "Default model", checked: true, disabled: true }, ...listed];
+  });
+  const effortRows = createMemo<MenuRow[]>(() => {
+    if (current()) return efforts().map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: e === effort() }));
+    const shown = !families() && props.choice.effort;
+    return shown ? [{ value: `effort:${shown}`, label: capitalize(shown), checked: true, disabled: true }] : [];
+  });
+  const groups = createMemo(() =>
+    [
+      { id: "ai", label: "AI", rows: props.ais.map((ai) => ({ value: `ai:${ai.id}`, label: ai.label, checked: ai.id === props.choice.ai })) },
+      { id: "model", label: "Model", rows: models() },
+      { id: "effort", label: "Effort", rows: effortRows() },
+    ].filter((group) => group.rows.length > 0),
+  );
+
+  const select = (value: string) => {
+    const [kind, rest] = [value.slice(0, value.indexOf(":")), value.slice(value.indexOf(":") + 1)];
+    const now = current();
+    if (value === "refresh") {
+      if (!props.loading) props.onRefresh();
+    } else if (value === "fast") {
+      if (now) choose(now.family, (o) => o.fast === !fast(), (o) => o.effort === effort());
+    } else if (kind === "ai") {
+      if (rest !== props.choice.ai) props.onNewChat(rest);
+    } else if (kind === "model") {
+      const family = families()?.find((f) => f.id === rest);
+      if (family && family !== now?.family) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
+    } else if (kind === "effort" && now && rest !== effort()) {
+      choose(now.family, (o) => o.effort === rest, (o) => o.fast === fast());
+    }
+  };
+  const api = useMachine(
+    menu.machine,
+    () => ({ id, closeOnSelect: false, positioning: { placement: "top-start" as const, strategy: "fixed" as const }, onSelect: (details) => select(details.value) }),
+    menu.connect,
+  );
+  const row = (item: MenuRow, type: "radio" | "checkbox", closeOnSelect = false) =>
+    api().getOptionItemProps({ type, value: item.value, checked: item.checked, disabled: item.disabled, closeOnSelect, valueText: item.label });
+
+  return (
+    <span class={["sc-agent-picker", "sc-agent-picker-compact", props.class]}>
+      <button ref={spread(() => api().getTriggerProps())} type="button" class="pt-button pt-menu-text-trigger sc-agent-picker-trigger"
+        aria-label={`${props.label ?? "Agent"}: ${summary()}`}
+      >
+        <span class="pt-menu-text">{summary()}</span>
+        <ChevronDownIcon />
+      </button>
+      {/* On the page while empty, so the words it gets are announced. */}
+      <span role="status" class="sc-agent-picker-hint">
+        {props.choices?.stale ? "updating…" : ""}
+      </span>
+      {/* Beside the button rather than in a portal, so it keeps the theme of the page part around it;
+          fixed to the window, so a pane that scrolls or clips doesn't cut it. */}
+      <div ref={spread(() => api().getPositionerProps())} class="pt-menu-positioner">
+          <div ref={spread(() => api().getContentProps())} class="pt-menu sc-agent-menu">
+            <For each={groups()} keyed={(group) => group.id}>
+              {(group) => (
+                <div ref={spread(() => api().getItemGroupProps({ id: group().id }))} class="sc-agent-menu-group">
+                  <div ref={spread(() => api().getItemGroupLabelProps({ htmlFor: group().id }))} class="sc-agent-menu-label">
+                    {group().label}
+                    <Show when={group().id === "ai"}>
+                      <span class="sc-agent-menu-note"> · a new AI starts a new chat</span>
+                    </Show>
+                  </div>
+                  <For each={group().rows} keyed={(item) => item.value}>
+                    {(item) => (
+                      <div ref={spread(() => row(item(), "radio", group().id === "ai"))} class="pt-menu-item">
+                        <MenuCheck on={item().checked} />
+                        {item().label}
+                      </div>
+                    )}
+                  </For>
+                </div>
+              )}
+            </For>
+            <div ref={spread(() => api().getSeparatorProps())} class="sc-agent-menu-separator" />
+            <Show when={hasFast()}>
+              <div ref={spread(() => row({ value: "fast", label: "Fast", checked: fast() }, "checkbox"))} class="pt-menu-item">
+                <MenuCheck on={fast()} />
+                Fast
+              </div>
+            </Show>
+            <div
+              ref={spread(() => ({ ...api().getItemProps({ value: "refresh", closeOnSelect: false }), "aria-busy": props.loading ? "true" : undefined, "aria-disabled": props.loading ? "true" : undefined }))}
+              class="pt-menu-item sc-agent-menu-refresh"
+            >
+              <span class="pt-menu-item-check" aria-hidden="true">
+                <RefreshIcon />
+              </span>
+              {props.loading ? "Refreshing models…" : "Refresh models"}
+            </div>
+          </div>
+      </div>
+    </span>
+  );
+}
+
+/** The check mark's column of a radio or checkbox row, kept while it is off so labels line up. */
+function MenuCheck(props: { on: boolean }) {
+  return (
+    <span class="pt-menu-item-check" aria-hidden="true">
+      <Show when={props.on}>
+        <CheckIcon />
+      </Show>
+    </span>
   );
 }
 

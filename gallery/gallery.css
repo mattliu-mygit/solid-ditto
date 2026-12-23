@@ -66,6 +66,19 @@ body {
   overflow: hidden;
 }
 
+/* A side panel's chat: narrow and tall, as in an editor's agent panel. */
+.g-side-pane {
+  inline-size: 320px;
+  block-size: 560px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.g-side-pane h3 {
+  font-size: 14px;
+}
+
 .g-card {
   padding: 12px;
   border: 1px solid var(--s-border);

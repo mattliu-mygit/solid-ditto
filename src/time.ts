@@ -40,3 +40,16 @@ export function isApple(): boolean {
   const platform = typeof navigator === "undefined" ? "" : navigator.platform;
   return platform === "" || /Mac|iPhone|iPad|iPod/.test(platform);
 }
+
+/**
+ * How long before `now` a time was, short enough for a narrow list: "now" under a minute, then
+ * "5 min", "3 h", and "2 d" under a week; older, the date, such as "Mar 3".
+ */
+export function formatAgo(ms: number, now: number): string {
+  const minutes = Math.floor(Math.max(0, now - ms) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))} d`;
+  return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}

@@ -90,6 +90,11 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   replaces the chat's `--sc-*` tokens and the charts' `--dt-*` ones above, which every app pointed
   back at Sigil anyway. Exports no app uses are gone, `ChatView` takes its conversation as
   children, and `solid-ditto/plugin-page` serves Prompting Time's host as well as the page.
+- 2026-12-23: a side panel's chat like Cursor's, Windsurf's, VS Code Copilot's, and Claude
+  Desktop's: one rounded composer box with a toolbar row inside it and an icon send button that
+  turns into Stop while a turn runs; a compact AgentPicker, one button opening a menu, for that
+  toolbar; and a chat history behind a clock button in the chat's header, beside New chat. The old
+  layout's separate text buttons stay, deprecated.
 
 ## Follow the frontier agents
 
@@ -157,7 +162,7 @@ Each one is a requirement here:
 4. Queue and Stop together: `Composer` shows Stop beside Send; neither disables the other.
 5. Newlines: the library never parses text. Plain text is drawn with `white-space: pre-wrap`.
 6. Labels never cut off: action buttons size to their label and wrap to the next line; no
-   icon-only round buttons unless the app asks (`CopyButton iconOnly`).
+   icon-only round buttons unless the app asks (`CopyButton iconOnly`, `Composer layout="box"`).
 7. Typing detection in the host: no shadow DOM. Every input is a plain element, so
    `event.target` is the textarea.
 8. One Solid: `solid-js` and `@solidjs/web` are peer dependencies; nothing is bundled.

@@ -4,11 +4,13 @@ import {
   AgentChat,
   AgentPicker,
   ApprovalCard,
+  ChatHistory,
   ChatView,
   Composer,
   EmptyState,
   ErrorNotice,
   Message,
+  NewChatButton,
   Queue,
   Quote,
   SplitPane,
@@ -28,7 +30,7 @@ import { CopyButton, Markdown } from "../src";
 import { Kbd } from "../src/Kbd";
 import "../src/styles.css";
 import "./gallery.css";
-import { AGENT_STATES, ANSWER, CODEX_STREAM, PICKER_AIS, PICKER_CHOICES, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
+import { AGENT_STATES, ANSWER, CHAT_SUMMARIES, CODEX_STREAM, PICKER_AIS, PICKER_CHOICES, QUOTE, SIDE_PANE_STATES, STREAM, TOOL_STEPS } from "./fixtures";
 
 function Section(props: { title: string; children: JSX.Element }) {
   return (
@@ -334,6 +336,97 @@ function AgentChats() {
   );
 }
 
+/**
+ * AgentChat as a side panel's agent chat, 320 pixels wide: a header with the title, ChatHistory, and
+ * NewChatButton; the composer's box with the compact AgentPicker on its left and the send button,
+ * Stop while a turn runs, on its right. The history's "Load more" adds an older page after a moment.
+ */
+function SidePanes() {
+  return (
+    <For each={SIDE_PANE_STATES}>
+      {(entry) => {
+        const [called, setCalled] = createSignal("");
+        const [choice, setChoice] = createSignal<AgentChoice>({ ai: "devin", model: "claude-opus-5-5-medium-fast" });
+        const [chats, setChats] = createSignal(CHAT_SUMMARIES[0]!);
+        const [loading, setLoading] = createSignal(false);
+        const [current, setCurrent] = createSignal("h1");
+        const log =
+          (name: string) =>
+          (...args: unknown[]) =>
+            setCalled(`${name}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`);
+        const actions: AgentChatActions = {
+          send: log("send"),
+          steer: log("steer"),
+          stop: log("stop"),
+          answer: log("answer"),
+          queueEdit: log("queueEdit"),
+          queueRemove: log("queueRemove"),
+          queueResume: log("queueResume"),
+        };
+        const more = () => {
+          setLoading(true);
+          setTimeout(() => {
+            setChats((all) => [...all, ...CHAT_SUMMARIES[1]!]);
+            setLoading(false);
+          }, 800);
+        };
+        return (
+          <Section title={`Side-panel chat at 320 pixels, ${entry.title}`}>
+            <div class="g-side-pane" data-side-pane={entry.name}>
+              <AgentChat
+                state={entry.state}
+                actions={actions}
+                renderText={(text) => <Markdown content={text()} />}
+                headingLevel={4}
+                label={`Message Trubbish, ${entry.name}`}
+                queueLabel={`Queued for Trubbish, ${entry.name}`}
+                placeholder="Ask about your disk or memory…"
+                header={
+                  <>
+                    <h3>Ask Trubbish</h3>
+                    <ChatHistory
+                      chats={chats()}
+                      current={current()}
+                      ais={PICKER_AIS}
+                      loading={loading()}
+                      onOpen={(id) => {
+                        setCurrent(id);
+                        setCalled(`onOpen("${id}")`);
+                      }}
+                      onMore={chats().length < CHAT_SUMMARIES.flat().length ? more : undefined}
+                    />
+                    <NewChatButton onClick={() => setCalled("New chat")} />
+                  </>
+                }
+                composerToolbar={
+                  <AgentPicker
+                    variant="compact"
+                    ais={PICKER_AIS}
+                    choice={choice()}
+                    choices={PICKER_CHOICES[choice().ai]}
+                    onChoose={(next) => {
+                      setChoice(next);
+                      setCalled(`onChoose(${JSON.stringify(next)})`);
+                    }}
+                    onNewChat={(ai) => {
+                      setChoice({ ai });
+                      setCalled(`onNewChat("${ai}")`);
+                    }}
+                    onRefresh={() => setCalled("onRefresh()")}
+                  />
+                }
+              />
+            </div>
+            <p class="g-note" role="status">
+              {called() ? `Called ${called()}` : ""}
+            </p>
+          </Section>
+        );
+      }}
+    </For>
+  );
+}
+
 const PICKERS: { title: string; choice: AgentChoice; loaded: boolean }[] = [
   { title: "Devin, in a 490-pixel chat pane", choice: { ai: "devin", model: "claude-opus-5-5-medium" }, loaded: true },
   { title: "Claude Code, its list stale", choice: { ai: "claude", model: "opus", effort: "medium" }, loaded: true },
@@ -490,6 +583,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <Section title="ChatView: Codex working, a request waiting, a queue; Enter steers, ⌘↵ queues, Esc stops">
         <CodexChat mode={props.mode} />
       </Section>
+      <SidePanes />
       <AgentChats />
       <AgentPickers />
       <SplitPanes mode={props.mode} />
