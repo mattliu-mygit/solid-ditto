@@ -132,8 +132,14 @@ back `defaultSize`. The main content keeps `mainMinSize`, so the widest the pane
 `maxSize` or the container's width less that, whichever is smaller. With `storageKey` the width is
 kept in localStorage; where storage throws, as in a sandboxed iframe, it lasts while the split is
 on screen. In a container narrower than `stackBelow` (640 pixels by default) the chat stacks under
-the page, with no border. The split takes its height from you: give it a height, as a page's
-`100vh` grid row does, and give the chat its own scroller.
+the page, with no border. Side by side, the chat and its border stick to the top of the scrolling
+view and are as tall as it, so a long page scrolls under a chat that stays put: the pane is
+`100dvh` tall, the height of a plugin page's iframe, and scrolls inside itself, so give the chat a
+`block-size: 100%` column whose thread scrolls and the composer stays at the bottom. In a scroller
+other than the document, set `--sc-split-sticky-height` to its height; under a fixed header, set
+`--sc-split-sticky-top` to the header's height. No ancestor between the split and the scroller may
+set `overflow: hidden` or `auto` (`clip` is fine). `sticky={false}` lets the pane scroll with the
+page; stacked, nothing sticks.
 
 ```tsx
 <SplitPane side="end" storageKey="trubbish.chat-width" label="Resize the chat" pane={<Chat />}>

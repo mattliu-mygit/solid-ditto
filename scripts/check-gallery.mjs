@@ -192,6 +192,19 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if ((await splitSize()) !== (await splitBorder.getAttribute("aria-valuemax"))) fail(`${name}: End on SplitPane's border didn't make the chat its widest`);
   await splitBorder.dblclick();
   if ((await splitSize()) !== "280") fail(`${name}: a double-click on SplitPane's border didn't put back its default width (${await splitSize()})`);
+  // Scrolled halfway through the long page beside it, the chat and its border stay at the top of the
+  // view, as tall as it, with the composer in view.
+  const stuck = await splitBorder.evaluate((border) => {
+    const split = border.parentElement;
+    const pane = split.querySelector(".sc-split-pane");
+    split.querySelector(".sc-split-main").scrollIntoView();
+    window.scrollBy(0, (split.getBoundingClientRect().height - innerHeight) / 2);
+    const [p, b, s] = [pane, border, split].map((el) => el.getBoundingClientRect());
+    const composer = pane.querySelector(".sc-composer").getBoundingClientRect();
+    return { paneTop: p.top, paneHeight: p.height, borderTop: b.top, borderHeight: b.height, splitTop: s.top, composerBottom: composer.bottom, view: innerHeight };
+  });
+  if (stuck.splitTop > -100 || Math.abs(stuck.paneTop) > 1 || Math.abs(stuck.borderTop) > 1 || Math.abs(stuck.paneHeight - stuck.view) > 1 || Math.abs(stuck.borderHeight - stuck.view) > 1 || stuck.composerBottom > stuck.view + 1)
+    fail(`${name}: scrolled, SplitPane's chat and border don't stay at the top of the view, as tall as it, with the composer in view (${JSON.stringify(stuck)})`);
   // Action labels keep their whole text.
   const action = light.getByRole("button", { name: "Add as draft comment on config.go:18" });
   const cut = await action.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

@@ -173,6 +173,28 @@ describe("SplitPane", () => {
     expect(size()).toBe(680);
   });
 
+  it("keeps the pane and its border in view, as tall as the scrolling view, until it stacks", () => {
+    const { split, border } = setup();
+    const pane = split.querySelector<HTMLElement>(".sc-split-pane")!;
+    for (const stuck of [pane, border()]) {
+      expect(stuck.style.position).toBe("sticky");
+      expect(stuck.style.top).toBe("var(--sc-split-sticky-top, 0px)");
+      expect(stuck.style.height).toBe("calc(var(--sc-split-sticky-height, 100dvh) - var(--sc-split-sticky-top, 0px))");
+    }
+    // The pane scrolls inside itself, so the chat's composer stays at its bottom.
+    expect(pane.style.overflowY).toBe("auto");
+    resizeTo(600);
+    expect(split).toHaveAttribute("data-stacked");
+    expect(pane.style.position).toBe("");
+    expect(pane.style.height).toBe("");
+  });
+
+  it("doesn't stick with sticky false", () => {
+    const { split, border } = setup({ sticky: false });
+    expect(split.querySelector<HTMLElement>(".sc-split-pane")!.style.position).toBe("");
+    expect(border().style.position).toBe("");
+  });
+
   it("passes axe, side by side and stacked", async () => {
     const { split } = setup();
     expect(await axeViolations()).toEqual([]);

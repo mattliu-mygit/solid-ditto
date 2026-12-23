@@ -399,10 +399,23 @@ function AgentPickers() {
   );
 }
 
-const SPLITS: { title: string; width: string; chat: string }[] = [
-  { title: "SplitPane: a chat pane beside the page; drag the border, or focus it and press ← → Home End; double-click resets", width: "100%", chat: "Message Trubbish" },
-  { title: "SplitPane at 560 pixels, under its 640: the chat stacks under the page", width: "560px", chat: "Message Trubbish, stacked" },
+const SPLITS: { title: string; width: string; chat: string; rows: number }[] = [
+  {
+    title: "SplitPane: a chat pane beside a long page; scroll and the chat stays in view; drag the border, or focus it and press ← → Home End; double-click resets",
+    width: "100%",
+    chat: "Message Trubbish",
+    rows: 80,
+  },
+  { title: "SplitPane at 560 pixels, under its 640: the chat stacks under the page", width: "560px", chat: "Message Trubbish, stacked", rows: 3 },
 ];
+
+/** Folders on the page beside the chat, as many as a long scan lists. */
+const FOLDERS = [
+  ["widgets/target", "150 GiB, can be deleted"],
+  ["~/Library/Caches", "41 GiB, check first"],
+  ["repos/app/node_modules", "2.3 GiB, in use"],
+];
+const folders = (rows: number) => Array.from({ length: rows }, (_, i) => (i < FOLDERS.length ? FOLDERS[i]! : [`repos/app-${i}/target`, `${(i * 7) % 90} GiB, can be deleted`]));
 
 /** SplitPane as a plugin page lays out its content and its chat, the pane remembered per theme. */
 function SplitPanes(props: { mode: "light" | "dark" }) {
@@ -443,15 +456,13 @@ function SplitPanes(props: { mode: "light" | "dark" }) {
                 <div class="g-split-main">
                   <h3>Disk</h3>
                   <ul>
-                    <li>
-                      <code>widgets/target</code> 150 GiB, can be deleted
-                    </li>
-                    <li>
-                      <code>~/Library/Caches</code> 41 GiB, check first
-                    </li>
-                    <li>
-                      <code>repos/app/node_modules</code> 2.3 GiB, in use
-                    </li>
+                    <For each={folders(entry.rows)}>
+                      {([path, verdict]) => (
+                        <li>
+                          <code>{path}</code> {verdict}
+                        </li>
+                      )}
+                    </For>
                   </ul>
                 </div>
               </SplitPane>

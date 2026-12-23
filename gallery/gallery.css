@@ -159,16 +159,13 @@ body {
   font-size: 15px;
 }
 
-/* SplitPane with a page and its chat, as tall as a plugin pane's view of both. */
+/* SplitPane with a page and its chat. The page scrolls the document, as a plugin page does in
+   Prompting Time's iframe, and the chat stays in view; clip, unlike hidden, doesn't make the split
+   the scroller its pane sticks in. */
 .g-split {
-  block-size: 360px;
   border: 1px solid var(--s-border);
   border-radius: 8px;
-  overflow: hidden;
-}
-
-.g-split[data-stacked] {
-  block-size: auto;
+  overflow: clip;
 }
 
 .g-split-main {

@@ -22,10 +22,25 @@ export interface SplitPaneProps {
   storageKey?: string;
   /** The user resized the pane, by dragging, a key, or a double-click: its new width in pixels. */
   onResize?: (size: number) => void;
+  /**
+   * Keeps the pane and its border in view while the main content scrolls: side by side, they stick
+   * to the top of the scrolling view and are as tall as it, 100dvh unless `--sc-split-sticky-height`
+   * says otherwise (with `--sc-split-sticky-top` below a fixed header), and the pane scrolls inside
+   * itself. Stacked, nothing sticks. Default true.
+   */
+  sticky?: boolean;
   /** The border's accessible name. Default "Resize the side pane". */
   label?: string;
   class?: string;
 }
+
+/** The pane and the border, side by side, stuck to the top of the scrolling view and as tall as it. */
+const STUCK = {
+  position: "sticky",
+  top: "var(--sc-split-sticky-top, 0px)",
+  height: "calc(var(--sc-split-sticky-height, 100dvh) - var(--sc-split-sticky-top, 0px))",
+  "align-self": "start",
+} as const;
 
 /** How far each Left or Right arrow moves the border. */
 const KEY_STEP = 16;
@@ -42,7 +57,8 @@ const stored = <T,>(use: () => T): T | undefined => {
  * The main content and a pane beside it, such as a plugin's page and its chat, with a border the
  * user drags to resize the pane. The border is a focusable separator: Left and Right move it by 16
  * pixels, Home and End make the pane its narrowest and widest, and a double-click puts back
- * `defaultSize`. In a container narrower than `stackBelow`, the two stack and the border goes.
+ * `defaultSize`. While the main content scrolls, the pane and the border stay in view (`sticky`).
+ * In a container narrower than `stackBelow`, the two stack, the border goes, and nothing sticks.
  * Left and Right assume a left-to-right page.
  */
 export function SplitPane(props: SplitPaneProps) {
@@ -68,6 +84,7 @@ export function SplitPane(props: SplitPaneProps) {
   });
   // A hidden split measures 0 wide; it neither stacks nor caps the pane by the main content.
   const stacked = () => width() > 0 && width() < (props.stackBelow ?? 640);
+  const stuck = () => props.sticky !== false && !stacked();
   const max = createMemo(() => {
     const most = props.maxSize ?? 720;
     return width() > 0 ? Math.max(min(), Math.min(most, width() - (props.mainMinSize ?? 320))) : most;
@@ -119,7 +136,7 @@ export function SplitPane(props: SplitPaneProps) {
 
   const main = <div class="sc-split-main">{props.children}</div>;
   const pane = (
-    <div class="sc-split-pane" id={`${id}-pane`}>
+    <div class="sc-split-pane" id={`${id}-pane`} style={stuck() ? { ...STUCK, "overflow-y": "auto" } : undefined}>
       {props.pane}
     </div>
   );
@@ -136,6 +153,7 @@ export function SplitPane(props: SplitPaneProps) {
       aria-valuetext={`${shown()} pixels wide`}
       tabindex={0}
       hidden={stacked()}
+      style={stuck() ? STUCK : undefined}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onDblClick={reset}
