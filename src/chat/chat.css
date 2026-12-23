@@ -831,3 +831,90 @@
     opacity: 0.5;
   }
 }
+
+/* SplitPane: the main content and a pane, with a 1-pixel border between them that a drag or the
+   arrow keys move. The border's grab area reaches 4 pixels past each side of it, over the panes,
+   and its grip shows on hover, focus, and while dragging. */
+.sc-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--sc-split-size);
+  min-block-size: 0;
+}
+
+.sc-split[data-side="start"] {
+  grid-template-columns: var(--sc-split-size) auto minmax(0, 1fr);
+}
+
+.sc-split[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Stacked, the pane's edge toward the main content takes the border's place. */
+.sc-split[data-stacked][data-side="end"] > .sc-split-pane {
+  border-block-start: 1px solid var(--s-border-muted);
+}
+
+.sc-split[data-stacked][data-side="start"] > .sc-split-pane {
+  border-block-end: 1px solid var(--s-border-muted);
+}
+
+.sc-split[data-dragging] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.sc-split-main,
+.sc-split-pane {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.sc-split-handle {
+  position: relative;
+  z-index: 1;
+  inline-size: 1px;
+  background: var(--s-border-muted);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sc-split-handle[hidden] {
+  display: none;
+}
+
+.sc-split-handle::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -4px;
+}
+
+.sc-split-handle::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: -2px;
+  inline-size: 5px;
+  block-size: 32px;
+  margin-block-start: -16px;
+  border-radius: 3px;
+  background: var(--s-border-strong);
+  opacity: 0;
+}
+
+.sc-split-handle:hover,
+.sc-split-handle:focus-visible,
+.sc-split[data-dragging] > .sc-split-handle {
+  background: var(--s-border-strong);
+}
+
+.sc-split-handle:hover::after,
+.sc-split-handle:focus-visible::after,
+.sc-split[data-dragging] > .sc-split-handle::after {
+  opacity: 1;
+}
+
+.sc-split-handle:focus-visible {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 2px;
+}

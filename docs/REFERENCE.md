@@ -125,6 +125,22 @@ wraps; put it on its own row under the title.
   onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />
 ```
 
+**`SplitPane`** lays out a page and its chat side by side, with a border the user drags to resize
+the chat. The border is a focusable separator whose value is the pane's width in pixels: Left and
+Right move it by 16, Home and End make the pane its narrowest and widest, and a double-click puts
+back `defaultSize`. The main content keeps `mainMinSize`, so the widest the pane gets is
+`maxSize` or the container's width less that, whichever is smaller. With `storageKey` the width is
+kept in localStorage; where storage throws, as in a sandboxed iframe, it lasts while the split is
+on screen. In a container narrower than `stackBelow` (640 pixels by default) the chat stacks under
+the page, with no border. The split takes its height from you: give it a height, as a page's
+`100vh` grid row does, and give the chat its own scroller.
+
+```tsx
+<SplitPane side="end" storageKey="trubbish.chat-width" label="Resize the chat" pane={<Chat />}>
+  <main>…</main>
+</SplitPane>
+```
+
 ### Keys
 
 While `running`, the handlers you pass to the Composer (or ChatView) decide what the send key (by

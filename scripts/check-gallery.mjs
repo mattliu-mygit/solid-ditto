@@ -179,6 +179,19 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     return found;
   });
   if (guideViolations.length) fail(`${name} axe, AgentChat's guidance box open: ${guideViolations.join("; ")}`);
+  // SplitPane: ArrowLeft widens the chat by 16 pixels, End makes it its widest, and a double-click
+  // puts back its default; at 560 pixels the chat stacks and the border is gone.
+  const splitBorder = light.getByRole("separator", { name: "Resize the chat" });
+  if ((await splitBorder.count()) !== 1) fail(`${name}: the stacked SplitPane still draws its border, or the wide one doesn't`);
+  await splitBorder.focus();
+  const splitSize = () => splitBorder.getAttribute("aria-valuenow");
+  const before = Number(await splitSize());
+  await page.keyboard.press("ArrowLeft");
+  if (Number(await splitSize()) !== before + 16) fail(`${name}: ArrowLeft on SplitPane's border didn't widen the chat by 16 pixels (${before} to ${await splitSize()})`);
+  await page.keyboard.press("End");
+  if ((await splitSize()) !== (await splitBorder.getAttribute("aria-valuemax"))) fail(`${name}: End on SplitPane's border didn't make the chat its widest`);
+  await splitBorder.dblclick();
+  if ((await splitSize()) !== "280") fail(`${name}: a double-click on SplitPane's border didn't put back its default width (${await splitSize()})`);
   // Action labels keep their whole text.
   const action = light.getByRole("button", { name: "Add as draft comment on config.go:18" });
   const cut = await action.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

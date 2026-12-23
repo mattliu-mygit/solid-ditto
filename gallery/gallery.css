@@ -158,3 +158,43 @@ body {
   margin: 0;
   font-size: 15px;
 }
+
+/* SplitPane with a page and its chat, as tall as a plugin pane's view of both. */
+.g-split {
+  block-size: 360px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.g-split[data-stacked] {
+  block-size: auto;
+}
+
+.g-split-main {
+  padding: 12px;
+}
+
+.g-split-chat {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+
+.g-split[data-stacked] .g-split-chat {
+  block-size: 320px;
+}
+
+.g-split h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.g-split-chat > h3 {
+  padding: 12px 12px 0;
+}
+
+.g-split-chat .sc-composer {
+  padding: 12px;
+  border-block-start: 1px solid var(--s-border);
+}

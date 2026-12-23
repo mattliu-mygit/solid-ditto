@@ -10,6 +10,7 @@ export { ErrorNotice, type ErrorNoticeProps } from "./ErrorNotice";
 export { Message, type MessageProps, type MessageRole } from "./Message";
 export { Queue, type QueueItem, type QueueProps } from "./Queue";
 export { Quote, type QuoteProps } from "./Quote";
+export { SplitPane, type SplitPaneProps } from "./SplitPane";
 export { StatusLine, type StatusLineProps } from "./StatusLine";
 export { Step, Steps, type StepProps, type StepsProps, type StepTone } from "./Steps";
 export { StreamingText, type StreamingTextProps } from "./StreamingText";

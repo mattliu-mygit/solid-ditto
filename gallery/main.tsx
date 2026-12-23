@@ -11,6 +11,7 @@ import {
   Message,
   Queue,
   Quote,
+  SplitPane,
   StatusLine,
   Step,
   Steps,
@@ -398,6 +399,73 @@ function AgentPickers() {
   );
 }
 
+const SPLITS: { title: string; width: string; chat: string }[] = [
+  { title: "SplitPane: a chat pane beside the page; drag the border, or focus it and press ← → Home End; double-click resets", width: "100%", chat: "Message Trubbish" },
+  { title: "SplitPane at 560 pixels, under its 640: the chat stacks under the page", width: "560px", chat: "Message Trubbish, stacked" },
+];
+
+/** SplitPane as a plugin page lays out its content and its chat, the pane remembered per theme. */
+function SplitPanes(props: { mode: "light" | "dark" }) {
+  return (
+    <For each={SPLITS}>
+      {(entry, index) => {
+        const [called, setCalled] = createSignal("");
+        const [draft, setDraft] = createSignal("");
+        return (
+          <Section title={entry.title}>
+            <div style={{ "inline-size": entry.width, "max-inline-size": "100%" }}>
+              <SplitPane
+                class="g-split"
+                side="end"
+                defaultSize={280}
+                minSize={220}
+                maxSize={420}
+                mainMinSize={200}
+                stackBelow={640}
+                storageKey={`ditto-gallery-split-${props.mode}-${index()}`}
+                label="Resize the chat"
+                onResize={(size) => setCalled(`onResize(${size})`)}
+                pane={
+                  <div class="g-split-chat">
+                    <h3>Ask Trubbish</h3>
+                    <Thread label="Chat with Trubbish">
+                      <Message role="user">
+                        <p class="sc-plain">I need 100 GiB: what can go?</p>
+                      </Message>
+                      <Message role="assistant" meta="AI: Devin">
+                        <p class="sc-plain">widgets/target holds 150 GiB of build output that cargo makes again. Nothing has used it for 3 weeks.</p>
+                      </Message>
+                    </Thread>
+                    <Composer value={draft()} onInput={setDraft} onSubmit={() => setDraft("")} label={entry.chat} fieldLabel="Message to Trubbish" placeholder="Ask about the disk" />
+                  </div>
+                }
+              >
+                <div class="g-split-main">
+                  <h3>Disk</h3>
+                  <ul>
+                    <li>
+                      <code>widgets/target</code> 150 GiB, can be deleted
+                    </li>
+                    <li>
+                      <code>~/Library/Caches</code> 41 GiB, check first
+                    </li>
+                    <li>
+                      <code>repos/app/node_modules</code> 2.3 GiB, in use
+                    </li>
+                  </ul>
+                </div>
+              </SplitPane>
+            </div>
+            <p class="g-note" role="status">
+              {called() ? `Called ${called()}` : ""}
+            </p>
+          </Section>
+        );
+      }}
+    </For>
+  );
+}
+
 function Theme(props: { mode: "light" | "dark" }) {
   const [open, setOpen] = createSignal<string | null>("t2");
   const [picked, setPicked] = createSignal<string | null>(null);
@@ -413,6 +481,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       </Section>
       <AgentChats />
       <AgentPickers />
+      <SplitPanes mode={props.mode} />
       <Section title="Tool steps, folded and open">
         <div class="g-card">
           <Steps label="Completed operations" summary="3 completed operations" note="Codex · Auth refactor" defaultOpen intro="Activity in the loaded history.">
