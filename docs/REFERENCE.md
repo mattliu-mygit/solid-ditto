@@ -73,7 +73,8 @@ There are three ways to build a chat, from the most done for you:
 - **`AgentChat`** draws a chat that [eevee-chat](https://github.com/mattliu-mygit/rust-eevee)'s read
   action returns (`ChatState`, its format 1) and calls the plugin's actions when the user acts. It
   keeps only the draft and the queue editor; the page passes the chat it reads again after each
-  change, and the plugin's confirmed action answers approvals.
+  change, and the plugin's confirmed action answers approvals. The composer empties when the user
+  sends; if `send` or `steer` throws, rejects, or resolves to `false`, the message goes back in it.
 - **`ChatView`** puts the parts together around your conversation: the Thread, a working line with
   a button to what waits for the user, the Queue while it has items, and the Composer. The parts
   under the scroller stay in view while the reader scrolls up.

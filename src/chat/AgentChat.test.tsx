@@ -46,6 +46,12 @@ function setup(initial: ChatState, props: Partial<AgentChatProps> = {}) {
   return { actions, box, type, setState };
 }
 
+/** Waits for the promises an action returned to settle, then draws what changed. */
+async function settled() {
+  await new Promise((resolve) => setTimeout(resolve));
+  flush();
+}
+
 describe("AgentChat", () => {
   it("draws the user's message, the agent's through renderText, streaming in place, and a note", async () => {
     const { setState } = setup(chat([USER, { ...ASSISTANT, streaming: true }, { kind: "note", id: "n1", text: "The plugin stopped during this turn, so it stopped." }]), {
@@ -231,6 +237,41 @@ describe("AgentChat", () => {
     expect(actions.send).toHaveBeenCalledWith("Check ~/Library too");
     flush();
     expect(box).toHaveValue("");
+  });
+
+  it("puts a message back in the composer when its send fails, before anything typed since", async () => {
+    const { actions, box, type } = setup(chat([USER]));
+    let fail!: (error: Error) => void;
+    actions.send.mockReturnValueOnce(new Promise((_, reject) => (fail = reject))).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    type("What can go?");
+    fireEvent.keyDown(box, { key: "Enter" });
+    flush();
+    expect(box).toHaveValue("");
+    type("And ~/Library?");
+    fail(new Error("the plugin isn't running"));
+    await settled();
+    expect(box).toHaveValue("What can go?\n\nAnd ~/Library?");
+    // A send that resolves to false fails too; one that resolves to anything else empties the box.
+    type("Sum it up");
+    fireEvent.keyDown(box, { key: "Enter" });
+    await settled();
+    expect(box).toHaveValue("Sum it up");
+    fireEvent.keyDown(box, { key: "Enter" });
+    await settled();
+    expect(box).toHaveValue("");
+    expect(actions.send.mock.calls).toEqual([["What can go?"], ["Sum it up"], ["Sum it up"]]);
+  });
+
+  it("puts a steered message back when steering fails", async () => {
+    const { actions, box, type } = setup(chat([USER], { status: "running" }));
+    actions.steer.mockImplementationOnce(() => {
+      throw new Error("no turn to steer");
+    });
+    type("Skip ~/Downloads");
+    fireEvent.keyDown(box, { key: "Enter" });
+    await settled();
+    expect(actions.steer).toHaveBeenCalledWith({ text: "Skip ~/Downloads" });
+    expect(box).toHaveValue("Skip ~/Downloads");
   });
 
   it.each<[ChatStatus, string]>([

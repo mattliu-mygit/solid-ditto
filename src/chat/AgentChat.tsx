@@ -26,14 +26,21 @@ export type ChatProposal = Kind<"proposal">;
 export type ChatReply = { option: string; guidance?: string } | { answers: string[] };
 
 /**
- * The plugin's actions AgentChat calls; each may return a promise, which AgentChat doesn't wait for.
- * The page re-reads the chat when its plugin's state changes and passes the new state.
+ * The plugin's actions AgentChat calls; each may return a promise. The page re-reads the chat when
+ * its plugin's state changes and passes the new state.
  */
 export interface AgentChatActions {
-  /** Sends the user's message: an idle chat runs it; otherwise it joins the queue. */
-  send(text: string): void;
-  /** Runs a new message, or the queued message with this id, next, stopping the running turn for it. */
-  steer(message: { text: string } | { queued: string }): void;
+  /**
+   * Sends the user's message: an idle chat runs it; otherwise it joins the queue. The composer
+   * empties at once; when the call throws, or its promise rejects or resolves to `false`, AgentChat
+   * puts the message back in the composer, before anything typed since. Show the error yourself.
+   */
+  send(text: string): unknown;
+  /**
+   * Runs a new message, or the queued message with this id, next, stopping the running turn for it.
+   * A new message the call fails to send goes back in the composer, as with `send`.
+   */
+  steer(message: { text: string } | { queued: string }): unknown;
   /** Stops the turn; the queue then waits until the user resumes it. */
   stop(): void;
   /**
@@ -108,10 +115,13 @@ function Conversation(props: AgentChatProps) {
   const status = () => props.state.status;
   const busy = () => status() !== "idle";
   const waiting = createMemo(() => props.state.items.filter((item) => (item.kind === "approval" || item.kind === "question") && item.status === "waiting").length);
-  const take = () => {
+  /** Empties the composer and hands its text to `act`; if the call fails, puts the text back before anything typed since. */
+  const sendDraft = (act: (text: string) => unknown) => {
     const text = draft().trim();
     setDraft("");
-    return text;
+    const putBack = () => setDraft((now) => (now.trim() ? `${text}\n\n${now}` : text));
+    // A failure is the page's to show; AgentChat only keeps the text.
+    new Promise((resolve) => resolve(act(text))).then((sent) => sent === false && putBack(), putBack);
   };
   const rows = createMemo(() => {
     const rows: Row[] = [];
@@ -249,10 +259,10 @@ function Conversation(props: AgentChatProps) {
       }}
       value={draft()}
       onInput={setDraft}
-      onSubmit={() => props.actions.send(take())}
+      onSubmit={() => sendDraft((text) => props.actions.send(text))}
       running={busy()}
-      onSteer={() => props.actions.steer({ text: take() })}
-      onQueue={() => props.actions.send(take())}
+      onSteer={() => sendDraft((text) => props.actions.steer({ text }))}
+      onQueue={() => sendDraft((text) => props.actions.send(text))}
       onStop={busy() ? () => props.actions.stop() : undefined}
       stopDisabled={status() === "stopping"}
       label={props.label}
