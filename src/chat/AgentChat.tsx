@@ -5,11 +5,12 @@ import { ApprovalCard } from "./ApprovalCard";
 import { ChatView } from "./ChatView";
 import { ErrorNotice } from "./ErrorNotice";
 import { Message } from "./Message";
+import { Step, Steps, type StepTone } from "./Steps";
 import { StreamingText } from "./StreamingText";
 
 /** An agent's chat as eevee-chat's read action returns it (its format 1). */
 export type ChatState = Chat;
-/** One thing said in the chat: the user's or the agent's message, an approval, a question, a proposal, a note, or a turn's end. */
+/** One thing said in the chat: the user's or the agent's message, a tool call's step, an approval, a question, a proposal, a note, or a turn's end. */
 export type ChatItem = Item;
 /** Where the chat's turn is: idle, waiting, running, needs_you, or stopping. */
 export type ChatStatus = Status;
@@ -68,12 +69,20 @@ export interface AgentChatProps {
 /** The format AgentChat reads. */
 const FORMAT = 1;
 
+/** Consecutive step items, drawn as one list under the first one's id. */
+type StepRun = { kind: "steps"; id: string; steps: Kind<"step">[] };
+/** What the conversation draws: each item, but consecutive steps as one run. */
+type Row = Exclude<ChatItem, Kind<"step">> | StepRun;
+
+const STEP_WORDS: Record<Kind<"step">["status"], string> = { pending: "Waiting", running: "Running", completed: "Done", failed: "Failed" };
+const STEP_TONES: Record<Kind<"step">["status"], StepTone> = { pending: "neutral", running: "running", completed: "done", failed: "failed" };
+
 /** The working line's words for each status but idle. */
 const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", running: "Working…", needs_you: "Waiting for you", stopping: "Stopping…" };
 
 /**
  * An agent's whole chat, drawn from eevee-chat's format: ChatView with each item as a Message,
- * ApprovalCard, or ErrorNotice. It keeps only the draft and the queue editor; the actions it calls
+ * ApprovalCard, or ErrorNotice, and the agent's consecutive tool steps as one Steps list. It keeps only the draft and the queue editor; the actions it calls
  * change the chat, and the page passes the chat it reads back. While a turn runs or waits, Enter
  * steers, ⌘↵ queues, and Esc stops.
  */
@@ -104,6 +113,16 @@ function Conversation(props: AgentChatProps) {
     setDraft("");
     return text;
   };
+  const rows = createMemo(() => {
+    const rows: Row[] = [];
+    for (const item of props.state.items) {
+      const last = rows.at(-1);
+      if (item.kind !== "step") rows.push(item);
+      else if (last?.kind === "steps") last.steps.push(item);
+      else rows.push({ kind: "steps", id: item.id, steps: [item] });
+    }
+    return rows;
+  });
   const answer = (request: string, reply: ChatReply) => props.actions.answer(request, reply);
   const jump = () => {
     const card = document.getElementById(id)?.querySelector<HTMLElement>("[data-waiting]");
@@ -111,9 +130,27 @@ function Conversation(props: AgentChatProps) {
     card?.querySelector<HTMLElement>("button, input, textarea")?.focus({ preventScroll: true });
   };
 
-  const entry = (item: Accessor<ChatItem>): JSX.Element => {
+  const entry = (item: Accessor<Row>): JSX.Element => {
     // An item's kind never changes, so it is read once.
     const kind = untrack(() => item().kind);
+    if (kind === "steps") {
+      const run = item as Accessor<StepRun>;
+      return (
+        <Steps label="The agent's steps">
+          <For each={run().steps} keyed={(step) => step.id}>
+            {(step) => (
+              <Step
+                title={step().title}
+                status={STEP_WORDS[step().status] ?? step().status}
+                tone={STEP_TONES[step().status] ?? "neutral"}
+                startedAt={step().started_at}
+                note={step().detail ?? undefined}
+              />
+            )}
+          </For>
+        </Steps>
+      );
+    }
     if (kind === "user") {
       const user = item as Accessor<Kind<"user">>;
       return (
@@ -175,10 +212,10 @@ function Conversation(props: AgentChatProps) {
   };
 
   return (
-    <ChatView<ChatItem, string>
+    <ChatView<Row, string>
       id={id}
       class={props.class}
-      items={props.state.items}
+      items={rows()}
       itemKey={(item) => item.id}
       renderItem={entry}
       empty={props.empty}

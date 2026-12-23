@@ -59,9 +59,19 @@ const chat = (more: Partial<ChatState>): ChatState => ({ format: 1, id: "c1", st
 
 export const AGENT_STATES: { title: string; name: string; state: ChatState; slot?: boolean }[] = [
   {
-    title: "Running, one message queued",
+    title: "Running, its tool steps, one message queued",
     name: "Running chat",
-    state: chat({ status: "running", items: [ASKED, { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: true }], queue: QUEUED.slice(0, 1) }),
+    state: chat({
+      status: "running",
+      items: [
+        ASKED,
+        { kind: "step", id: "s1", tool: "search", title: "List the largest folders in ~", detail: "du -d 1 -h ~", status: "completed", started_at: Date.now() - 80_000 },
+        { kind: "step", id: "s2", tool: "read", title: "Read ~/.npmrc", detail: null, status: "failed", started_at: Date.now() - 70_000 },
+        { kind: "step", id: "s3", tool: "execute", title: "Measure ~/Library/Caches", detail: "du -sh ~/Library/Caches", status: "running", started_at: Date.now() - 12_000 },
+        { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: true },
+      ],
+      queue: QUEUED.slice(0, 1),
+    }),
   },
   {
     title: "Needs you: an approval and a question",

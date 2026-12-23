@@ -148,7 +148,10 @@ the page passes the chat it reads again after each change.
 | `headingLevel` | `4` | of the approval, question, and fallback proposal cards' titles |
 | `label`, `queueLabel` | `"Message composer"`, `"Queued messages"` | the composer's and the queue's accessible names |
 
-Each item kind draws as: `user` and `assistant` a Message; `approval` an ApprovalCard with an
+Each item kind draws as: `user` and `assistant` a Message; `step`, a tool call of the agent's, a
+Step with its title, its status (Waiting, Running with its live seconds, Done, or Failed), and its
+`detail` under it, consecutive steps together in one Steps list, each updated in place as
+eevee-chat writes it again under its id; `approval` an ApprovalCard with an
 option button each while it waits, then the option chosen (with a `reject_once` option, "Deny with
 guidance…", named by that option's label, opens a text box and "Deny and send", which answers
 `{ option, guidance }`: eevee-chat rejects the call once and sends the text as the user's next

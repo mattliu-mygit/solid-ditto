@@ -1,6 +1,6 @@
-// Copied from eevee's crates/eevee-chat/bindings/chat-format.ts at commit fb2c9c8a6d12a1313b2198026c2a3dca50db5b2d
+// Copied from eevee's crates/eevee-chat/bindings/chat-format.ts at commit 94193bdb54c97751b602d6799d2c1bb66dc0d2a2
 // (github.com/mattliu-mygit/rust-eevee) by scripts/sync-chat-format.mjs; don't edit.
-// SHA-256 of the copied text below: 2929ed454c6af2b4e4e320030038175cef3cc913c0d07f2d38f0c93c79f44c7c
+// SHA-256 of the copied text below: 1783a3c3bb326d9a152457ae7f7a60c4809133aed0fc4ff37ff7d123b746cb86
 // Generated from crates/eevee-chat/src/format.rs by ts-rs; don't edit. Regenerate with
 // `EEVEE_WRITE_CHAT_TYPES=1 cargo test -p eevee-chat --lib`.
 
@@ -24,9 +24,13 @@ export type Status = "idle" | "waiting" | "running" | "needs_you" | "stopping";
 
 export type QueueItem = { id: string, text: string, };
 
-export type Item = { "kind": "user", id: string, text: string, at: number, } | { "kind": "assistant", id: string, text: string, streaming: boolean, } | { "kind": "approval", id: string, title: string, detail: string | null, options: Array<ApprovalOption>, status: Asked, answer: string | null, } | { "kind": "question", id: string, questions: Array<Question>, status: Asked, answers: Array<string>, } | { "kind": "proposal", id: string, title: string, body: string, target: string, } | { "kind": "note", id: string, text: string, } | { "kind": "ended", id: string, reason: EndReason, error: string | null, };
+export type Item = { "kind": "user", id: string, text: string, at: number, } | { "kind": "assistant", id: string, text: string, streaming: boolean, } | { "kind": "step", id: string, tool: ToolKind, title: string, detail: string | null, status: StepStatus, started_at: number, } | { "kind": "approval", id: string, title: string, detail: string | null, options: Array<ApprovalOption>, status: Asked, answer: string | null, } | { "kind": "question", id: string, questions: Array<Question>, status: Asked, answers: Array<string>, } | { "kind": "proposal", id: string, title: string, body: string, target: string, } | { "kind": "note", id: string, text: string, } | { "kind": "ended", id: string, reason: EndReason, error: string | null, };
 
 export type Asked = "waiting" | "answered" | "cancelled";
+
+export type ToolKind = "read" | "edit" | "search" | "execute" | "fetch" | "think" | "other";
+
+export type StepStatus = "pending" | "running" | "completed" | "failed";
 
 export type ApprovalOption = { option_id: string, label: string, kind: ApprovalKind, };
 

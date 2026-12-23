@@ -61,6 +61,41 @@ describe("AgentChat", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it("lists consecutive tool steps together, each with its status word, live seconds while running, and its detail, updating in place", async () => {
+    const step = (id: string, title: string, status: "pending" | "running" | "completed" | "failed", detail: string | null = null): ChatItem => ({
+      kind: "step",
+      id,
+      tool: "execute",
+      title,
+      detail,
+      status,
+      started_at: Date.now() - 4_000,
+    });
+    const { setState } = setup(
+      chat([USER, step("s1", "Read notes.txt", "completed", "~/notes.txt"), step("s2", "Run du -sh ~/.cache", "running"), ASSISTANT, step("s3", "Run rm -rf ~/.npm", "failed")], { status: "running" }),
+    );
+    const [first, second] = screen.getAllByRole("list", { name: "The agent's steps" });
+    const items = within(first).getAllByRole("listitem");
+    expect(items.map((li) => li.querySelector(".sc-step-title")!.textContent)).toEqual(["Read notes.txt", "Run du -sh ~/.cache"]);
+    expect(items[0]).toHaveTextContent("Done");
+    expect(items[0]).toHaveAttribute("data-tone", "done");
+    expect(items[0].querySelector(".sc-step-note")).toHaveTextContent("~/notes.txt");
+    expect(items[1]).toHaveTextContent("Running");
+    expect(items[1]).toHaveAttribute("data-tone", "running");
+    expect(items[1].querySelector(".sc-step-meta")).toHaveTextContent(/\d s/);
+    // A message apart, the next step starts a list of its own.
+    expect(within(second).getByRole("listitem")).toHaveTextContent("Failed");
+    expect(second.closest(".sc-steps-root")!.previousElementSibling).toBe(screen.getByRole("article", { name: "Assistant message" }));
+    expect(await axeViolations()).toEqual([]);
+
+    // A step written again under its id updates its element where it stands.
+    setState(chat([USER, step("s1", "Read notes.txt", "completed", "~/notes.txt"), step("s2", "Run du -sh ~/.cache", "completed"), ASSISTANT, step("s3", "Run rm -rf ~/.npm", "failed")]));
+    flush();
+    expect(within(first).getAllByRole("listitem")[1]).toBe(items[1]);
+    expect(items[1]).toHaveTextContent("Done");
+    expect(items[1].querySelector(".sc-step-meta")).toBeNull();
+  });
+
   it("says nothing for a completed turn, 'Stopped.' for an interrupted one, and the error for a failed one", () => {
     setup(
       chat([
