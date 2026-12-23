@@ -608,6 +608,34 @@
   min-inline-size: 0;
 }
 
+/* ContextRing: how full the agent's context is, muted until it nears the size it compacts at. */
+.sc-context-ring {
+  display: inline-flex;
+  flex: none;
+  color: var(--s-text-muted);
+}
+
+.sc-context-ring[data-level="noticed"] {
+  color: var(--s-text);
+}
+
+.sc-context-ring[data-level="warning"] {
+  color: var(--s-warning);
+}
+
+.sc-context-ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+
+.sc-context-ring-track {
+  stroke: var(--s-border-muted);
+}
+
+.sc-context-ring-fill {
+  stroke: currentColor;
+}
+
 /* Queue: quieter than the conversation above it. */
 
 .sc-queue {

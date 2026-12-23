@@ -49,7 +49,7 @@ describe("slots", () => {
     )],
     ["AgentChat's renderText and renderProposal", 2, () => (
       <AgentChat
-        state={{ format: 1, id: "c", status: "running", items: [{ kind: "assistant", id: "a", text: "t", streaming: true }, { kind: "proposal", id: "p", title: "t", body: "b", target: "x" }], queue: [], queue_held: false }}
+        state={{ format: 1, id: "c", status: "running", items: [{ kind: "assistant", id: "a", text: "t", streaming: true }, { kind: "proposal", id: "p", title: "t", body: "b", target: "x" }], queue: [], queue_held: false, context: null }}
         actions={{ send: noop, steer: noop, stop: noop, answer: noop, queueEdit: noop, queueRemove: noop, queueResume: noop }}
         renderText={() => <Slot />}
         renderProposal={() => <Slot />}
@@ -57,7 +57,7 @@ describe("slots", () => {
     )],
     ["AgentChat's empty", 1, () => (
       <AgentChat
-        state={{ format: 1, id: "c", status: "idle", items: [], queue: [], queue_held: false }}
+        state={{ format: 1, id: "c", status: "idle", items: [], queue: [], queue_held: false, context: null }}
         actions={{ send: noop, steer: noop, stop: noop, answer: noop, queueEdit: noop, queueRemove: noop, queueResume: noop }}
         empty={<Slot />}
       />

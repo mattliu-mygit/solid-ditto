@@ -1,8 +1,8 @@
-// Copied from eevee's crates/eevee-chat/bindings/chat-format.ts at commit 94193bdb54c97751b602d6799d2c1bb66dc0d2a2
+// Copied from eevee's crates/eevee-chat/bindings/chat-format.ts at commit 3db1c757d5f593a1f013e235d38ecc0e19c63d9e
 // (github.com/mattliu-mygit/rust-eevee) by scripts/sync-chat-format.mjs; don't edit.
-// SHA-256 of the copied text below: 1783a3c3bb326d9a152457ae7f7a60c4809133aed0fc4ff37ff7d123b746cb86
-// Generated from crates/eevee-chat/src/format.rs by ts-rs; don't edit. Regenerate with
-// `EEVEE_WRITE_CHAT_TYPES=1 cargo test -p eevee-chat --lib`.
+// SHA-256 of the copied text below: ace2baa940a7667e64320d3dfb77ef71404cfc512a7a50d465f8bc60f341311b
+// Generated from crates/eevee-chat/src/format.rs, choices.rs, choice.rs, and approvals.rs by
+// ts-rs; don't edit. Regenerate with `EEVEE_WRITE_CHAT_TYPES=1 cargo test -p eevee-chat --lib`.
 
 export type Chat = { 
 /**
@@ -18,11 +18,70 @@ queue: Array<QueueItem>,
  * Whether the queue waits for the user: after a stop, or a turn that ended any way but
  * completed or steered, until the user resumes it or steers.
  */
-queue_held: boolean, };
+queue_held: boolean, 
+/**
+ * How full the session's context is, as its agent last said ([`ContextTokens`]); `null`
+ * until a turn's agent has said. A page shows it as how far the chat is from its next
+ * compaction.
+ */
+context: ContextTokens | null, };
+
+export type ChatList = { chats: Array<ChatSummary>, 
+/**
+ * The cursor to pass as `before` for the next page; `null` on the last page.
+ */
+next: string | null, };
+
+export type ChatSummary = { id: string, 
+/**
+ * The first line of the user's first message that isn't blank, cut to
+ * [`crate::store::TITLE_MAX`] characters with `…` after a cut; before a message is sent,
+ * the chat's context; else `null`.
+ */
+title: string | null, 
+/**
+ * When the chat was made, in milliseconds since the Unix epoch.
+ */
+started_at: number, 
+/**
+ * When the chat last got an item, else when it was made, in milliseconds since the Unix
+ * epoch.
+ */
+last_at: number, 
+/**
+ * The AI its settings name (`ai`), such as `claude`; `null` when they name none.
+ */
+ai: string | null, 
+/**
+ * The model its settings name (`model`); `null` for the CLI's or the product's default.
+ */
+model: string | null, status: Status, 
+/**
+ * How many messages the user has sent in it; queued ones count once sent.
+ */
+messages: number, };
 
 export type Status = "idle" | "waiting" | "running" | "needs_you" | "stopping";
 
 export type QueueItem = { id: string, text: string, };
+
+export type ContextTokens = { 
+/**
+ * Tokens the context holds now; 0 right after the agent compacted it, until it says the
+ * new size.
+ */
+used: number, 
+/**
+ * The model's context window, when the agent has said it.
+ */
+window: number | null, 
+/**
+ * The size at which the agent compacts the context: the budget the session opened with
+ * (the chat's choice's `context_budget`, the product's, or the default for a model whose
+ * window is 1 000 000 tokens or more, [`crate::choice::default_budget`]); `null` when the
+ * session set none and the CLI compacts at its own size.
+ */
+compacts_at: number | null, };
 
 export type Item = { "kind": "user", id: string, text: string, at: number, } | { "kind": "assistant", id: string, text: string, streaming: boolean, } | { "kind": "step", id: string, tool: ToolKind, title: string, detail: string | null, status: StepStatus, started_at: number, } | { "kind": "approval", id: string, title: string, detail: string | null, options: Array<ApprovalOption>, status: Asked, answer: string | null, } | { "kind": "question", id: string, questions: Array<Question>, status: Asked, answers: Array<string>, } | { "kind": "proposal", id: string, title: string, body: string, target: string, } | { "kind": "note", id: string, text: string, } | { "kind": "ended", id: string, reason: EndReason, error: string | null, };
 
@@ -47,3 +106,77 @@ id: string, question: string, options: Array<QuestionOption>, multiple: boolean,
 export type QuestionOption = { option_id: string, label: string, };
 
 export type EndReason = "completed" | "interrupted" | "failed";
+
+export type Ai = "claude" | "codex" | "devin";
+
+export type Choices = { ai: Ai, 
+/**
+ * When the list was read from the CLI, in RFC 3339, UTC, such as `2026-12-24T09:30:00Z`.
+ */
+fetchedAt: string, 
+/**
+ * Whether it is older than [`FRESH_FOR`], so a newer list is being read; the page asks
+ * again with a refresh to wait for it.
+ */
+stale: boolean, families: Array<ModelFamily>, };
+
+export type ModelFamily = { 
+/**
+ * The CLI's own id for it, such as Devin's `claude-opus-5.5`, unique in the list.
+ */
+id: string, label: string, 
+/**
+ * What the user may choose in it, in the CLI's order.
+ */
+options: Array<ModelOption>, };
+
+export type ModelOption = { 
+/**
+ * The model as the CLI's `--model` takes it, such as `claude-opus-5-5-medium-fast`.
+ */
+model: string, 
+/**
+ * Its effort, such as `medium`: the choice's own on Claude and Codex, the id's ending on
+ * Devin; `null` when it names none.
+ */
+effort: string | null, 
+/**
+ * Whether it runs at the fast speed: a Devin id ending `-fast` or `-priority`.
+ */
+fast: boolean, label: string, 
+/**
+ * Its context window in tokens, when the CLI lists it: Devin's `max_context_tokens`.
+ * Codex's `model/list` and Claude Code list none, so theirs are `null`.
+ */
+window: number | null, };
+
+export type Choice = { ai: Ai, 
+/**
+ * The model as the CLI's `--model` takes it ([`crate::choices::ModelOption::model`]);
+ * none is the CLI's default, or the product's.
+ */
+model?: string, 
+/**
+ * The effort, such as `high`, on Claude and Codex; none is the CLI's default. Devin takes
+ * none: its model's id carries it.
+ */
+effort?: string, 
+/**
+ * The context size, in tokens, at which the agent compacts the conversation
+ * ([`check_budget`] says what each AI takes); none is the default ([`default_budget`]).
+ */
+context_budget?: number, };
+
+export type Pending = { 
+/**
+ * The request, waiting, as a chat shows it ([`Item::Approval`] or [`Item::Question`]).
+ */
+item: Item, 
+/**
+ * What the job is, as the text the user confirms names it ([`Job::new`]).
+ */
+context: string | null, 
+/**
+ * When the agent asked it, in milliseconds since the Unix epoch.
+ */
+asked_at: number, };

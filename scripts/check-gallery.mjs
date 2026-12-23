@@ -237,6 +237,16 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     });
     if (row.height > 40 || row.cut || row.chipsLeft > 1 || row.modelToSend > 12)
       fail(`${name} ${mode}: the chips, the picker's text right beside the send button, and the send button don't fit one row of the 320-pixel composer (${JSON.stringify(row)})`);
+    // The context ring sits just left of the model text, muted at 60%.
+    const ring = await idle.locator(".sc-composer-bar").evaluate((bar) => {
+      const ring = bar.querySelector(".sc-context-ring");
+      const model = bar.querySelector(".sc-agent-picker-compact button");
+      if (!ring || !model) return { missing: true };
+      const [r, m] = [ring.getBoundingClientRect(), model.getBoundingClientRect()];
+      return { name: ring.getAttribute("aria-label"), level: ring.getAttribute("data-level"), width: r.width, gap: m.left - r.right };
+    });
+    if (ring.name !== "300k of 500k tokens before it compacts" || ring.level !== null || ring.width !== 16 || ring.gap < 0 || ring.gap > 12)
+      fail(`${name} ${mode}: the idle side-panel chat's context ring isn't a muted 16-pixel ring just left of the model text (${JSON.stringify(ring)})`);
     await paneShot(idle, null, `ditto-side-pane-${name}-${mode}-idle.png`);
     const permission = idle.getByRole("button", { name: "Permissions: Auto" });
     if (!(await permission.getAttribute("title"))?.startsWith("Auto:")) fail(`${name} ${mode}: the permission chip's tooltip doesn't explain Auto`);
@@ -244,6 +254,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     if ((await idle.getByRole("button", { name: "Permissions: Ask" }).count()) !== 1 || (await note.textContent()) !== "Called permission ask") fail(`${name} ${mode}: a click on the permission chip didn't switch it to Ask`);
     await idle.getByRole("button", { name: "Permissions: Ask" }).click();
     const trigger = idle.getByRole("button", { name: "Agent: Claude Opus 5.5 Medium Fast" });
+    if ((await trigger.textContent()) !== "Opus 5.5 Medium Fast") fail(`${name} ${mode}: the compact picker's text isn't the short model name (${await trigger.textContent()})`);
     await trigger.click();
     const menu = page.locator(`[data-theme="${mode}"] .sc-agent-menu`).first();
     await page.getByRole("menuitemradio", { name: "SWE-2" }).first().waitFor();
@@ -256,6 +267,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     }
     if (menuBox.y + menuBox.height > triggerBox.y + 1 || Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)) > 1)
       fail(`${name} ${mode}: the picker's menu doesn't open upward with its end on the text's (${JSON.stringify({ menuBox, triggerBox })})`);
+    if ((await menu.getByRole("group", { name: "Compacts at" }).getByRole("menuitemradio").count()) !== 6) fail(`${name} ${mode}: the picker's menu doesn't offer Default and Devin's 5 sizes under Compacts at`);
     const menuViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
     if (menuViolations.length) fail(`${name} ${mode} axe, the compact picker open: ${menuViolations.join("; ")}`);
     await paneShot(idle, menu, `ditto-side-pane-${name}-${mode}-picker.png`);
@@ -284,6 +296,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     const running = theme.locator('[data-side-pane="running"]');
     await running.scrollIntoViewIfNeeded();
     const buttons = () => running.locator(".sc-composer-send button").evaluateAll((all) => all.map((b) => b.textContent));
+    if ((await running.locator(".sc-context-ring").getAttribute("data-level")) !== "warning") fail(`${name} ${mode}: the running side-panel chat's context ring, at 92%, isn't in the warning color`);
     if ((await buttons()).join() !== "Stop") fail(`${name} ${mode}: the running side-panel chat's send button isn't Stop (${await buttons()})`);
     await running.getByRole("textbox", { name: "Message", exact: true }).fill("Skip ~/Library");
     if ((await buttons()).join() !== "Steer,Stop") fail(`${name} ${mode}: with text, the running chat doesn't show Steer beside Stop (${await buttons()})`);

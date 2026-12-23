@@ -4,26 +4,23 @@ import { IconButton } from "../Button";
 import { Checkbox } from "../Checkbox";
 import { CheckIcon, RefreshIcon } from "../icons";
 import { spread, useMachine } from "../zag";
-import { readableModel } from "./names";
+import type { Ai, Choice, Choices, ModelOption } from "./agentChat.gen";
+import { formatTokens, readableModel, shortModel } from "./names";
 
 /**
- * The models an AI offers, as eevee-chat lists them: families, such as Claude Opus 5.5, each with
- * its options, one per model, effort, and fast pairing. `stale` while eevee-chat fetches them again.
+ * The models an AI offers, as eevee-chat's `chat-choices` lists them: families, such as Claude Opus
+ * 5.5, each with its options, one per model, effort, and fast pairing. `stale` while eevee-chat
+ * fetches them again.
  */
-export type AgentChoices = {
-  ai: string;
-  fetchedAt?: string;
-  stale: boolean;
-  families: { id: string; label: string; options: AgentChoiceOption[] }[];
-};
-/** One model the AI can run, at one effort, fast or not. */
-export type AgentChoiceOption = { model: string; effort?: string; fast: boolean; label: string };
-/** The AI a chat runs, and its model and effort; no model means the AI's default. */
-export type AgentChoice = { ai: string; model?: string; effort?: string };
+export type AgentChoices = Choices;
+/** One model the AI can run, at one effort, fast or not, and its context window when the CLI lists it. */
+export type AgentChoiceOption = ModelOption;
+/** The AI a chat runs, its model and effort, and the context size it compacts at; no model means the AI's default. */
+export type AgentChoice = Choice;
 
 export interface AgentPickerProps {
   /** The AIs to choose from, in order, each named by the caller, such as { id: "claude", label: "Claude Code" }. */
-  ais: readonly { id: string; label: string }[];
+  ais: readonly { id: Ai; label: string }[];
   /** What the chat runs now. */
   choice: AgentChoice;
   /** The models `choice.ai` offers; undefined until they load. Choices for another AI count as not loaded. */
@@ -33,24 +30,42 @@ export interface AgentPickerProps {
   /** The user chose a model, an effort, or Fast, resolved to one of the family's options. */
   onChoose(choice: AgentChoice): void;
   /** The user chose another AI. A conversation can't move between AIs, so this starts a new chat. */
-  onNewChat(ai: string): void;
+  onNewChat(ai: Ai): void;
   /** Fetch `choices` again. */
   onRefresh(): void;
   /** The group's accessible name, or the compact button's first word. Default "Agent". */
   label?: string;
   /**
    * row: a select for each, in a row that wraps, for the chat's header. compact: the chosen option's
-   * label as plain text, such as "Claude Opus 5.5 Medium Fast", which opens a menu of the same
+   * label as plain text without a maker's name its family repeats, such as "Opus 5.5 Medium Fast"
+   * for Claude Opus 5.5 Medium Fast, the whole name in its tooltip, which opens a menu of the same
    * choices and Refresh models, for the right end of a composer's bottom row (Composer's
    * toolbarEnd). Read once. Default "row".
    */
   variant?: "row" | "compact";
-  /** compact: put the AI before the option, "Devin · Claude Opus 5.5 Medium Fast". Default: the AI shows only in the menu and the tooltip. */
+  /** compact: put the AI before the option, "Devin · Opus 5.5 Medium Fast". Default: the AI shows only in the menu and the tooltip. */
   showAi?: boolean;
+  /**
+   * compact: the context sizes, in tokens, the menu offers under "Compacts at", after "Default";
+   * choosing one calls onChoose with the choice and its `context_budget`. Pass the AI's own, such
+   * as `CONTEXT_BUDGETS[choice.ai]`. Without it, the menu has no such section.
+   */
+  budgets?: readonly number[];
   class?: string;
 }
 
 type Family = AgentChoices["families"][number];
+
+/**
+ * The context sizes, in tokens, eevee-chat lets each AI compact at, for AgentPicker's `budgets`:
+ * Claude Code and Codex take these four; Devin takes any size from 50k to 1M, of which these are
+ * a few steps.
+ */
+export const CONTEXT_BUDGETS: Record<Ai, readonly number[]> = {
+  claude: [200_000, 300_000, 400_000, 500_000],
+  codex: [200_000, 300_000, 400_000, 500_000],
+  devin: [200_000, 300_000, 500_000, 750_000, 1_000_000],
+};
 type SelectOption = { value: string; label: string };
 
 const NEW_CHAT = "Changing the AI starts a new chat: a conversation can't move from one AI's CLI to another.";
@@ -78,7 +93,7 @@ export function AgentPicker(props: AgentPickerProps) {
         title={NEW_CHAT}
         value={props.choice.ai}
         options={props.ais.map((ai) => ({ value: ai.id, label: ai.label }))}
-        onChoose={(ai) => props.onNewChat(ai)}
+        onChoose={(ai) => props.onNewChat(ai as Ai)}
       />
       <PickerSelect
         label="Model"
@@ -152,14 +167,15 @@ function picking(props: AgentPickerProps) {
     }
     return undefined;
   });
-  const efforts = createMemo(() => [...new Set(current()?.family.options.flatMap((o) => (o.effort === undefined ? [] : [o.effort])))]);
+  const efforts = createMemo(() => [...new Set(current()?.family.options.flatMap((o) => (o.effort === null ? [] : [o.effort])))]);
   // Effort goes in the choice only when the model alone doesn't name the option, as with Claude
   // Code's and Codex's efforts, which share a model; Devin's each have their own model.
   const choose = (family: Family, ...prefer: ((option: AgentChoiceOption) => boolean)[]) => {
     const option = narrow(family.options, prefer);
     if (!option) return;
     const shared = family.options.some((other) => other !== option && other.model === option.model);
-    props.onChoose(shared && option.effort !== undefined ? { ai: props.choice.ai, model: option.model, effort: option.effort } : { ai: props.choice.ai, model: option.model });
+    const budget = props.choice.context_budget === undefined ? {} : { context_budget: props.choice.context_budget };
+    props.onChoose(shared && option.effort !== null ? { ai: props.choice.ai, model: option.model, effort: option.effort, ...budget } : { ai: props.choice.ai, model: option.model, ...budget });
   };
   const effort = () => current()?.option.effort;
   const fast = () => current()?.option.fast ?? false;
@@ -173,8 +189,9 @@ type MenuRow = { value: string; label: string; checked: boolean; disabled?: bool
 
 /**
  * The compact variant: the chosen option's label as plain text, opening a menu upward, aligned to
- * its end, with a group each for the AI, the model, and the effort, then Fast and Refresh models. Choosing an AI closes the menu, as
- * it starts a new chat; the other choices leave it open, so the effort and Fast can follow the model.
+ * its end, with a group each for the AI, the model, the effort, and with `budgets` the size it
+ * compacts at, then Fast and Refresh models. Choosing an AI closes the menu, as it starts a new
+ * chat; the other choices leave it open, so the effort and Fast can follow the model.
  */
 function CompactPicker(props: AgentPickerProps) {
   const id = createUniqueId();
@@ -187,7 +204,7 @@ function CompactPicker(props: AgentPickerProps) {
     const shown = !families() && props.choice.effort;
     return shown ? `${unlisted()} · ${capitalize(shown)}` : unlisted();
   };
-  const summary = () => (props.showAi ? `${aiLabel()} · ${optionLabel()}` : optionLabel());
+  const summary = () => (props.showAi ? `${aiLabel()} · ${shortModel(optionLabel())}` : shortModel(optionLabel()));
   const hasFast = () => !!current()?.family.options.some((o) => o.fast);
 
   const models = createMemo<MenuRow[]>(() => {
@@ -200,11 +217,22 @@ function CompactPicker(props: AgentPickerProps) {
     const shown = !families() && props.choice.effort;
     return shown ? [{ value: `effort:${shown}`, label: capitalize(shown), checked: true, disabled: true }] : [];
   });
+  // Default, then each size, with the choice's own first among them when the list lacks it.
+  const budgetRows = createMemo<MenuRow[]>(() => {
+    if (!props.budgets) return [];
+    const chosen = props.choice.context_budget;
+    const sizes = chosen === undefined || props.budgets.includes(chosen) ? props.budgets : [...props.budgets, chosen].sort((a, b) => a - b);
+    return [
+      { value: "budget:", label: "Default", checked: chosen === undefined },
+      ...sizes.map((size) => ({ value: `budget:${size}`, label: formatTokens(size), checked: size === chosen })),
+    ];
+  });
   const groups = createMemo(() =>
     [
       { id: "ai", label: "AI", rows: props.ais.map((ai) => ({ value: `ai:${ai.id}`, label: ai.label, checked: ai.id === props.choice.ai })) },
       { id: "model", label: "Model", rows: models() },
       { id: "effort", label: "Effort", rows: effortRows() },
+      { id: "budget", label: "Compacts at", rows: budgetRows() },
     ].filter((group) => group.rows.length > 0),
   );
 
@@ -216,12 +244,16 @@ function CompactPicker(props: AgentPickerProps) {
     } else if (value === "fast") {
       if (now) choose(now.family, (o) => o.fast === !fast(), (o) => o.effort === effort());
     } else if (kind === "ai") {
-      if (rest !== props.choice.ai) props.onNewChat(rest);
+      if (rest !== props.choice.ai) props.onNewChat(rest as Ai);
     } else if (kind === "model") {
       const family = families()?.find((f) => f.id === rest);
       if (family && family !== now?.family) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
     } else if (kind === "effort" && now && rest !== effort()) {
       choose(now.family, (o) => o.effort === rest, (o) => o.fast === fast());
+    } else if (kind === "budget") {
+      const { context_budget: chosen, ...choice } = props.choice;
+      const size = rest ? Number(rest) : undefined;
+      if (size !== chosen) props.onChoose(size === undefined ? choice : { ...choice, context_budget: size });
     }
   };
   const api = useMachine(
@@ -238,8 +270,8 @@ function CompactPicker(props: AgentPickerProps) {
         ref={spread(() => api().getTriggerProps())}
         type="button"
         class="sc-composer-chip"
-        aria-label={`${props.label ?? "Agent"}: ${summary()}`}
-        title={props.showAi ? undefined : `${aiLabel()} · ${optionLabel()}`}
+        aria-label={`${props.label ?? "Agent"}: ${props.showAi ? `${aiLabel()} · ${optionLabel()}` : optionLabel()}`}
+        title={`${aiLabel()} · ${optionLabel()}`}
       >
         <span class="sc-composer-chip-text">{summary()}</span>
       </button>

@@ -5,8 +5,8 @@ import { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary } f
 import { axeViolations, cleanup, render } from "../test/render";
 
 const NOW = Date.now();
-const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
-const summary = (id: string, title: string, minutes: number, more: Partial<ChatSummary> = {}): ChatSummary => ({
+const ago = (minutes: number) => NOW - minutes * 60_000;
+const summary = (id: string, title: string | null, minutes: number, more: Partial<ChatSummary> = {}): ChatSummary => ({
   id,
   title,
   started_at: ago(minutes + 30),
@@ -22,7 +22,7 @@ const summary = (id: string, title: string, minutes: number, more: Partial<ChatS
 const CHATS = [
   summary("c2", "What fills ~/Library?", 180, { ai: "claude", model: null }),
   summary("c1", "Clean the cargo targets", 5, { status: "running" }),
-  summary("c3", "", 3 * 24 * 60),
+  summary("c3", null, 3 * 24 * 60),
 ];
 
 function setup(more: Partial<ChatHistoryProps> = {}) {

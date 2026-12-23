@@ -2,38 +2,40 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { AgentPicker, type AgentChoice, type AgentChoices, type AgentPickerProps } from "./AgentPicker";
-import { axeViolations, render } from "../test/render";
+import { axeViolations, cleanup, render } from "../test/render";
 
 const AIS = [
   { id: "claude", label: "Claude Code" },
   { id: "codex", label: "Codex" },
   { id: "devin", label: "Devin" },
-];
+] as const;
 
 /** Devin's way: each effort and fast pairing is its own model. */
 const DEVIN: AgentChoices = {
   ai: "devin",
+  fetchedAt: "2026-12-24T09:30:00Z",
   stale: false,
   families: [
     {
       id: "opus",
       label: "Claude Opus 5.5",
       options: ["low", "medium", "high"].flatMap((effort) => [
-        { model: `opus-${effort}`, effort, fast: false, label: `Claude Opus 5.5 ${effort}` },
-        { model: `opus-${effort}-fast`, effort, fast: true, label: `Claude Opus 5.5 ${effort} fast` },
+        { model: `opus-${effort}`, effort, fast: false, label: `Claude Opus 5.5 ${effort}`, window: null },
+        { model: `opus-${effort}-fast`, effort, fast: true, label: `Claude Opus 5.5 ${effort} fast`, window: null },
       ]),
     },
-    { id: "swe", label: "SWE-2", options: [{ model: "swe-2", fast: false, label: "SWE-2" }] },
+    { id: "swe", label: "SWE-2", options: [{ model: "swe-2", effort: null, fast: false, label: "SWE-2", window: null }] },
   ],
 };
 
 /** Claude Code's way: one model, its efforts given apart. */
 const CLAUDE: AgentChoices = {
   ai: "claude",
+  fetchedAt: "2026-12-24T09:30:00Z",
   stale: false,
   families: [
-    { id: "opus", label: "Opus 5.5", options: ["low", "high"].map((effort) => ({ model: "opus", effort, fast: false, label: `Opus 5.5 ${effort}` })) },
-    { id: "haiku", label: "Haiku 4.5", options: [{ model: "haiku", fast: false, label: "Haiku 4.5" }] },
+    { id: "opus", label: "Opus 5.5", options: ["low", "high"].map((effort) => ({ model: "opus", effort, fast: false, label: `Opus 5.5 ${effort}`, window: null })) },
+    { id: "haiku", label: "Haiku 4.5", options: [{ model: "haiku", effort: null, fast: false, label: "Haiku 4.5", window: null }] },
   ],
 };
 
@@ -159,9 +161,9 @@ describe("AgentPicker", () => {
       return { ...result, trigger, open, group };
     };
 
-    it("is the chosen option's label as plain text, the AI only in its tooltip and menu", () => {
+    it("is the chosen option's label as plain text without its maker's name, the whole name and the AI in its tooltip", () => {
       const { trigger, choose } = compact({ ai: "devin", model: "opus-medium-fast" }, DEVIN);
-      expect(trigger).toHaveTextContent(/^Claude Opus 5\.5 medium fast$/);
+      expect(trigger).toHaveTextContent(/^Opus 5\.5 medium fast$/);
       expect(trigger).toHaveAccessibleName("Agent: Claude Opus 5.5 medium fast");
       expect(trigger).toHaveAttribute("title", "Devin · Claude Opus 5.5 medium fast");
       expect(trigger).toHaveAttribute("aria-haspopup", "menu");
@@ -173,7 +175,7 @@ describe("AgentPicker", () => {
     it("puts the AI before the option with showAi", () => {
       const { trigger } = compact({ ai: "claude", model: "opus", effort: "high" }, CLAUDE, { showAi: true });
       expect(trigger).toHaveTextContent(/^Claude Code · Opus 5\.5 high$/);
-      expect(trigger).not.toHaveAttribute("title");
+      expect(trigger).toHaveAccessibleName("Agent: Claude Code · Opus 5.5 high");
     });
 
     it("opens a menu of the AIs, models, efforts, Fast, and Refresh models, the choice checked", async () => {
@@ -227,6 +229,32 @@ describe("AgentPicker", () => {
       fireEvent.click(refresh);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(onRefresh).not.toHaveBeenCalled();
+    });
+
+    it("offers the sizes it compacts at with budgets, Default first, keeping them across a model change", async () => {
+      const { open, group, onChoose, choose } = compact({ ai: "devin", model: "opus-medium" }, DEVIN, { budgets: [200_000, 1_000_000] });
+      await open();
+      expect(group("Compacts at").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Default", "200k", "1M"]);
+      expect(group("Compacts at").getByRole("menuitemradio", { name: "Default" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(group("Compacts at").getByRole("menuitemradio", { name: "1M" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-medium", context_budget: 1_000_000 }));
+      choose({ ai: "devin", model: "opus-medium", context_budget: 1_000_000 });
+      expect(group("Compacts at").getByRole("menuitemradio", { name: "1M" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(group("Effort").getByRole("menuitemradio", { name: "High" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-high", context_budget: 1_000_000 }));
+      fireEvent.click(group("Compacts at").getByRole("menuitemradio", { name: "Default" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-medium" }));
+    });
+
+    it("lists a budget the choice has that budgets lack, and has no Compacts at without budgets", async () => {
+      const first = compact({ ai: "claude", model: "opus", effort: "low", context_budget: 250_000 }, CLAUDE, { budgets: [200_000, 300_000] });
+      await first.open();
+      expect(first.group("Compacts at").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Default", "200k", "250k", "300k"]);
+      expect(first.group("Compacts at").getByRole("menuitemradio", { name: "250k" })).toHaveAttribute("aria-checked", "true");
+      cleanup();
+      const second = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
+      await second.open();
+      expect(screen.queryByRole("group", { name: /^Compacts at/ })).toBeNull();
     });
 
     it("calls onRefresh from Refresh models", async () => {

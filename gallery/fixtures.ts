@@ -48,7 +48,7 @@ const DU: ChatItem = {
   status: "waiting",
   answer: null,
 };
-const chat = (more: Partial<ChatState>): ChatState => ({ format: 1, id: "c1", status: "idle", items: [], queue: [], queue_held: false, ...more });
+const chat = (more: Partial<ChatState>): ChatState => ({ format: 1, id: "c1", status: "idle", items: [], queue: [], queue_held: false, context: null, ...more });
 
 export const AGENT_STATES: { title: string; name: string; state: ChatState; slot?: boolean }[] = [
   {
@@ -136,7 +136,7 @@ export const PICKER_AIS = [
   { id: "claude", label: "Claude Code" },
   { id: "codex", label: "Codex" },
   { id: "devin", label: "Devin" },
-];
+] as const;
 
 const EFFORTS = ["low", "medium", "high"];
 const word = (effort: string) => effort.charAt(0).toUpperCase() + effort.slice(1);
@@ -145,34 +145,37 @@ export const PICKER_CHOICES: Record<string, AgentChoices> = {
   // Devin: each effort and fast pairing is its own model.
   devin: {
     ai: "devin",
+    fetchedAt: "2026-12-24T09:30:00Z",
     stale: false,
     families: [
       {
         id: "claude-opus-5-5",
         label: "Claude Opus 5.5",
         options: EFFORTS.flatMap((effort) => [
-          { model: `claude-opus-5-5-${effort}`, effort, fast: false, label: `Claude Opus 5.5 ${word(effort)}` },
-          { model: `claude-opus-5-5-${effort}-fast`, effort, fast: true, label: `Claude Opus 5.5 ${word(effort)} Fast` },
+          { model: `claude-opus-5-5-${effort}`, effort, fast: false, label: `Claude Opus 5.5 ${word(effort)}`, window: null },
+          { model: `claude-opus-5-5-${effort}-fast`, effort, fast: true, label: `Claude Opus 5.5 ${word(effort)} Fast`, window: null },
         ]),
       },
-      { id: "swe-2", label: "SWE-2", options: [{ model: "swe-2", fast: false, label: "SWE-2" }] },
-      { id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: `gpt-6-sol-${effort}`, effort, fast: false, label: `GPT-6 Sol ${word(effort)}` })) },
+      { id: "swe-2", label: "SWE-2", options: [{ model: "swe-2", effort: null, fast: false, label: "SWE-2", window: null }] },
+      { id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: `gpt-6-sol-${effort}`, effort, fast: false, label: `GPT-6 Sol ${word(effort)}`, window: null })) },
     ],
   },
   // Claude Code: one model per family, its efforts given apart; listed a while ago, so stale.
   claude: {
     ai: "claude",
+    fetchedAt: "2026-12-20T09:30:00Z",
     stale: true,
     families: [
-      { id: "opus", label: "Opus 5.5", options: EFFORTS.map((effort) => ({ model: "opus", effort, fast: false, label: `Opus 5.5 ${word(effort)}` })) },
-      { id: "sonnet", label: "Sonnet 5", options: EFFORTS.map((effort) => ({ model: "sonnet", effort, fast: false, label: `Sonnet 5 ${word(effort)}` })) },
-      { id: "haiku", label: "Haiku 4.5", options: [{ model: "haiku", fast: false, label: "Haiku 4.5" }] },
+      { id: "opus", label: "Opus 5.5", options: EFFORTS.map((effort) => ({ model: "opus", effort, fast: false, label: `Opus 5.5 ${word(effort)}`, window: null })) },
+      { id: "sonnet", label: "Sonnet 5", options: EFFORTS.map((effort) => ({ model: "sonnet", effort, fast: false, label: `Sonnet 5 ${word(effort)}`, window: null })) },
+      { id: "haiku", label: "Haiku 4.5", options: [{ model: "haiku", effort: null, fast: false, label: "Haiku 4.5", window: null }] },
     ],
   },
   codex: {
     ai: "codex",
+    fetchedAt: "2026-12-24T09:30:00Z",
     stale: false,
-    families: [{ id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: "gpt-6-sol", effort, fast: false, label: `GPT-6 Sol ${word(effort)}` })) }],
+    families: [{ id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: "gpt-6-sol", effort, fast: false, label: `GPT-6 Sol ${word(effort)}`, window: null })) }],
   },
 };
 
@@ -181,18 +184,20 @@ export const PICKER_CHOICES: Record<string, AgentChoices> = {
 export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }[] = [
   {
     name: "idle",
-    title: "idle, the send button waiting for text",
+    title: "idle, the send button waiting for text, the context 60% of the way to compacting",
     state: chat({
       items: [
         ASKED,
         { kind: "assistant", id: "a1", text: FOUND, streaming: false },
         { kind: "ended", id: "e1", reason: "completed", error: null },
       ],
+      // 60% of the way to compacting: the ring stays muted.
+      context: { used: 300_000, window: 1_000_000, compacts_at: 500_000 },
     }),
   },
   {
     name: "running",
-    title: "running: the send button is Stop, and Steer comes back beside it while the box holds text",
+    title: "running: the send button is Stop, and Steer comes back beside it while the box holds text; the context at 92%",
     state: chat({
       status: "running",
       items: [
@@ -201,12 +206,14 @@ export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }
         { kind: "step", id: "s2", tool: "execute", title: "Measure ~/Library/Caches", detail: "du -sh ~/Library/Caches", status: "running", started_at: Date.now() - 12_000 },
         { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: true },
       ],
+      // 92%: the ring turns to the warning color.
+      context: { used: 460_000, window: 1_000_000, compacts_at: 500_000 },
     }),
   },
 ];
 
-const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const past = (id: string, title: string, minutes: number, more: Partial<ChatSummary> = {}): ChatSummary => ({
+const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000;
+const past = (id: string, title: string | null, minutes: number, more: Partial<ChatSummary> = {}): ChatSummary => ({
   id,
   title,
   started_at: minutesAgo(minutes + 20),
@@ -225,7 +232,7 @@ export const CHAT_SUMMARIES: ChatSummary[][] = [
     past("h2", "Clear the cargo targets of old branches", 50),
     past("h3", "Why is ~/Library/Caches 14 GB?", 4 * 60, { ai: "claude", model: "opus" }),
     past("h4", "Docker images I haven't run this month", 26 * 60, { status: "needs_you" }),
-    past("h5", "", 3 * 24 * 60, { ai: "codex", model: null }),
+    past("h5", null, 3 * 24 * 60, { ai: "codex", model: null }),
   ],
   [
     past("h6", "node_modules under ~/repos older than 90 days", 9 * 24 * 60),

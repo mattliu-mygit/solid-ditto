@@ -131,7 +131,8 @@ wraps; put it on its own row under the title.
 conversation, whose first child (the title) takes the room left; a `placeholder`; a
 `composerToolbar` for the left of the composer's bottom row, such as `ComposerChip`s for how the
 agent runs; and a `composerToolbarEnd` for its right, just before the send button, such as the
-compact `AgentPicker`. Its composer is the box layout below.
+compact `AgentPicker`. Before `composerToolbarEnd` it draws a `ContextRing` from `state.context`.
+Its composer is the box layout below.
 
 ```tsx
 <AgentChat state={chat} actions={actions} placeholder="Ask about your disk or memory…"
@@ -141,7 +142,7 @@ compact `AgentPicker`. Its composer is the box layout below.
   composerToolbar={<ComposerChip icon={<ShieldIcon />} label={`Permissions: ${level().word}`} title={level().says}
     onClick={switchLevel}>{level().word}</ComposerChip>}
   composerToolbarEnd={<AgentPicker variant="compact" ais={AIS} choice={chat.choice} choices={chat.choices}
-    loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
+    budgets={CONTEXT_BUDGETS[chat.choice.ai]} loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
 ```
 
 `Composer`'s `layout="box"` (`ChatView` passes it through) puts the text box and a row under it in
@@ -154,13 +155,25 @@ either; the other of the two is only its key. The box starts one line tall and g
 other layout. `layout="buttons"`, the default, is the separate row of text buttons; it is
 deprecated, and a later breaking release makes `"box"` the default.
 
-**`AgentPicker variant="compact"`** is the chosen option's label as plain text, "Claude Opus 5.5
-Medium Fast", for the composer's `toolbarEnd`. The AI shows in its tooltip and in the menu's first
-group, or before the label with `showAi` ("Devin · Claude Opus 5.5 Medium Fast"). It opens a menu
-upward, its end on the text's, with a group each for the AI, the model, and the effort, then Fast
-and Refresh models; the props and callbacks are the row's. Choosing an AI calls `onNewChat` and
+**`AgentPicker variant="compact"`** is the chosen option's label as plain text for the composer's
+`toolbarEnd`, without a leading maker's name its family repeats: Claude Opus 5.5 Medium Fast reads
+"Opus 5.5 Medium Fast", and "GPT-6 Sol High" stays. The whole name and the AI show in its tooltip
+and accessible name, and the AI in the menu's first group, or before the label with `showAi`
+("Devin · Opus 5.5 Medium Fast"). It opens a menu upward, its end on the text's, with a group each
+for the AI, the model, and the effort, then Fast and Refresh models; the props and callbacks are
+the row's. With `budgets`, sizes in tokens, the menu adds "Compacts at": Default, then each size
+("200k", "1M"); choosing one calls `onChoose` with the choice and its `context_budget`, or without
+it for Default, and a model or effort change keeps the choice's `context_budget`.
+`CONTEXT_BUDGETS[ai]` holds the sizes eevee-chat takes: 200k, 300k, 400k, and 500k for Claude Code
+and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat` and
 closes the menu; the other choices leave it open, so the effort and Fast can follow the model.
 Until `choices` loads, both variants show the choice's model id in words ("GPT-6 Sol · High").
+
+**`ContextRing`** is a 16-pixel circle that fills as the agent's context nears the size it compacts
+at (`context.compacts_at`), or the model's window without one: muted under 70%, the text color from
+70%, and the warning color from 90%. Its tooltip and accessible name say "312k of 500k tokens before
+it compacts", or "312k of 1M tokens" without a budget. It hides while `context` is null or `used` is
+0, as right after a compaction. AgentChat draws it; use it alone with `<ContextRing context={…} />`.
 
 **`ComposerChip`** is a small quiet button for the left of the composer's bottom row, saying how
 the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission level. A click calls
@@ -169,14 +182,14 @@ the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission l
 level does in `title`, its tooltip. An icon alone, such as ＋, needs `label`.
 
 **`ChatHistory`** is a clock button for the header that opens the past chats over the page: a
-search box over a list, newest first by `last_at`, each with its title ("New chat" while empty), how
+search box over a list, newest first by `last_at`, each with its title ("New chat" while it has none), how
 long ago it last spoke, its AI and model, and a dot while a turn runs. The AI reads as `ais` names
-it, or "Claude Code", "Codex", or "Devin"; the model as `modelLabel(ai, model)` returns, or its id
+it, or "Claude Code", "Codex", or "Devin", each only when the chat names one; the model as `modelLabel(ai, model)` returns, or its id
 in words ("claude-opus-5-5-medium" reads "Claude Opus 5.5 Medium"). The focus stays in the search
 box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each opening starts with the
 search cleared. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
-for the query. Pass `onMore` only while older chats remain. `ChatSummary` is defined here until
-eevee-chat's generated types carry its chat list. `NewChatButton` is the plus button beside it.
+for the query. Pass `onMore` only while older chats remain. `ChatSummary` is eevee-chat's, one of
+`ChatList`'s `chats`, and `ChatList.next` says whether to pass `onMore`. `NewChatButton` is the plus button beside it.
 Both popups are fixed to the window, so a pane that scrolls or clips doesn't cut them, and sit
 beside their button in the DOM, so they keep the theme around it.
 

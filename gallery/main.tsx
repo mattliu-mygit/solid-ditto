@@ -8,6 +8,7 @@ import {
   ChatView,
   Composer,
   ComposerChip,
+  CONTEXT_BUDGETS,
   EmptyState,
   ErrorNotice,
   Message,
@@ -346,8 +347,9 @@ const PERMISSIONS = {
 /**
  * AgentChat as a side panel's agent chat, 320 pixels wide: a header with the title, ChatHistory, and
  * NewChatButton; the composer's box with ComposerChips on its left (＋, and the permission level,
- * which a click switches between Auto and Ask), and on its right the compact AgentPicker's model
- * beside the send button, Stop while a turn runs. The history's "Load more" adds an older page after
+ * which a click switches between Auto and Ask), and on its right the ContextRing AgentChat draws
+ * from the chat's context, then the compact AgentPicker's model, with its "Compacts at" sizes, beside
+ * the send button, Stop while a turn runs. The history's "Load more" adds an older page after
  * a moment.
  */
 function SidePanes() {
@@ -429,6 +431,7 @@ function SidePanes() {
                   <AgentPicker
                     variant="compact"
                     ais={PICKER_AIS}
+                    budgets={CONTEXT_BUDGETS[choice().ai]}
                     choice={choice()}
                     choices={PICKER_CHOICES[choice().ai]}
                     onChoose={(next) => {

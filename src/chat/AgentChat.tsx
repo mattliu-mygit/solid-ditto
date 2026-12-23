@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import type { Chat, Item, Status } from "./agentChat.gen";
 import { ApprovalCard } from "./ApprovalCard";
 import { ChatView } from "./ChatView";
+import { ContextRing } from "./ContextRing";
 import { ErrorNotice } from "./ErrorNotice";
 import { Message } from "./Message";
 import { Step, Steps, type StepTone } from "./Steps";
@@ -72,7 +73,7 @@ export interface AgentChatProps {
   placeholder?: string;
   /** Controls on the left of the composer's bottom row, such as ComposerChips for how the agent runs. */
   composerToolbar?: JSX.Element;
-  /** Controls on the right of the composer's bottom row, just before the send button, such as `<AgentPicker variant="compact" …/>`. */
+  /** Controls on the right of the composer's bottom row, just before the send button, such as `<AgentPicker variant="compact" …/>`. AgentChat puts a ContextRing from `state.context` before them. */
   composerToolbarEnd?: JSX.Element;
   /** A row above the conversation, such as the chat's title, ChatHistory, and NewChatButton. */
   header?: JSX.Element;
@@ -100,7 +101,7 @@ const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", r
  * ApprovalCard, or ErrorNotice, and the agent's consecutive tool steps as one Steps list. It keeps only the draft and the queue editor; the actions it calls
  * change the chat, and the page passes the chat it reads back. While a turn runs or waits, Enter
  * steers, ⌘↵ queues, and Esc stops. Its composer is the box layout, whose send button turns into
- * Stop while a turn runs.
+ * Stop while a turn runs, with a ContextRing showing how full the agent's context is.
  */
 export function AgentChat(props: AgentChatProps) {
   return (
@@ -285,7 +286,14 @@ function Conversation(props: AgentChatProps) {
       layout="box"
       placeholder={props.placeholder}
       toolbar={props.composerToolbar}
-      toolbarEnd={props.composerToolbarEnd}
+      toolbarEnd={
+        props.state.context?.used || props.composerToolbarEnd ? (
+          <>
+            <ContextRing context={props.state.context} />
+            {props.composerToolbarEnd}
+          </>
+        ) : undefined
+      }
       header={props.header}
     >
       <For each={rows()} keyed={(row) => row.id} fallback={props.empty}>

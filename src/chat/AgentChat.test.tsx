@@ -26,7 +26,7 @@ const QUESTION: ChatItem = { kind: "question", id: "q1", questions: [WHICH, KEEP
 
 /** A chat in format 1 with these items, as a plugin's read action returns it. */
 function chat(items: ChatItem[], more: Partial<ChatState> = {}): ChatState {
-  return { format: 1, id: "c1", status: "idle", items, queue: [], queue_held: false, ...more };
+  return { format: 1, id: "c1", status: "idle", items, queue: [], queue_held: false, context: null, ...more };
 }
 
 function step(id: string, title: string, status: "pending" | "running" | "completed" | "failed", detail: string | null = null): ChatItem {
@@ -270,6 +270,17 @@ describe("AgentChat", () => {
     flush();
     expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Auto", "Opus 5.5", "Stop"]);
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("draws a ContextRing from state.context just left of composerToolbarEnd, and none while context is null", () => {
+    const { setState } = setup(chat([USER]), { composerToolbarEnd: <button type="button">Opus 5.5</button> });
+    const end = document.querySelector(".sc-composer-toolbar-end")!;
+    expect(screen.queryByRole("img", { name: /tokens/ })).toBeNull();
+    setState(chat([USER], { context: { used: 312_000, window: 1_000_000, compacts_at: 500_000 } }));
+    flush();
+    const ring = screen.getByRole("img", { name: "312k of 500k tokens before it compacts" });
+    expect([...end.children].map((child) => child.textContent || child.getAttribute("aria-label"))).toEqual(["312k of 500k tokens before it compacts", "Opus 5.5"]);
+    expect(ring.parentElement).toBe(end);
   });
 
   it("puts a message back in the composer when its send fails, before anything typed since", async () => {

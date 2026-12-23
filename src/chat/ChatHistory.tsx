@@ -2,30 +2,13 @@ import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from "
 import { IconButton, type IconButtonProps } from "../Button";
 import { HistoryIcon, PlusIcon } from "../icons";
 import { StatusDot } from "../StatusDot";
-import { formatAgo, toMillis } from "../time";
+import { formatAgo } from "../time";
 import type { ChatStatus } from "./AgentChat";
+import type { ChatSummary as GenChatSummary } from "./agentChat.gen";
 import { readableModel } from "./names";
 
-/**
- * One past chat, as eevee-chat's chat list will return it. Defined here until eevee-chat's
- * generated types (agentChat.gen.ts) carry it, which will replace it.
- */
-export interface ChatSummary {
-  id: string;
-  /** Empty until the chat has a title; the list then shows "New chat". */
-  title: string;
-  /** ISO time the chat started. */
-  started_at: string;
-  /** ISO time of its last message; the list is newest first by it. */
-  last_at: string;
-  /** The AI it runs, by id, such as "devin". */
-  ai: string;
-  /** Its model; none means the AI's default. */
-  model?: string | null;
-  status: ChatStatus;
-  /** How many messages it holds. */
-  messages: number;
-}
+/** One past chat, as eevee-chat's chat list returns it. */
+export type ChatSummary = GenChatSummary;
 
 export interface ChatHistoryProps {
   /** The chats loaded so far, in any order; the list draws them newest first. */
@@ -86,11 +69,16 @@ export function ChatHistory(props: ChatHistoryProps) {
   const shown = createMemo(() => {
     const words = query().trim().toLowerCase();
     const matching = props.onSearch || !words ? props.chats : props.chats.filter((chat) => title(chat).toLowerCase().includes(words));
-    return [...matching].sort((a, b) => (toMillis(b.last_at) ?? 0) - (toMillis(a.last_at) ?? 0));
+    return [...matching].sort((a, b) => b.last_at - a.last_at);
   });
   const optionId = (index: number) => `${listId}-${index}`;
   const aiLabel = (ai: string) => props.ais?.find((known) => known.id === ai)?.label ?? AI_NAMES[ai] ?? ai;
-  const modelLabel = (chat: ChatSummary) => (chat.model ? ` · ${props.modelLabel?.(chat.ai, chat.model) ?? readableModel(chat.model)}` : "");
+  // The AI and the model, each when the chat's settings name it: " · Devin · Claude Opus 5.5 Medium".
+  const runsOn = (chat: ChatSummary) => {
+    const ai = chat.ai === null ? "" : ` · ${aiLabel(chat.ai)}`;
+    const model = chat.model === null ? "" : ` · ${(chat.ai !== null && props.modelLabel?.(chat.ai, chat.model)) || readableModel(chat.model)}`;
+    return ai + model;
+  };
 
   // Under the button, its end edge on the button's, kept inside the window.
   const measure = () => {
@@ -236,8 +224,8 @@ export function ChatHistory(props: ChatHistoryProps) {
                       </Show>
                     </span>
                     <span class="sc-history-meta">
-                      <time datetime={chat().last_at}>{formatAgo(toMillis(chat().last_at) ?? now(), now())}</time>
-                      {` · ${aiLabel(chat().ai)}${modelLabel(chat())}`}
+                      <time datetime={new Date(chat().last_at).toISOString()}>{formatAgo(chat().last_at, now())}</time>
+                      {runsOn(chat())}
                     </span>
                   </li>
                 );
@@ -264,7 +252,7 @@ export function ChatHistory(props: ChatHistoryProps) {
   );
 }
 
-const title = (chat: ChatSummary) => chat.title.trim() || "New chat";
+const title = (chat: ChatSummary) => chat.title?.trim() || "New chat";
 
 export interface NewChatButtonProps extends Omit<IconButtonProps, "label" | "children"> {
   /** Default "New chat". */

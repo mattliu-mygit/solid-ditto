@@ -20,3 +20,28 @@ export function readableModel(id: string): string {
   }
   return words.join(" ");
 }
+
+/**
+ * Leading words that only name a model's maker, such as Claude in "Claude Opus 5.5": the family
+ * after it, Opus, Sonnet, or Haiku, already says whose model it is. Add a word here when a listed
+ * model's label starts with another maker's name that its family repeats.
+ */
+const MAKER_WORDS = new Set(["Claude"]);
+
+/**
+ * A model's label without a leading maker word, for a narrow place: "Claude Opus 5.5 Medium Fast"
+ * reads "Opus 5.5 Medium Fast". A label whose next word is a number keeps it, so "Claude 4" stays,
+ * as does a label whose first word is its family, such as "GPT-6 Sol High".
+ */
+export function shortModel(label: string): string {
+  const [first = "", ...rest] = label.split(" ");
+  return MAKER_WORDS.has(first) && /^\p{L}/u.test(rest[0] ?? "") ? rest.join(" ") : label;
+}
+
+/** A count of tokens in a few characters: 850, 312k, 1M, 1.5M. */
+export function formatTokens(tokens: number): string {
+  if (tokens < 1000) return String(tokens);
+  // Under 999 500, so a count that would round to "1000k" reads "1M".
+  if (tokens < 999_500) return `${Math.round(tokens / 1000)}k`;
+  return `${Number((tokens / 1_000_000).toFixed(1))}M`;
+}
