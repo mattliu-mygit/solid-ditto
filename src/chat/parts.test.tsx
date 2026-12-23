@@ -1,9 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/dom";
+import { fireEvent, screen } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalCard } from "./ApprovalCard";
-import { CodeBlock } from "./CodeBlock";
-import { CopyButton } from "../CopyButton";
 import { EmptyState } from "./EmptyState";
 import { ErrorNotice } from "./ErrorNotice";
 import { Quote } from "./Quote";
@@ -86,39 +84,5 @@ describe("ErrorNotice", () => {
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalled();
     expect(await axeViolations()).toEqual([]);
-  });
-});
-
-describe("CopyButton and CodeBlock", () => {
-  it("copies the code, says so, and says nothing for a copy of text that changed since", async () => {
-    let finish!: () => void;
-    const writeText = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    const [code, setCode] = createSignal("package main");
-    render(() => <CodeBlock code={code()} language="go"><span class="tok">package</span> main</CodeBlock>);
-    expect(screen.getByText("go")).toBeInTheDocument();
-    expect(document.querySelector("code.language-go .tok")).not.toBeNull();
-    // The status is there, empty, before the copy, so its words are announced as a change.
-    const status = screen.getByRole("status");
-    expect(status).toBeEmptyDOMElement();
-    fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
-    expect(writeText).toHaveBeenCalledWith("package main");
-    finish();
-    await waitFor(() => expect(status).toHaveTextContent("Copied"));
-    fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
-    setCode("package main\n\nfunc main() {}");
-    flush();
-    finish();
-    await Promise.resolve();
-    flush();
-    expect(status).toBeEmptyDOMElement();
-    expect(await axeViolations()).toEqual([]);
-  });
-
-  it("says when copying failed, and an icon-only button is named by its label", async () => {
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("denied")) } });
-    render(() => <CopyButton content="hi" label="Copy message" iconOnly />);
-    fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Could not copy. Try again."));
   });
 });

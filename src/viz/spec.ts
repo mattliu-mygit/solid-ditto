@@ -465,6 +465,10 @@ export type ExperimentView = Envelope<
 export type View = ChartView | SectionView | ExperimentView;
 export type ViewKind = View["kind"];
 
+/** The language of a Markdown code fence that holds a view, as in a chat reply:
+ * `fences={{ [VIEW_FENCE]: (fence) => <ViewBlock source={fence.code} streaming={!fence.closed} /> }}`. */
+export const VIEW_FENCE = "ditto-view";
+
 export const VIEW_KINDS: readonly ViewKind[] = ["ranking", "intervals", "ladder", "heatmap", "series", "scatter", "table", "dist", "bump", "outcomes", "items", "section", "experiment"];
 
 /** The format version this library writes; it also reads 1. */

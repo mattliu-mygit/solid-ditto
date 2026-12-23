@@ -9,10 +9,8 @@ export { CopyButton, type CopyButtonProps } from "./CopyButton";
 export { Diff, diffLineSelector, type DiffFold, type DiffHighlight, type DiffMark, type DiffProps, type DiffSource, type DiffTarget, type DiffToken } from "./Diff";
 export { excerptFile, type LineRange } from "./excerpt";
 export { highlightCode, type CodeToken } from "./highlight";
-export { DIFF_THEME, diffTheme, registerDiffTheme } from "./diffTheme";
 export { NumberField, TextField, type FieldProps, type NumberFieldProps, type TextFieldProps } from "./Field";
 export * from "./icons";
-export { Kbd } from "./Kbd";
 export { ListRow, type ListRowProps } from "./ListRow";
 export { Markdown, type FenceProps, type MarkdownProps } from "./Markdown";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
@@ -25,5 +23,4 @@ export { Highlight, SettingsSearch, SettingsSearchNotes, type SettingsSearchNote
 export { Tabs, type Tab, type TabsProps } from "./Tabs";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { applyTheme, type ThemeMode } from "./themeMode";
-export { formatElapsed, type TimeInput } from "./time";
 export { parsePatchFiles, type DiffLineAnnotation, type FileContents, type FileDiffMetadata } from "@pierre/diffs";

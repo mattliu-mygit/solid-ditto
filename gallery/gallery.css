@@ -66,19 +66,6 @@ body {
   overflow: hidden;
 }
 
-.g-md p {
-  margin: 0 0 8px;
-}
-
-.g-md p:last-child {
-  margin-block-end: 0;
-}
-
-.g-md code {
-  font-family: var(--s-code-font-family);
-  font-size: 0.92em;
-}
-
 .g-card {
   padding: 12px;
   border: 1px solid var(--s-border);

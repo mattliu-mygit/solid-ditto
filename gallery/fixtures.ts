@@ -27,13 +27,6 @@ export const CODEX_STREAM = `\`uploadWithRetry\` reads \`maxAttempts\` from the 
 
 The fix is a default of 3 in \`createUploader\`. I'll run the upload tests once you allow it.`;
 
-export const GO = `package cacheconfig
-
-import "time"
-
-// DefaultTTL keeps entries under the upstream proxy's 20-minute window.
-const DefaultTTL = 18 * time.Minute`;
-
 // AgentChat's states, in eevee-chat's format 1.
 
 const ASKED: ChatItem = { kind: "user", id: "u1", text: "What takes the most space in my home folder?", at: Date.now() - 90_000 };

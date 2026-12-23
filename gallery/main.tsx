@@ -4,7 +4,6 @@ import {
   AgentChat,
   ApprovalCard,
   ChatView,
-  CodeBlock,
   Composer,
   EmptyState,
   ErrorNotice,
@@ -18,34 +17,14 @@ import {
   Suggestions,
   Thread,
   type AgentChatActions,
-  type ChatItemContext,
   type QueueItem,
   type StepTone,
 } from "../src/chat";
-import { CopyButton, Kbd } from "../src";
+import { CopyButton, Markdown } from "../src";
+import { Kbd } from "../src/Kbd";
 import "../src/styles.css";
 import "./gallery.css";
-import { AGENT_STATES, ANSWER, CODEX_STREAM, GO, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
-
-/** The gallery's stand-in for an app's Markdown: paragraphs, inline code, and fenced Go blocks. */
-function Markdown(props: { content: string }) {
-  const blocks = () => props.content.split("\n\n");
-  return (
-    <div class="g-md">
-      <For each={blocks()}>
-        {(block) =>
-          block.startsWith("```") ? (
-            <CodeBlock code={block.split("\n").slice(1, -1).join("\n")} language={block.slice(3, block.indexOf("\n"))} />
-          ) : (
-            <p>
-              <For each={block.split("`")}>{(part, i) => (i() % 2 ? <code>{part}</code> : part)}</For>
-            </p>
-          )
-        }
-      </For>
-    </div>
-  );
-}
+import { AGENT_STATES, ANSWER, CODEX_STREAM, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
 
 function Section(props: { title: string; children: JSX.Element }) {
   return (
@@ -113,7 +92,7 @@ function Chat() {
         <Show when={queue().length > 0}>
           <Queue
             items={queue()}
-            paused={running() ? null : ""}
+            paused={running() ? undefined : {}}
             onResume={() => setRunning(true)}
             onClear={() => setQueue([])}
             onSendNow={(id) => setQueue((all) => all.filter((item) => item.id !== id))}
@@ -167,8 +146,8 @@ function CodexChat(props: { mode: "light" | "dark" }) {
   const [answered, setAnswered] = createSignal<string | null>(null);
   const [sent, setSent] = createSignal<CodexItem[]>([]);
   const [draft, setDraft] = createSignal("Also check the timeout");
-  const [queue, setQueue] = createSignal<QueueItem[]>([{ id: 1, text: "Then summarize what changed in upload.ts" }]);
-  const [editing, setEditing] = createSignal<QueueItem["id"] | null>(null);
+  const [queue, setQueue] = createSignal<QueueItem<string>[]>([{ id: "q1", text: "Then summarize what changed in upload.ts" }]);
+  const [editing, setEditing] = createSignal<string | null>(null);
   let next = 2;
   onSettled(() => {
     const timer = setInterval(() => {
@@ -176,7 +155,7 @@ function CodexChat(props: { mode: "light" | "dark" }) {
     }, 900);
     return () => clearInterval(timer);
   });
-  // New copies on each change; ChatView keeps each element by id and updates the text in place.
+  // New copies on each change; the keyed For keeps each element by id and updates the text in place.
   const items = (): CodexItem[] => [
     { id: "u1", kind: "user", text: "Why do upload retries stop after one attempt?" },
     { id: "t1", kind: "tool", text: "rg -n maxAttempts src/", status: "Succeeded", tone: "done" },
@@ -196,7 +175,7 @@ function CodexChat(props: { mode: "light" | "dark" }) {
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("button")?.focus({ preventScroll: true });
   };
-  const entry = (item: Accessor<CodexItem>, context: ChatItemContext) => {
+  const entry = (item: Accessor<CodexItem>) => {
     // An item's kind never changes, so it is read once.
     const kind = untrack(() => item().kind);
     if (kind === "user")
@@ -232,7 +211,7 @@ function CodexChat(props: { mode: "light" | "dark" }) {
       );
     return (
       <Message role="assistant" author="Codex">
-        <StreamingText streaming={context.streaming}>
+        <StreamingText streaming={item().id === "a1" && running()}>
           <Markdown content={item().text} />
         </StreamingText>
       </Message>
@@ -241,10 +220,6 @@ function CodexChat(props: { mode: "light" | "dark" }) {
   return (
     <div class="g-chat-view">
       <ChatView
-        items={items()}
-        itemKey={(item) => item.id}
-        renderItem={entry}
-        streaming={(item) => item.id === "a1" && running()}
         thread={{ label: "Codex conversation" }}
         status={{
           label: running() ? (answered() ? "Codex is working…" : "Codex is waiting for you") : null,
@@ -278,13 +253,17 @@ function CodexChat(props: { mode: "light" | "dark" }) {
         onSteer={() => say(takeDraft())}
         onQueue={() => {
           const text = takeDraft();
-          setQueue((all) => [...all, { id: next++, text }]);
+          setQueue((all) => [...all, { id: `q${next++}`, text }]);
         }}
         onStop={running() ? () => setRunning(false) : undefined}
         label="Message Codex"
         fieldLabel="Message to Codex"
         placeholder={running() ? "Steer Codex, or queue a message" : "Ask Codex"}
-      />
+      >
+        <For each={items()} keyed={(item) => item.id}>
+          {entry}
+        </For>
+      </ChatView>
     </div>
   );
 }
@@ -408,9 +387,6 @@ function Theme(props: { mode: "light" | "dark" }) {
           </EmptyState>
           <Show when={picked()}>{(q) => <p class="sc-plain">Picked: {q()}</p>}</Show>
         </div>
-      </Section>
-      <Section title="Code block">
-        <CodeBlock code={GO} language="go" />
       </Section>
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callArgsRefusal, MAX_CALL_ARGS, MAX_CALL_ARGS_LENGTH, readHostMessage, readPageMessage } from "./index";
+import { callArgsRefusal, MAX_CALL_ARGS, MAX_CALL_ARGS_LENGTH, readHostMessage, readPageMessage } from "./protocol";
 
 describe("page protocol 2", () => {
   it("reads a host message only at version 2 with exactly its type's fields", () => {

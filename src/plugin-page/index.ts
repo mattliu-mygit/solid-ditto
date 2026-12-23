@@ -8,7 +8,6 @@ export {
   MAX_CALLS_IN_FLIGHT,
   MAX_CALLS_QUEUED,
   PROTOCOL_VERSION,
-  readHostMessage,
   readPageMessage,
   type ActionFailure,
   type ActionStage,
@@ -16,6 +15,6 @@ export {
   type HostUpdate,
   type PageMessage,
 } from "./protocol";
-export { ANSWER_TIMEOUT_MS, connectHost, parentLink, type HostConnection, type HostHandlers, type HostLink } from "./host";
+export { connectHost, parentLink, type HostConnection, type HostHandlers, type HostLink } from "./host";
 export { createFakeHost, type FakeHost, type FakeHostOptions } from "./fakeHost";
 export type { ThemeMode } from "../themeMode";

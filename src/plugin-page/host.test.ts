@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ANSWER_TIMEOUT_MS, CallError, connectHost, type HostLink } from "./index";
+import { ANSWER_TIMEOUT_MS, connectHost, type HostLink } from "./host";
+import { CallError } from "./protocol";
 
 /** A link the test drives: what the page posted, and deliver() for what the host sends. */
 function stubLink() {

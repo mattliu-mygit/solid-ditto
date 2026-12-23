@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/dom";
 import { createSignal, onCleanup } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import { DIFF_THEME, Diff, diffLineSelector, diffTheme, excerptFile, parsePatchFiles, type DiffLineAnnotation, type FileContents, type FileDiffMetadata } from "./index";
+import { DIFF_THEME, diffTheme } from "./diffTheme";
+import { Diff, diffLineSelector, excerptFile, parsePatchFiles, type DiffLineAnnotation, type FileContents, type FileDiffMetadata } from "./index";
 import { axeViolations, render } from "./test/render";
 
 const oldFile: FileContents = { name: "score.go", contents: 'package score\n\n// Pass is the lowest passing score.\nconst Pass = 0.5\n\nfunc Name() string {\n\treturn "old"\n}\n' };

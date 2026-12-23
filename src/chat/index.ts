@@ -2,8 +2,7 @@
 // once per page; the chat reads Sigil's --s-* variables, as the core controls do.
 export { AgentChat, type AgentChatActions, type AgentChatProps, type ChatItem, type ChatProposal, type ChatReply, type ChatState, type ChatStatus } from "./AgentChat";
 export { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard";
-export { ChatView, type ChatItemContext, type ChatViewProps, type ChatViewQueue, type ChatViewStatus, type ChatViewThread } from "./ChatView";
-export { CodeBlock, type CodeBlockProps } from "./CodeBlock";
+export { ChatView, type ChatViewProps, type ChatViewStatus } from "./ChatView";
 export { Composer, type ComposerProps, type SendKey } from "./Composer";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorNotice, type ErrorNoticeProps } from "./ErrorNotice";

@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/dom";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, For } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { ChatView, type ChatViewStatus } from "./ChatView";
 import { Message } from "./Message";
@@ -15,65 +15,38 @@ const ANSWER: Item = { id: 2, role: "assistant", text: "It matches the proxy." }
 const composer = { value: "", onInput: () => {}, onSubmit: () => {} };
 
 describe("ChatView", () => {
-  it("draws each item with renderItem, the empty state without items, and keeps an item's element when the app hands new copies", async () => {
+  it("draws the conversation the app passes in a log named Conversation", async () => {
     const [items, setItems] = createSignal<Item[]>([]);
     render(() => (
-      <ChatView
-        items={items()}
-        itemKey={(item) => item.id}
-        renderItem={(item) => (
-          <Message role={item().role}>
-            <p class="sc-plain">{item().text}</p>
-          </Message>
-        )}
-        empty={<p>No messages yet.</p>}
-        {...composer}
-      />
+      <ChatView {...composer}>
+        <For each={items()} keyed={(item) => item.id} fallback={<p>No messages yet.</p>}>
+          {(item) => (
+            <Message role={item().role}>
+              <p class="sc-plain">{item().text}</p>
+            </Message>
+          )}
+        </For>
+      </ChatView>
     ));
     const log = screen.getByRole("log", { name: "Conversation" });
     expect(within(log).getByText("No messages yet.")).toBeInTheDocument();
     setItems([QUESTION, ANSWER]);
     flush();
     expect(screen.queryByText("No messages yet.")).toBeNull();
-    const answer = within(log).getByRole("article", { name: "Assistant message" });
-    setItems((all) => all.map((item) => (item.id === 2 ? { ...item, text: "It matches the proxy's window." } : { ...item })));
-    flush();
-    expect(within(log).getByRole("article", { name: "Assistant message" })).toBe(answer);
-    expect(answer).toHaveTextContent("It matches the proxy's window.");
     expect(within(log).getAllByRole("article")).toHaveLength(2);
     expect(await axeViolations()).toEqual([]);
   });
 
-  it("tells renderItem whether its item is streaming, updating the same element", () => {
-    const [running, setRunning] = createSignal(true);
-    render(() => (
-      <ChatView
-        items={[QUESTION, ANSWER]}
-        itemKey={(item) => item.id}
-        renderItem={(item, context) => <p data-streaming={context.streaming ? "yes" : "no"}>{item().text}</p>}
-        streaming={(item) => item.id === ANSWER.id && running()}
-        {...composer}
-      />
-    ));
-    const answer = screen.getByText(ANSWER.text);
-    expect(answer).toHaveAttribute("data-streaming", "yes");
-    expect(screen.getByText(QUESTION.text)).toHaveAttribute("data-streaming", "no");
-    setRunning(false);
-    flush();
-    expect(screen.getByText(ANSWER.text)).toBe(answer);
-    expect(answer).toHaveAttribute("data-streaming", "no");
-  });
-
   it("names the conversation and hands the app the thread's handle", () => {
     let thread: ThreadHandle | undefined;
-    render(() => <ChatView items={[] as Item[]} itemKey={(item) => item.id} renderItem={(item) => <p>{item().text}</p>} thread={{ label: "Auth refactor", ref: (handle) => (thread = handle) }} {...composer} />);
+    render(() => <ChatView thread={{ label: "Auth refactor", ref: (handle) => (thread = handle) }} {...composer} />);
     expect(thread?.element).toBe(screen.getByRole("log", { name: "Auth refactor" }));
   });
 
   it("shows the status words, and a button to what waits for the user that calls onJump", async () => {
     const onJump = vi.fn();
     const [status, setStatus] = createSignal<ChatViewStatus>({ label: "Codex is working…" });
-    render(() => <ChatView items={[] as Item[]} itemKey={(item) => item.id} renderItem={(item) => <p>{item().text}</p>} status={status()} {...composer} />);
+    render(() => <ChatView status={status()} {...composer} />);
     expect(screen.getByRole("status")).toHaveTextContent("Codex is working…");
     expect(screen.queryByRole("button", { name: /waiting/ })).toBeNull();
     setStatus({ label: "Needs you", attention: { text: "2 requests waiting", onJump } });
@@ -89,27 +62,24 @@ describe("ChatView", () => {
   });
 
   it("shows the queue only while it has items, with Send now and Remove", () => {
-    const [queued, setQueued] = createSignal<{ id: number; text: string }[]>([]);
+    const [queued, setQueued] = createSignal<{ id: string; text: string }[]>([]);
     const onSendNow = vi.fn();
     const onRemove = vi.fn();
     render(() => (
       <ChatView
-        items={[] as Item[]}
-        itemKey={(item) => item.id}
-        renderItem={(item) => <p>{item().text}</p>}
         queue={{ items: queued(), onSendNow, onRemove, editing: null, onEdit: () => {}, onSaveEdit: () => {}, onCancelEdit: () => {} }}
         {...composer}
       />
     ));
     expect(screen.queryByRole("region", { name: "Queued messages" })).toBeNull();
-    setQueued([{ id: 7, text: "Does a test read it?" }]);
+    setQueued([{ id: "q7", text: "Does a test read it?" }]);
     flush();
     const queue = screen.getByRole("region", { name: "Queued messages" });
     expect(within(queue).getByText("Queued · 1")).toBeInTheDocument();
     fireEvent.click(within(queue).getByRole("button", { name: "Send now" }));
     fireEvent.click(within(queue).getByRole("button", { name: "Remove" }));
-    expect(onSendNow).toHaveBeenCalledWith(7);
-    expect(onRemove).toHaveBeenCalledWith(7);
+    expect(onSendNow).toHaveBeenCalledWith("q7");
+    expect(onRemove).toHaveBeenCalledWith("q7");
     setQueued([]);
     flush();
     expect(screen.queryByRole("region", { name: "Queued messages" })).toBeNull();
@@ -124,9 +94,6 @@ describe("ChatView", () => {
     const onStop = vi.fn();
     render(() => (
       <ChatView
-        items={[] as Item[]}
-        itemKey={(item) => item.id}
-        renderItem={(item) => <p>{item().text}</p>}
         value={draft()}
         onInput={setDraft}
         onSubmit={onSubmit}
@@ -159,16 +126,13 @@ describe("ChatView", () => {
   });
 
   it("Esc in a queued message's editor cancels the edit and doesn't stop; Esc in the box then stops, and a panel's Esc skips both", async () => {
-    const [editing, setEditing] = createSignal<number | null>(7);
+    const [editing, setEditing] = createSignal<string | null>("q7");
     const onStop = vi.fn();
     const panelEsc = vi.fn();
     render(() => (
       <div onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && panelEsc()}>
         <ChatView
-          items={[] as Item[]}
-          itemKey={(item) => item.id}
-          renderItem={(item) => <p>{item().text}</p>}
-          queue={{ items: [{ id: 7, text: "Then the docs" }], onRemove: () => {}, editing: editing(), onEdit: setEditing, onSaveEdit: () => {}, onCancelEdit: () => setEditing(null) }}
+          queue={{ items: [{ id: "q7", text: "Then the docs" }], onRemove: () => {}, editing: editing(), onEdit: setEditing, onSaveEdit: () => {}, onCancelEdit: () => setEditing(null) }}
           {...composer}
           value="Wait"
           running

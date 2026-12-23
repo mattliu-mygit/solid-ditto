@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Queue, type QueueItem } from "./Queue";
 import { axeViolations, render } from "../test/render";
 
-function setup(paused: string | null = null) {
+function setup(paused?: { reason?: string }) {
   const [items, setItems] = createSignal<QueueItem[]>([
     { id: 1, text: "Why does the TTL default to 18?" },
     { id: 2, text: "Does anything read it before init?" },
@@ -122,7 +122,7 @@ describe("Queue", () => {
   });
 
   it("says why a paused queue waits, with Resume and Clear", () => {
-    const { calls } = setup("whooper ask refused: the review is locked");
+    const { calls } = setup({ reason: "whooper ask refused: the review is locked" });
     expect(screen.getByText("Queue paused:")).toHaveClass("sc-danger");
     expect(screen.getByText(/the review is locked/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
@@ -132,7 +132,7 @@ describe("Queue", () => {
   });
 
   it("says a failure paused it when there is no reason", () => {
-    setup("");
+    setup({});
     expect(screen.getByText(/Queue paused after a failure/)).toBeInTheDocument();
   });
 });

@@ -1,13 +1,9 @@
 // solid-ditto/viz: charts that apps and agents describe in JSON. Import "solid-ditto/styles.css"
 // once per page; the charts read Sigil's --s-* variables in it, their colors the --s-chart-* ones.
 export { AGENT_GUIDE } from "./guide";
-export { parseViewBlocks, VIEW_FENCE, type ViewBlockMatch } from "./blocks";
 export {
-  MAX_VIEW_BYTES,
   validateView,
-  VIEW_KINDS,
-  METRIC_KINDS,
-  VIEW_VERSION,
+  VIEW_FENCE,
   type Axis,
   type Better,
   type BumpRow,

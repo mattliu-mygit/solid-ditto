@@ -4,8 +4,7 @@
 
 /* Shared pieces */
 
-.sc-button,
-.sc-code .pt-button {
+.sc-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,17 +18,12 @@
   font-size: var(--s-size-sm);
   font-weight: var(--s-button-font-weight);
   line-height: 1.2;
+  padding: 0 var(--s-space-12);
   white-space: nowrap;
   cursor: pointer;
 }
 
-.sc-button,
-.sc-code .pt-button {
-  padding: 0 var(--s-space-12);
-}
-
-.sc-button:hover:not(:disabled),
-.sc-code .pt-button:hover:not(:disabled) {
+.sc-button:hover:not(:disabled) {
   background: var(--s-secondary-hover);
   color: var(--s-text);
 }
@@ -75,7 +69,7 @@
   cursor: not-allowed;
 }
 
-:is(.sc-button, .sc-code .pt-button, .sc-link, .sc-steps-toggle, .sc-queued-text, .sc-suggestion, .sc-thread-scroll, .sc-code-body):focus-visible {
+:is(.sc-button, .sc-link, .sc-steps-toggle, .sc-queued-text, .sc-suggestion, .sc-thread-scroll):focus-visible {
   outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
 }
@@ -781,45 +775,6 @@
 .sc-question-option input:focus-visible {
   outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
-}
-
-/* CodeBlock, whose Copy is the core CopyButton drawn with the chat's tokens */
-
-.sc-code {
-  margin: 0;
-  overflow: hidden;
-  border: var(--s-border-thin) solid var(--s-border);
-  border-radius: var(--s-radius-button);
-  background: var(--s-code-bg);
-}
-
-.sc-code-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-space-8);
-  padding: var(--s-space-4) var(--s-space-4) var(--s-space-4) var(--s-space-12);
-  border-block-end: var(--s-border-thin) solid var(--s-border);
-  color: var(--s-text-muted);
-  font-size: var(--s-size-xs);
-}
-
-.sc-code-body {
-  margin: 0;
-  padding: var(--s-space-8) var(--s-space-12);
-  overflow: auto;
-  font-family: var(--s-code-font-family);
-  font-size: var(--s-size-sm);
-  line-height: var(--s-leading-relaxed);
-}
-
-.sc-code .pt-copy [role="status"] {
-  color: var(--s-text-muted);
-  font-size: var(--s-size-xs);
-}
-
-.sc-code .pt-copy [role="status"]:not(:empty) {
-  margin-inline-start: var(--s-space-4);
 }
 
 @media (prefers-reduced-motion: reduce) {

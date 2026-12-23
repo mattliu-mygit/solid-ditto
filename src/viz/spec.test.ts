@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { agreement, agreementCounts, answers, bump, counts, experiment, frontier, heatmap, intervals, items, judges, ladder, latency, order, outcomes, ranking, scatter, section, series, strips, table, tested } from "../../gallery/viz-fixtures";
-import { parseViewBlocks } from "./blocks";
 import { AGENT_GUIDE } from "./guide";
 import { MAX_VIEW_BYTES, validateView, type Problem } from "./spec";
 
@@ -181,28 +180,5 @@ describe("validateView", () => {
     expect(validateView({ ...base, data: { rows: [{ id: "constructor", label: "A", value: 1 }] } })).toMatchObject({
       problems: [{ message: '"id" can\'t be "constructor": every JavaScript object already has a "constructor", so the chart would read the wrong thing. Use another name.' }],
     });
-  });
-});
-
-describe("parseViewBlocks", () => {
-  const view = JSON.stringify(base);
-
-  it("finds each ditto-view block with its offsets and checked view", () => {
-    const text = `Intro.\n\n\`\`\`ditto-view\n${view}\n\`\`\`\n\nMiddle.\n\n~~~~ ditto-view\n{"kind": "pie"}\n~~~~\n`;
-    const blocks = parseViewBlocks(text);
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toMatchObject({ source: view, closed: true, result: { ok: true } });
-    expect(text.slice(blocks[0].start, blocks[0].end)).toBe(`\`\`\`ditto-view\n${view}\n\`\`\``);
-    expect(blocks[1].result).toMatchObject({ ok: false, problems: [{ code: "unknown_kind" }] });
-  });
-
-  it("skips other languages and a ditto-view inside another fence", () => {
-    const text = "````markdown\n```ditto-view\n{}\n```\n````\n\n```json\n{}\n```\n";
-    expect(parseViewBlocks(text)).toEqual([]);
-  });
-
-  it("reports a block still streaming as open, unchecked", () => {
-    const text = `Here:\n\`\`\`ditto-view\n{"ditto_view": 1, "ki`;
-    expect(parseViewBlocks(text)).toEqual([{ source: '{"ditto_view": 1, "ki', start: 6, end: text.length, closed: false, result: null }]);
   });
 });

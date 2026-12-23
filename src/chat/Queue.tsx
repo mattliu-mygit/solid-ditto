@@ -14,8 +14,8 @@ export interface QueueProps<Id extends string | number = string | number> extend
   label?: string;
   /** The heading over the rows. Default "Queued · 2". */
   heading?: (count: number) => JSX.Element;
-  /** null while the queue runs; a reason, or "" for none, while it waits for Resume. */
-  paused?: string | null;
+  /** Set while the queue waits for Resume, with the reason when there is one. */
+  paused?: { reason?: string };
   /** The paused line without a reason. Default "Queue paused after a failure". */
   pausedText?: string;
   /** Before a pause's reason. Default "Queue paused:". */
@@ -53,9 +53,9 @@ export function Queue<Id extends string | number>(props: QueueProps<Id>) {
   return (
     <section {...rest} class={["sc-queue", props.class]} aria-label={props.label ?? "Queued messages"}>
       <p class="sc-queue-head">{props.heading ? props.heading(props.items.length) : `Queued · ${props.items.length}`}</p>
-      <Show when={props.paused !== null && props.paused !== undefined}>
+      <Show when={props.paused}>
         <p class="sc-queue-paused">
-          <Show when={props.paused} fallback={props.pausedText ?? "Queue paused after a failure"}>
+          <Show when={props.paused?.reason} fallback={props.pausedText ?? "Queue paused after a failure"}>
             {(why) => (
               <>
                 <strong class="sc-danger">{props.pausedPrefix ?? "Queue paused:"}</strong> {why()}

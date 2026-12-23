@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { AgentChat } from "./AgentChat";
 import { ApprovalCard } from "./ApprovalCard";
 import { ChatView } from "./ChatView";
-import { CodeBlock } from "./CodeBlock";
 import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
 import { ErrorNotice } from "./ErrorNotice";
@@ -29,7 +28,6 @@ describe("slots", () => {
     ["Quote", 2, () => <Quote source={<Slot />}><Slot /></Quote>],
     ["EmptyState", 3, () => <EmptyState title={<Slot />} actions={<Slot />}><Slot /></EmptyState>],
     ["ErrorNotice", 2, () => <ErrorNotice title={<Slot />}><Slot /></ErrorNotice>],
-    ["CodeBlock", 1, () => <CodeBlock code="x"><Slot /></CodeBlock>],
     ["ApprovalCard", 5, () => <ApprovalCard title="t" source={<Slot />} scope={<Slot />} actions={<Slot />} status={<Slot />}><Slot /></ApprovalCard>],
     ["Message", 6, () => <Message role="assistant" author={<Slot />} meta={<Slot />} headerActions={<Slot />} context={<Slot />} actions={<Slot />}><Slot /></Message>],
     ["StatusLine", 1, () => <StatusLine label="Asking…"><Slot /></StatusLine>],
@@ -42,11 +40,8 @@ describe("slots", () => {
     ["Queue", 1, () => <Queue items={[{ id: 1, text: "q" }]} onRemove={noop} onEdit={noop} onSaveEdit={noop} onCancelEdit={noop} footer={<Slot />} />],
     ["ChatView's status and queue", 2, () => (
       <ChatView
-        items={[]}
-        itemKey={() => 1}
-        renderItem={() => null}
         status={{ label: <Slot />, slowAfter: 10_000 }}
-        queue={{ items: [{ id: 1, text: "q" }], onRemove: noop, onEdit: noop, onSaveEdit: noop, onCancelEdit: noop, footer: <Slot /> }}
+        queue={{ items: [{ id: "q", text: "q" }], onRemove: noop, onEdit: noop, onSaveEdit: noop, onCancelEdit: noop, footer: <Slot /> }}
         value=""
         onInput={noop}
         onSubmit={noop}

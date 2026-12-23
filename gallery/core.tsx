@@ -13,7 +13,6 @@ import {
   Diff,
   diffLineSelector,
   IconButton,
-  Kbd,
   ListRow,
   Markdown,
   Menu,
@@ -29,6 +28,7 @@ import {
   type DiffToken,
   type Status,
 } from "../src";
+import { Kbd } from "../src/Kbd";
 import { drafts, helperPatch, newFile, oldFile, type DraftComment } from "./core-fixtures";
 import { BotIcon, ChatIcon, EllipsisIcon, ExternalIcon, FilterIcon, PanelRightIcon, PullRequestIcon, SearchIcon } from "../src";
 

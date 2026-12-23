@@ -155,16 +155,18 @@ Solid 2 (`solid-js` and `@solidjs/web` 2.0.1 or later) are peer dependencies.
 ```tsx
 import "solid-ditto/styles.css";
 import { Button, Markdown } from "solid-ditto";
-import { ChatView } from "solid-ditto/chat";
+import { ChatView, Message } from "solid-ditto/chat";
 import { ViewBlock, ViewFigure, validateView } from "solid-ditto/viz";
 
-// A whole chat: you keep the items and the draft; the handlers you pass turn features on.
+// A whole chat: you keep the messages and the draft; the handlers you pass turn features on.
 <ChatView
-  items={items()} itemKey={(item) => item.id}
-  renderItem={(item) => <Markdown content={item().text} />}
   value={draft()} onInput={setDraft} onSubmit={send}
   running={running()} onSteer={steer} onQueue={enqueue} onStop={running() ? stop : undefined}
-/>
+>
+  <For each={messages()} keyed={(message) => message.id}>
+    {(message) => <Message role={message().role}><Markdown content={message().text} /></Message>}
+  </For>
+</ChatView>
 
 // A chart your app built, such as an experiment's result:
 <ViewFigure view={view} />
@@ -182,10 +184,10 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 
 | Import | What |
 | --- | --- |
-| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `Kbd`, `formatElapsed`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
-| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`, `CodeBlock` |
-| `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `parseViewBlocks`, `AGENT_GUIDE`, `VIEW_FENCE`, `VIEW_KINDS`, `MAX_VIEW_BYTES`, and the view types |
-| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `PROTOCOL_VERSION`, the call limits, `ANSWER_TIMEOUT_MS`, and the message types |
+| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
+| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
+| `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, and the view types |
+| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readPageMessage`, `callArgsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |
 
 The root doesn't export the chat, the charts, or the plugin page protocol. The chat imports

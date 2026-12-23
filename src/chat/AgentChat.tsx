@@ -224,13 +224,9 @@ function Conversation(props: AgentChatProps) {
   };
 
   return (
-    <ChatView<Row, string>
+    <ChatView
       id={id}
       class={props.class}
-      items={rows()}
-      itemKey={(item) => item.id}
-      renderItem={entry}
-      empty={props.empty}
       status={{
         label: WORKING[status()] ?? null,
         attention: waiting() ? { text: waiting() === 1 ? "1 request waiting" : `${waiting()} requests waiting`, onJump: jump } : null,
@@ -238,7 +234,7 @@ function Conversation(props: AgentChatProps) {
       queue={{
         items: props.state.queue,
         label: props.queueLabel,
-        paused: props.state.queue_held ? "" : null,
+        paused: props.state.queue_held ? {} : undefined,
         pausedText: "Queue paused until you resume it",
         onResume: () => props.actions.queueResume(),
         onSendNow: (queued) => props.actions.steer({ queued }),
@@ -260,7 +256,11 @@ function Conversation(props: AgentChatProps) {
       onStop={busy() ? () => props.actions.stop() : undefined}
       stopDisabled={status() === "stopping"}
       label={props.label}
-    />
+    >
+      <For each={rows()} keyed={(row) => row.id} fallback={props.empty}>
+        {entry}
+      </For>
+    </ChatView>
   );
 }
 
