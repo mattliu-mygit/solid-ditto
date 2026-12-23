@@ -209,9 +209,9 @@ describe("excerptFile", () => {
 });
 
 describe("Diff's excerpts, marks, and target", () => {
-  it("draws only the excerpt, marks its lines' numbers, and calls onMark for a click on one", async () => {
+  it("draws only the excerpt, marks its lines' numbers, and calls the marks' onClick for a click on one", async () => {
     const onMark = vi.fn();
-    render(() => <Diff file={longFile()} layout="unified" excerpt={[{ start: 24, end: 26 }]} marks={[{ id: "place-1", label: "1", start: 25, end: 26 }]} onMark={onMark} />);
+    render(() => <Diff file={longFile()} layout="unified" excerpt={[{ start: 24, end: 26 }]} marks={{ ranges: [{ id: "place-1", label: "1", start: 25, end: 26 }], onClick: onMark }} />);
     const root = () => host()?.shadowRoot;
     await waitFor(() => expect(root()?.querySelector('[data-column-number="25"]')).not.toBeNull(), { timeout: 10_000 });
     expect(root()!.querySelector('[data-column-number="5"]')).toBeNull();
@@ -227,8 +227,8 @@ describe("Diff's excerpts, marks, and target", () => {
     expect(onMark).toHaveBeenCalledWith("place-1");
   });
 
-  it("draws marks without onMark plain, with no pointer on the line numbers, since a click on them does nothing", async () => {
-    render(() => <Diff file={longFile()} layout="unified" excerpt={[{ start: 24, end: 26 }]} marks={[{ id: "line-25", label: "", start: 25, end: 26 }]} />);
+  it("draws marks without onClick plain, with no pointer on the line numbers, since a click on them does nothing", async () => {
+    render(() => <Diff file={longFile()} layout="unified" excerpt={[{ start: 24, end: 26 }]} marks={{ ranges: [{ id: "line-25", label: "", start: 25, end: 26 }] }} />);
     await waitFor(() => expect(host()?.shadowRoot?.querySelector('[data-column-number="25"]')).not.toBeNull(), { timeout: 10_000 });
     const css = [...host()!.shadowRoot!.querySelectorAll("style")].map((style) => style.textContent).join("\n");
     expect(css).toContain("color:var(--s-warning)");
@@ -318,10 +318,10 @@ describe("Diff's css, folds, highlights, and token clicks", () => {
     expect([...shadow()!.querySelectorAll('[data-line-index="10,9"]')].map((cell) => cell.textContent)).toEqual(["10", "func limit(n int) int { return n * 10 }", "10", "func limit(n int) int { return n * 10 }"]);
   });
 
-  it("hides a fold's lines in both columns, labels its first line, and calls onFoldClick for a click on it", async () => {
+  it("hides a fold's lines in both columns, labels its first line, and calls the folds' onClick for a click on it", async () => {
     const onFoldClick = vi.fn();
     const [open, setOpen] = createSignal(false);
-    render(() => <Diff file={helperFile()} layout="split" folds={[{ start: 3, end: 6, label: open() ? "▾ Fold" : "▸ 3 more lines · Imports", open: open() }]} onFoldClick={onFoldClick} />);
+    render(() => <Diff file={helperFile()} layout="split" folds={{ ranges: [{ start: 3, end: 6, label: open() ? "▾ Fold" : "▸ 3 more lines · Imports", open: open() }], onClick: onFoldClick }} />);
     await waitFor(() => expect(shadow()?.querySelector('[data-line="3"]')).not.toBeNull(), { timeout: 10_000 });
     const root = shadow()!;
     // Lines 4 to 6 are rows 3 to 5 of both columns; Pierre's cells of a row share its data-line-index.

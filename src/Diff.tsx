@@ -21,8 +21,8 @@ export type DiffProps<T> = DiffSource & DiffOptions<T>;
 
 /**
  * A mark in the line-number gutter over a range of lines, such as a place a review asks you to look
- * at: the numbers take the warning color, the first carries `label`, and, with `onMark`, a click on
- * any of them calls it with `id`. Lines count as in `LineRange`.
+ * at: the numbers take the warning color, the first carries `label`, and, with the marks'
+ * `onClick`, a click on any of them calls it with `id`. Lines count as in `LineRange`.
  */
 export interface DiffMark extends LineRange {
   id: string;
@@ -88,9 +88,8 @@ interface DiffOptions<T> {
    * excerpts, such as the lines a walkthrough shows for one step (see excerptFile).
    */
   excerpt?: readonly LineRange[];
-  /** Marks in the line-number gutter; a click on a marked line's number calls `onMark`, and without it a mark is plain, with no pointer. */
-  marks?: readonly DiffMark[];
-  onMark?: (id: string) => void;
+  /** Marks in the line-number gutter; a click on a marked line's number calls `onClick` with the mark's id, and without it a mark is plain, with no pointer. */
+  marks?: { ranges: readonly DiffMark[]; onClick?: (id: string) => void };
   /** Lines to scroll into view and highlight. A new object scrolls again; null highlights nothing. */
   target?: DiffTarget | null;
   /**
@@ -100,9 +99,8 @@ interface DiffOptions<T> {
   css?: string;
   /** New lines of a file of a patch that each start a section, such as a function: a thin line above each, across both columns. */
   separators?: readonly number[];
-  /** Folded lines, in a file of a patch; a click on a fold's first line calls `onFoldClick` with its `start`. */
-  folds?: readonly DiffFold[];
-  onFoldClick?: (start: number) => void;
+  /** Folded lines, in a file of a patch; a click on a fold's first line calls `onClick` with its `start`, and without it a fold's first line is plain. */
+  folds?: { ranges: readonly DiffFold[]; onClick?: (start: number) => void };
   /** Characters to highlight, styled by `css`. */
   highlights?: readonly DiffHighlight[];
   /** Called for a click on a word of the code, unless the click ends a text selection. */
@@ -340,13 +338,14 @@ export function Diff<T>(props: DiffProps<T>) {
     // Between an excerpt's hunks, the lines left out may hold changes too, so they get a plain
     // separator rather than Pierre's "10 unmodified lines".
     ...(excerpted ? { hunkSeparators: "simple" as const } : {}),
-    // Pierre gives every line number a pointer while it has a click handler, so only a Diff with onMark gets one.
+    // Pierre gives every line number a pointer while it has a click handler, so only marks with onClick get one.
     ...(clicks.marks
       ? {
           onLineNumberClick: ({ lineNumber, annotationSide }: { lineNumber: number; annotationSide: "deletions" | "additions" }) => {
             if ((annotationSide === "deletions") !== untrack(deleted)) return;
-            const mark = untrack(() => props.marks)?.find((item) => lineNumber >= item.start && lineNumber <= item.end);
-            if (mark) untrack(() => props.onMark)?.(mark.id);
+            const marks = untrack(() => props.marks);
+            const mark = marks?.ranges.find((item) => lineNumber >= item.start && lineNumber <= item.end);
+            if (mark) marks?.onClick?.(mark.id);
           },
         }
       : {}),
@@ -355,8 +354,9 @@ export function Diff<T>(props: DiffProps<T>) {
       ? {
           onLineClick: ({ lineNumber, annotationSide }: { lineNumber: number; annotationSide: "deletions" | "additions" }) => {
             if (annotationSide === "deletions" || selecting()) return;
-            const fold = untrack(() => props.folds)?.find((item) => item.start === lineNumber);
-            if (fold) untrack(() => props.onFoldClick)?.(fold.start);
+            const folds = untrack(() => props.folds);
+            const fold = folds?.ranges.find((item) => item.start === lineNumber);
+            if (fold) folds?.onClick?.(fold.start);
           },
         }
       : {}),
@@ -400,9 +400,9 @@ export function Diff<T>(props: DiffProps<T>) {
       source: props.file ? (file() ? { fileDiff: file()! } : null) : { oldFile: props.oldFile, newFile: props.newFile },
       layout: props.layout ?? "split",
       annotations: props.annotations ?? [],
-      css: [markStyles(props.marks ?? [], props.target ?? null, deleted()), sectionStyles(file(), props.separators ?? [], props.folds ?? [], props.onFoldClick !== undefined), props.css ?? ""].filter(Boolean).join("\n"),
+      css: [markStyles(props.marks?.ranges ?? [], props.target ?? null, deleted()), sectionStyles(file(), props.separators ?? [], props.folds?.ranges ?? [], props.folds?.onClick !== undefined), props.css ?? ""].filter(Boolean).join("\n"),
       excerpted: props.excerpt !== undefined,
-      clicks: { marks: props.onMark !== undefined, folds: props.onFoldClick !== undefined && (props.folds?.length ?? 0) > 0, tokens: props.onTokenClick !== undefined },
+      clicks: { marks: props.marks?.onClick !== undefined, folds: props.folds?.onClick !== undefined && props.folds.ranges.length > 0, tokens: props.onTokenClick !== undefined },
     }),
     ({ source, layout, annotations, css, excerpted, clicks }) => {
       if (!source) return;

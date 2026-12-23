@@ -114,4 +114,11 @@ describe("Menu", () => {
     expect(screen.getByRole("menu", { name: "Views" })).toBeVisible();
     expect(await axeViolations()).toEqual([]);
   });
+
+  it("takes an icon or text for its trigger, not both", () => {
+    // Checked by the type checker; the test only names the case.
+    // @ts-expect-error: a trigger is an icon button or a text button.
+    const both = () => <Menu label="More actions" icon={<svg />} text="More" items={[]} onSelect={vi.fn()} />;
+    expect(both).toBeTypeOf("function");
+  });
 });

@@ -20,21 +20,29 @@ export interface MenuItem {
   description?: string;
 }
 
-export interface MenuProps {
+interface MenuBase {
   /** The icon trigger's accessible name and tooltip, such as "More actions"; a text trigger's tooltip. */
   label: string;
-  /** The trigger's icon, for an icon button. */
-  icon?: JSX.Element;
-  /**
-   * Text for a text button with a chevron instead of an icon, such as the version of a review a
-   * page shows; the text names the button and the list.
-   */
-  text?: JSX.Element;
   items: readonly MenuItem[];
   onSelect: (value: string) => void;
   /** Whether choosing an item closes the list, as it does by default; false keeps a list of switches open. */
   closeOnSelect?: boolean;
 }
+
+/** A menu's trigger is an icon button or a text button with a chevron, never both. */
+export type MenuProps = MenuBase &
+  (
+    | {
+        /** The trigger's icon, for an icon button. */
+        icon: JSX.Element;
+        text?: never;
+      }
+    | {
+        /** Text for a text button with a chevron, such as the version of a review a page shows; the text names the button and the list. */
+        text: JSX.Element;
+        icon?: never;
+      }
+  );
 
 /**
  * An icon button, or a text button, that opens a list of actions or choices, with Zag.js's menu behavior: arrow keys

@@ -1,6 +1,7 @@
 import * as dialog from "@zag-js/dialog";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import { Portal } from "@solidjs/web";
+import { matchesAllWords, queryWords } from "./words";
 import { spread, useMachine } from "./zag";
 
 export interface PaletteItem {
@@ -66,14 +67,11 @@ export function CommandPalette(props: CommandPaletteProps) {
   );
 
   const visible = createMemo(() => {
-    const words = query().toLowerCase().split(/\s+/).filter(Boolean);
+    const words = queryWords(query());
     return props.groups
       .map((group) => ({
         heading: group.heading,
-        items: group.items.filter((item) => {
-          const text = [item.label, item.detail ?? "", ...(item.keywords ?? [])].join(" ").toLowerCase();
-          return words.every((word) => text.includes(word));
-        }),
+        items: group.items.filter((item) => matchesAllWords(words, [item.label, item.detail, ...(item.keywords ?? [])])),
       }))
       .filter((group) => group.items.length > 0);
   });

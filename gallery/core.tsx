@@ -436,8 +436,7 @@ function DecoratedDiff(props: { layout: "split" | "unified" }) {
       <Diff
         file={file!}
         layout={props.layout}
-        folds={[{ start: 1, end: 4, label: folded() ? "▸ 3 more lines · Imports" : "▾ Fold", open: !folded() }]}
-        onFoldClick={() => setFolded((now) => !now)}
+        folds={{ ranges: [{ start: 1, end: 4, label: folded() ? "▸ 3 more lines · Imports" : "▾ Fold", open: !folded() }], onClick: () => setFolded((now) => !now) }}
         highlights={picked() ? names : []}
         onTokenClick={(token: DiffToken) => {
           if (token.text.includes("cacheKey")) setPicked((now) => !now);
