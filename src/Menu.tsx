@@ -48,11 +48,13 @@ export type MenuProps = MenuBase &
  * An icon button, or a text button, that opens a list of actions or choices, with Zag.js's menu behavior: arrow keys
  * and typeahead move between items, Enter or a click runs one, and Escape or an outside click closes
  * the list and returns focus to the button. A radio or checkbox item is a menuitemradio or
- * menuitemcheckbox with aria-checked, and shows a check mark while it is on.
+ * menuitemcheckbox with aria-checked, and shows a check mark while it is on. The list stays in the
+ * window, scrolling when it is short, with the checked item in view (`fitWindow`).
  */
 export function Menu(props: MenuProps) {
   const id = createUniqueId();
-  const api = useMachine(menu.machine, () => ({ id, closeOnSelect: props.closeOnSelect ?? true, onSelect: (details) => props.onSelect(details.value) }), menu.connect);
+  const positioning = fitWindow();
+  const api = useMachine(menu.machine, () => ({ id, positioning, closeOnSelect: props.closeOnSelect ?? true, onSelect: (details) => props.onSelect(details.value) }), menu.connect);
   return (
     <>
       <Show
@@ -73,6 +75,33 @@ export function Menu(props: MenuProps) {
       </Portal>
     </>
   );
+}
+
+/**
+ * A menu's positioning that keeps its list in the window. Floating UI, which Zag.js positions with,
+ * puts the list on `placement`'s side of its button, or on the other side when the list doesn't fit
+ * there and that side has more room; its size middleware sets `--available-height` to the room on
+ * the list's side less 8 pixels, which `.pt-menu` takes as its max height and scrolls past. Each
+ * time the menu opens, once the list is placed, the first item `reveal` matches, by default the
+ * first checked one, scrolls into view. Make one per menu, outside the machine's props function,
+ * so the opening it tracks survives the props changing.
+ */
+export function fitWindow(placement: menu.PositioningOptions["placement"] = "bottom-start", strategy: "absolute" | "fixed" = "absolute", reveal = '[aria-checked="true"]'): menu.PositioningOptions {
+  let opening = true;
+  return {
+    placement,
+    strategy,
+    async updatePosition({ updatePosition, floatingElement }) {
+      await updatePosition();
+      if (!opening) return;
+      opening = false;
+      floatingElement?.querySelector(reveal)?.scrollIntoView?.({ block: "nearest" });
+    },
+    // Zag ends the positioning, saying it isn't placed, when the menu closes.
+    onPositioned({ placed }) {
+      if (!placed) opening = true;
+    },
+  };
 }
 
 /**

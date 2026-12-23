@@ -265,16 +265,18 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.waitForTimeout(25);
       menuBox = await menu.boundingBox();
     }
-    if (menuBox.y + menuBox.height > triggerBox.y + 1 || Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)) > 1)
-      fail(`${name} ${mode}: the picker's menu doesn't open upward with its end on the text's (${JSON.stringify({ menuBox, triggerBox })})`);
+    // Its end on the text's, unless that would put its start past the window's.
+    const endOnText = Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)) <= 1 || (menuBox.x >= 0 && menuBox.x + menuBox.width > triggerBox.x + triggerBox.width);
+    if (menuBox.y + menuBox.height > triggerBox.y + 1 || !endOnText)
+      fail(`${name} ${mode}: the picker's menu doesn't open upward with its end on the text's, or as near as the window allows (${JSON.stringify({ menuBox, triggerBox })})`);
     if ((await menu.getByRole("group", { name: "Compacts at" }).getByRole("menuitemradio").count()) !== 6) fail(`${name} ${mode}: the picker's menu doesn't offer Default and Devin's 5 sizes under Compacts at`);
     const menuViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
     if (menuViolations.length) fail(`${name} ${mode} axe, the compact picker open: ${menuViolations.join("; ")}`);
     await paneShot(idle, menu, `ditto-side-pane-${name}-${mode}-picker.png`);
     await menu.getByRole("menuitemradio", { name: "SWE-2" }).click();
-    await note.filter({ hasText: 'Called onChoose({"ai":"devin","model":"swe-2"})' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing SWE-2 in the compact picker didn't call onChoose`));
+    await note.filter({ hasText: 'Called onChoose({"ai":"devin","model":"swe-2-medium"})' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing SWE-2 in the compact picker didn't call onChoose`));
     await page.keyboard.press("Escape");
-    if ((await focusedName()) !== "Agent: SWE-2") fail(`${name} ${mode}: Esc in the compact picker didn't give the focus back to its button (focus on ${await focusedName()})`);
+    if ((await focusedName()) !== "Agent: SWE-2 Medium") fail(`${name} ${mode}: Esc in the compact picker didn't give the focus back to its button (focus on ${await focusedName()})`);
     // The history: open, search, Enter; then open again for axe and the screenshot, and Esc.
     const history = idle.getByRole("button", { name: "Chat history" });
     await history.click();
@@ -309,6 +311,66 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if (errors.length) fail(`${name} page errors: ${errors.join("; ")}`);
   else console.log(`ok ${name}: keyboard paths, labels whole, no page errors`);
   await page.screenshot({ path: `${out}/ditto-chat-gallery-${name}.png`, fullPage: true });
+
+  // The side-panel chat alone in a 1020×620 window, 610 pixels wide and the window's height, as
+  // Trubbish draws it, with Devin's whole model list. In each theme: the compact picker's menu opens
+  // upward and stays in the window, scrolling with the chosen model in view and the Effort and
+  // Compacts at lines whole at its bottom, the arrows reach a size and Space chooses it, and the
+  // history's panel fits under its button. Each passes axe; the dark menu is saved.
+  await page.setViewportSize({ width: 1020, height: 620 });
+  for (const mode of ["light", "dark"]) {
+    errors.length = 0;
+    await page.goto(`${url}?pane=${mode}`);
+    await page.addScriptTag({ content: axeSource });
+    const trigger = page.getByRole("button", { name: "Agent: Claude Opus 5.5 Medium Fast" });
+    await trigger.click();
+    const menu = page.locator(".sc-agent-menu");
+    await page.getByRole("menuitemradio", { name: "SWE-2" }).waitFor();
+    // Placed once Floating UI has measured, and the chosen model scrolled to then.
+    await page.waitForTimeout(200);
+    const fit = await menu.evaluate((list) => {
+      const box = (el) => el.getBoundingClientRect();
+      const footer = list.querySelector(".sc-agent-menu-footer");
+      const chosen = list.querySelector('.sc-agent-menu-models [aria-checked="true"]');
+      const lines = [...list.querySelectorAll(".sc-agent-menu-line")];
+      const trigger = list.closest(".sc-agent-picker-compact").querySelector("button");
+      return {
+        top: box(list).top,
+        bottom: box(list).bottom,
+        overTrigger: box(list).bottom <= box(trigger).top,
+        scrolls: list.scrollHeight > list.clientHeight + 1,
+        chosen: chosen?.textContent,
+        chosenInView: !!chosen && box(chosen).top >= box(list).top && box(chosen).bottom <= box(footer).top,
+        lines: lines.map((line) => `${line.querySelector(".sc-agent-menu-label").textContent}: ${line.querySelectorAll("[role^=menuitem]").length}`),
+        linesWhole: box(footer).bottom <= box(list).bottom + 0.5 && lines.every((line) => box(line).height < 40),
+      };
+    });
+    if (fit.top < 8 - 0.5 || fit.bottom > 620 || !fit.overTrigger) fail(`${name} pane ${mode}: the picker's menu isn't over its button, 8 pixels inside the 620-pixel window (${JSON.stringify(fit)})`);
+    if (!fit.scrolls || fit.chosen !== "Claude Opus 5.5" || !fit.chosenInView) fail(`${name} pane ${mode}: the menu of Devin's models doesn't scroll with the chosen one in view (${JSON.stringify(fit)})`);
+    if (fit.lines.join() !== "Effort: 6,Compacts at: 6" || !fit.linesWhole) fail(`${name} pane ${mode}: Effort (5 efforts and Fast) and Compacts at (6 sizes) aren't one whole line each at the menu's bottom (${JSON.stringify(fit)})`);
+    const paneViolations = await paneAxe(`[data-theme="${mode}"]`);
+    if (paneViolations.length) fail(`${name} pane ${mode} axe, the compact picker open: ${paneViolations.join("; ")}`);
+    if (mode === "dark") await page.screenshot({ path: `${out}/ditto-pane-${name}-dark-picker-620.png` });
+    // From the end, ↑ lands on Compacts at's chosen Default, → on 200k, and Space chooses it.
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowRight");
+    const highlighted = await menu.evaluate((list) => list.querySelector("[data-highlighted]")?.textContent);
+    if (highlighted !== "200k") fail(`${name} pane ${mode}: End, ↑, → didn't reach Compacts at's 200k (on ${highlighted})`);
+    await page.keyboard.press(" ");
+    await page.locator(".g-note").filter({ hasText: '"context_budget":200000' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} pane ${mode}: Space on 200k didn't choose it`));
+    await page.keyboard.press("Escape");
+    // The history: under its button, inside the window, its list scrolling.
+    await page.getByRole("button", { name: "Chat history" }).click();
+    const history = page.locator(".sc-history");
+    await page.getByRole("combobox", { name: "Search chats" }).waitFor();
+    const panel = await history.boundingBox();
+    if (panel.y < 0 || panel.y + panel.height > 620 - 8 + 0.5) fail(`${name} pane ${mode}: the history's panel reaches past the window (${JSON.stringify(panel)})`);
+    await page.keyboard.press("Escape");
+    if (errors.length) fail(`${name} pane ${mode} page errors: ${errors.join("; ")}`);
+    else console.log(`ok ${name} pane ${mode}: at 1020×620 the picker's menu and the history fit the window, Devin's models scroll over Effort and Compacts at, keys reach a size`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // The core page, once per theme, set on the root element as a page sets it.
   for (const mode of ["light", "dark"]) {

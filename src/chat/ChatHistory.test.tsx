@@ -165,6 +165,35 @@ describe("ChatHistory", () => {
     expect(again.options()[0]).toHaveTextContent("One1 min · Codex · gpt-6-sol-high-priority on codex");
   });
 
+  it("opens under its button or over it, whichever has more room, no taller than that room, the open chat in view", async () => {
+    const shown = vi.fn();
+    // jsdom lays nothing out and has no scrollIntoView.
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      shown(this.textContent);
+    };
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(600);
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(800);
+    const place = (top: number) => vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 700, y: top, width: 28, height: 28 }));
+    try {
+      // A button at the top of a 600-pixel window: under it, 600 − 48 − 4 − 8 = 540 pixels.
+      place(20);
+      const first = setup();
+      await first.open();
+      const panel = screen.getByRole("dialog");
+      expect([panel.style.top, panel.style.bottom, panel.style.maxBlockSize]).toEqual(["52px", "", "540px"]);
+      await waitFor(() => expect(shown).toHaveBeenCalledWith(expect.stringMatching(/^What fills ~\/Library\?Open/)));
+      cleanup();
+      // Near the bottom, over it: 500 − 4 − 8 = 488 pixels, its bottom 4 pixels over the button's top.
+      place(500);
+      await setup().open();
+      const over = screen.getByRole("dialog");
+      expect([over.style.top, over.style.bottom, over.style.maxBlockSize]).toEqual(["", "104px", "488px"]);
+    } finally {
+      vi.restoreAllMocks();
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
+
   it("NewChatButton is a plus button named New chat", async () => {
     const onClick = vi.fn();
     render(() => <NewChatButton onClick={onClick} />);

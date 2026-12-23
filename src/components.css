@@ -366,8 +366,13 @@
   z-index: var(--s-overlay-z-index);
 }
 
+/* As tall as the room on its side of the button allows (Floating UI's --available-height, which
+   fitWindow keeps 8 pixels from the window's edge), scrolling past it. */
 .pt-menu {
+  box-sizing: border-box;
+  max-block-size: var(--available-height, none);
   margin: 0;
+  overflow-y: auto;
   padding: var(--s-space-4);
   border: var(--s-overlay-border);
   border-radius: var(--s-radius-popover);

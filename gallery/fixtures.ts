@@ -141,25 +141,64 @@ export const PICKER_AIS = [
 const EFFORTS = ["low", "medium", "high"];
 const word = (effort: string) => effort.charAt(0).toUpperCase() + effort.slice(1);
 
+/**
+ * The families `devin models list` lists, in its order, each with its window and its variants' ids
+ * (Fusion's first 4 of its 200), as eevee-chat reads them: the effort an id ends in, before a
+ * `-fast` or `-priority` that makes it fast, and before Fusion's `-sidekick-` part.
+ */
+const DEVIN_FAMILIES: [label: string, id: string, window: number | null, models: string][] = [
+  ["SWE-2", "swe-2", 262000, "swe-2-high swe-2-medium swe-2-max"],
+  ["Claude Opus 5.5", "claude-opus-5.5", 1000000, "claude-opus-5-5-medium claude-opus-5-5-low claude-opus-5-5-high claude-opus-5-5-xhigh claude-opus-5-5-max claude-opus-5-5-low-fast claude-opus-5-5-medium-fast claude-opus-5-5-high-fast claude-opus-5-5-xhigh-fast claude-opus-5-5-max-fast"],
+  ["GPT-6 Astra", "gpt-6-astra", 1000000, "gpt-6-astra-medium gpt-6-astra-low gpt-6-astra-high gpt-6-astra-xhigh gpt-6-astra-max gpt-6-astra-low-priority gpt-6-astra-medium-priority gpt-6-astra-high-priority gpt-6-astra-xhigh-priority gpt-6-astra-max-priority"],
+  ["GPT-6 Sol", "gpt-6-sol", 1000000, "gpt-6-sol-medium gpt-6-sol-none gpt-6-sol-low gpt-6-sol-high gpt-6-sol-xhigh gpt-6-sol-max gpt-6-sol-none-priority gpt-6-sol-low-priority gpt-6-sol-medium-priority gpt-6-sol-high-priority gpt-6-sol-xhigh-priority gpt-6-sol-max-priority"],
+  ["GPT-6 Luna", "gpt-6-luna", 1000000, "gpt-6-luna-medium gpt-6-luna-none gpt-6-luna-low gpt-6-luna-high gpt-6-luna-xhigh gpt-6-luna-max gpt-6-luna-none-priority gpt-6-luna-low-priority gpt-6-luna-medium-priority gpt-6-luna-high-priority gpt-6-luna-xhigh-priority gpt-6-luna-max-priority"],
+  ["Claude Sonnet 5.5", "claude-sonnet-5.5", 1000000, "claude-sonnet-5-5-medium claude-sonnet-5-5-low claude-sonnet-5-5-high claude-sonnet-5-5-xhigh claude-sonnet-5-5-max"],
+  ["Gemini 3.8 Flash", "gemini-3.8-flash", 1048576, "gemini-3-8-flash-medium gemini-3-8-flash-low gemini-3-8-flash-high"],
+  ["Claude Opus 4.7", "claude-opus-4.7", 1000000, "claude-opus-4-7-medium claude-opus-4-7-low claude-opus-4-7-high claude-opus-4-7-xhigh claude-opus-4-7-max"],
+  ["Claude Opus 4.8", "claude-opus-4.8", 1000000, "claude-opus-4-8-medium claude-opus-4-8-low claude-opus-4-8-high claude-opus-4-8-xhigh claude-opus-4-8-max"],
+  ["Claude Opus 5", "claude-opus-5", 1000000, "claude-opus-5-medium claude-opus-5-low claude-opus-5-high claude-opus-5-xhigh claude-opus-5-max claude-opus-5-low-fast claude-opus-5-medium-fast claude-opus-5-high-fast claude-opus-5-xhigh-fast claude-opus-5-max-fast"],
+  ["Claude Fable 5", "claude-fable-5", 1000000, "claude-5-fable-low claude-5-fable-medium claude-5-fable-high claude-5-fable-xhigh claude-5-fable-max"],
+  ["Claude Fable 5.1", "claude-fable-5.1", 1000000, "claude-fable-5-1-low claude-fable-5-1-medium claude-fable-5-1-high claude-fable-5-1-xhigh claude-fable-5-1-max"],
+  ["Claude Sonnet 5", "claude-sonnet-5", 1000000, "claude-sonnet-5-low claude-sonnet-5-medium claude-sonnet-5-high claude-sonnet-5-xhigh claude-sonnet-5-max"],
+  ["Gemini 3.5 Flash", "gemini-3.5-flash", 1048576, "gemini-3-5-flash-minimal gemini-3-5-flash-low gemini-3-5-flash-medium gemini-3-5-flash-high"],
+  ["Gemini 3.6 Flash", "gemini-3.6-flash", 1048576, "gemini-3-6-flash-minimal gemini-3-6-flash-low gemini-3-6-flash-medium gemini-3-6-flash-high"],
+  ["Gemini 3.7 Flash", "gemini-3.7-flash", 1048576, "gemini-3-7-flash-low gemini-3-7-flash-medium gemini-3-7-flash-high"],
+  ["GPT-5.6 Sol", "gpt-5.6-sol", 1000000, "gpt-5-6-sol-none gpt-5-6-sol-low gpt-5-6-sol-medium gpt-5-6-sol-high gpt-5-6-sol-xhigh gpt-5-6-sol-max gpt-5-6-sol-none-priority gpt-5-6-sol-low-priority gpt-5-6-sol-medium-priority gpt-5-6-sol-high-priority gpt-5-6-sol-xhigh-priority gpt-5-6-sol-max-priority"],
+  ["GPT-5.6 Terra", "gpt-5.6-terra", 1000000, "gpt-5-6-terra-none gpt-5-6-terra-low gpt-5-6-terra-medium gpt-5-6-terra-high gpt-5-6-terra-xhigh gpt-5-6-terra-max gpt-5-6-terra-none-priority gpt-5-6-terra-low-priority gpt-5-6-terra-medium-priority gpt-5-6-terra-high-priority gpt-5-6-terra-xhigh-priority gpt-5-6-terra-max-priority"],
+  ["GPT-5.6 Luna", "gpt-5.6-luna", 1000000, "gpt-5-6-luna-none gpt-5-6-luna-low gpt-5-6-luna-medium gpt-5-6-luna-high gpt-5-6-luna-xhigh gpt-5-6-luna-max gpt-5-6-luna-none-priority gpt-5-6-luna-low-priority gpt-5-6-luna-medium-priority gpt-5-6-luna-high-priority gpt-5-6-luna-xhigh-priority gpt-5-6-luna-max-priority"],
+  ["Grok 4.6", "grok-4.6", 500000, "grok-4-6-low grok-4-6-medium grok-4-6-high grok-4-6-xhigh"],
+  ["Grok 4.7", "grok-4.7", 500000, "grok-4-7-low grok-4-7-medium grok-4-7-high grok-4-7-xhigh"],
+  ["SWE-1.7", "swe-1.7", 262000, "swe-1-7 swe-1-7-medium"],
+  ["Fusion", "fusion", 1000000, "fusion-claude-opus-5-5-medium-sidekick-swe-2-medium fusion-claude-opus-5-5-medium-fast-sidekick-swe-2-medium fusion-claude-opus-5-5-high-sidekick-swe-2-medium fusion-claude-opus-5-5-high-fast-sidekick-swe-2-medium"],
+  ["Claude Opus 4.6", "claude-opus-4.6", 200000, "claude-opus-4-6 claude-opus-4-6-thinking claude-opus-4-6-1m claude-opus-4-6-thinking-1m"],
+  ["GPT-5.4", "gpt-5.4", 272000, "gpt-5-4-none gpt-5-4-low gpt-5-4-medium gpt-5-4-high gpt-5-4-xhigh gpt-5-4-none-priority gpt-5-4-low-priority gpt-5-4-medium-priority gpt-5-4-high-priority gpt-5-4-xhigh-priority"],
+  ["GPT-5.5", "gpt-5.5", 272000, "gpt-5-5-none gpt-5-5-low gpt-5-5-medium gpt-5-5-high gpt-5-5-xhigh gpt-5-5-none-priority gpt-5-5-low-priority gpt-5-5-medium-priority gpt-5-5-high-priority gpt-5-5-xhigh-priority"],
+  ["GPT-5.4 Mini", "gpt-5.4-mini", 400000, "gpt-5-4-mini-low gpt-5-4-mini-medium gpt-5-4-mini-high gpt-5-4-mini-xhigh"],
+  ["Claude Sonnet 4.6", "claude-sonnet-4.6", 200000, "claude-sonnet-4-6 claude-sonnet-4-6-thinking claude-sonnet-4-6-1m claude-sonnet-4-6-thinking-1m"],
+  ["Nemotron 3 Ultra", "nemotron-3-ultra", 1000000, "nemotron-3-ultra-none nemotron-3-ultra-medium nemotron-3-ultra-high"],
+  ["SWE-1.6", "swe-1.6", 200000, "swe-1-6"],
+];
+const DEVIN_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+function devinFamily(label: string, id: string, window: number | null, models: string[]): AgentChoices["families"][number] {
+  return {
+    id,
+    label,
+    options: models.map((model) => {
+      const parts = model.split("-sidekick-")[0]!.split("-");
+      const fast = ["fast", "priority"].includes(parts.at(-1)!);
+      if (fast) parts.pop();
+      const effort = DEVIN_EFFORTS.includes(parts.at(-1)!) ? parts.at(-1)! : null;
+      // An id without an effort names its difference from the family's first, such as Thinking 1m.
+      const rest = effort ? word(effort) : model.slice(models[0]!.length + 1).split("-").map(word).join(" ");
+      return { model, effort, fast, label: [label, rest, fast ? "Fast" : ""].filter(Boolean).join(" "), window };
+    }),
+  };
+}
+
 export const PICKER_CHOICES: Record<string, AgentChoices> = {
-  // Devin: each effort and fast pairing is its own model.
-  devin: {
-    ai: "devin",
-    fetchedAt: "2026-12-24T09:30:00Z",
-    stale: false,
-    families: [
-      {
-        id: "claude-opus-5-5",
-        label: "Claude Opus 5.5",
-        options: EFFORTS.flatMap((effort) => [
-          { model: `claude-opus-5-5-${effort}`, effort, fast: false, label: `Claude Opus 5.5 ${word(effort)}`, window: null },
-          { model: `claude-opus-5-5-${effort}-fast`, effort, fast: true, label: `Claude Opus 5.5 ${word(effort)} Fast`, window: null },
-        ]),
-      },
-      { id: "swe-2", label: "SWE-2", options: [{ model: "swe-2", effort: null, fast: false, label: "SWE-2", window: null }] },
-      { id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: `gpt-6-sol-${effort}`, effort, fast: false, label: `GPT-6 Sol ${word(effort)}`, window: null })) },
-    ],
-  },
+  // Devin: each effort and fast pairing is its own model; its whole list.
+  devin: { ai: "devin", fetchedAt: "2026-12-24T09:30:00Z", stale: false, families: DEVIN_FAMILIES.map(([label, id, window, models]) => devinFamily(label, id, window, models.split(" "))) },
   // Claude Code: one model per family, its efforts given apart; listed a while ago, so stale.
   claude: {
     ai: "claude",

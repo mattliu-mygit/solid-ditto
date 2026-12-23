@@ -1,7 +1,7 @@
 import * as menu from "@zag-js/menu";
 import { createUniqueId, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { MenuList, type MenuItem } from "../Menu";
+import { fitWindow, MenuList, type MenuItem } from "../Menu";
 import { spread, useMachine } from "../zag";
 
 export interface ComposerChipProps {
@@ -42,7 +42,8 @@ export function ComposerChip(props: ComposerChipProps) {
       </button>
     );
   const id = createUniqueId();
-  const api = useMachine(menu.machine, () => ({ id, positioning: { placement: "top-start" as const, strategy: "fixed" as const }, onSelect: (details) => props.onSelect?.(details.value) }), menu.connect);
+  const positioning = fitWindow("top-start", "fixed");
+  const api = useMachine(menu.machine, () => ({ id, positioning, onSelect: (details) => props.onSelect?.(details.value) }), menu.connect);
   return (
     <span class="sc-composer-chip-menu">
       <button ref={spread(() => api().getTriggerProps())} type="button" class={["sc-composer-chip", props.class]} aria-label={props.label} title={props.title ?? props.label}>

@@ -45,13 +45,18 @@ const AI_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex"
 
 /** Room left between the panel and the window's edges, in pixels. */
 const EDGE = 8;
+/** Room between the panel and its button, in pixels. */
+const GAP = 4;
+const px = (value: number | undefined) => (value === undefined ? undefined : `${value}px`);
 
 /**
  * A clock button for a chat's header that opens the past chats: a search box over a list, newest
  * first, each with its title, how long ago it last spoke, its AI and model, and a dot while a turn
  * runs. The focus stays in the search box: ↑ and ↓ move through the list, Enter opens the chat, and
  * Esc closes the list and gives the focus back to the button, as does a click outside it. The list
- * is fixed to the window, so a pane that scrolls or clips its content doesn't cut it.
+ * is fixed to the window, so a pane that scrolls or clips its content doesn't cut it: under the
+ * button, or over it when there is more room above, no taller than the room, with the open chat in
+ * view.
  */
 export function ChatHistory(props: ChatHistoryProps) {
   const panelId = createUniqueId();
@@ -60,7 +65,7 @@ export function ChatHistory(props: ChatHistoryProps) {
   const [query, setQuery] = createSignal("");
   const [active, setActive] = createSignal(0);
   const [now, setNow] = createSignal(Date.now());
-  const [place, setPlace] = createSignal({ top: 0, left: 0, width: 0, height: 0 });
+  const [place, setPlace] = createSignal<{ top?: number; bottom?: number; left: number; width: number; height: number }>({ top: 0, left: 0, width: 0, height: 0 });
   let root: HTMLSpanElement | undefined;
   let trigger: HTMLButtonElement | undefined;
   let search: HTMLInputElement | undefined;
@@ -80,14 +85,15 @@ export function ChatHistory(props: ChatHistoryProps) {
     return ai + model;
   };
 
-  // Under the button, its end edge on the button's, kept inside the window.
+  // Under the button, or over it when there is more room above, its end edge on the button's, kept
+  // inside the window: no taller than the room on its side, its list scrolling.
   const measure = () => {
     if (!trigger) return;
     const box = trigger.getBoundingClientRect();
     const width = Math.min(352, window.innerWidth - 2 * EDGE);
     const left = Math.min(Math.max(EDGE, box.right - width), window.innerWidth - EDGE - width);
-    const top = box.bottom + 4;
-    setPlace({ top, left, width, height: Math.max(160, window.innerHeight - top - EDGE) });
+    const [below, above] = [window.innerHeight - box.bottom - GAP - EDGE, box.top - GAP - EDGE];
+    setPlace(below >= above ? { top: box.bottom + GAP, left, width, height: below } : { bottom: window.innerHeight - box.top + GAP, left, width, height: above });
   };
   const show = () => {
     measure();
@@ -95,7 +101,11 @@ export function ChatHistory(props: ChatHistoryProps) {
     const index = shown().findIndex((chat) => chat.id === props.current);
     setActive(Math.max(0, index));
     setOpen(true);
-    requestAnimationFrame(() => search?.focus());
+    requestAnimationFrame(() => {
+      search?.focus();
+      // The open chat, in view.
+      document.getElementById(optionId(active()))?.scrollIntoView?.({ block: "nearest" });
+    });
   };
   // Each opening starts from the whole list, so a search from before doesn't hide chats.
   const close = (refocus: boolean) => {
@@ -178,7 +188,7 @@ export function ChatHistory(props: ChatHistoryProps) {
             event.preventDefault();
             close(true);
           }}
-          style={{ top: `${place().top}px`, left: `${place().left}px`, "inline-size": `${place().width}px`, "max-block-size": `${place().height}px` }}
+          style={{ top: px(place().top), bottom: px(place().bottom), left: `${place().left}px`, "inline-size": `${place().width}px`, "max-block-size": `${place().height}px` }}
         >
           <input
             ref={(element: HTMLInputElement) => (search = element)}

@@ -355,105 +355,113 @@ const PERMISSIONS = {
 function SidePanes() {
   return (
     <For each={SIDE_PANE_STATES}>
-      {(entry) => {
-        const [called, setCalled] = createSignal("");
-        const [choice, setChoice] = createSignal<AgentChoice>({ ai: "devin", model: "claude-opus-5-5-medium-fast" });
-        const [chats, setChats] = createSignal(CHAT_SUMMARIES[0]!);
-        const [loading, setLoading] = createSignal(false);
-        const [current, setCurrent] = createSignal("h1");
-        const [permission, setPermission] = createSignal<keyof typeof PERMISSIONS>("auto");
-        const log =
-          (name: string) =>
-          (...args: unknown[]) =>
-            setCalled(`${name}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`);
-        const actions: AgentChatActions = {
-          send: log("send"),
-          steer: log("steer"),
-          stop: log("stop"),
-          answer: log("answer"),
-          queueEdit: log("queueEdit"),
-          queueRemove: log("queueRemove"),
-          queueResume: log("queueResume"),
-        };
-        const more = () => {
-          setLoading(true);
-          setTimeout(() => {
-            setChats((all) => [...all, ...CHAT_SUMMARIES[1]!]);
-            setLoading(false);
-          }, 800);
-        };
-        return (
-          <Section title={`Side-panel chat at 320 pixels, ${entry.title}`}>
-            <div class="g-side-pane" data-side-pane={entry.name}>
-              <AgentChat
-                state={entry.state}
-                actions={actions}
-                renderText={(text) => <Markdown content={text()} />}
-                headingLevel={4}
-                label={`Message Trubbish, ${entry.name}`}
-                queueLabel={`Queued for Trubbish, ${entry.name}`}
-                placeholder="Ask about your disk or memory…"
-                header={
-                  <>
-                    <h3>Ask Trubbish</h3>
-                    <ChatHistory
-                      chats={chats()}
-                      current={current()}
-                      ais={PICKER_AIS}
-                      loading={loading()}
-                      onOpen={(id) => {
-                        setCurrent(id);
-                        setCalled(`onOpen("${id}")`);
-                      }}
-                      onMore={chats().length < CHAT_SUMMARIES.flat().length ? more : undefined}
-                    />
-                    <NewChatButton onClick={() => setCalled("New chat")} />
-                  </>
-                }
-                composerToolbar={
-                  <>
-                    <ComposerChip icon={<PlusIcon />} label="Add context" onClick={() => setCalled("Add context")} />
-                    <ComposerChip
-                      icon={<ShieldIcon />}
-                      label={`Permissions: ${PERMISSIONS[permission()].word}`}
-                      title={PERMISSIONS[permission()].says}
-                      onClick={() => {
-                        const next = permission() === "auto" ? "ask" : "auto";
-                        setPermission(next);
-                        setCalled(`permission ${next}`);
-                      }}
-                    >
-                      {PERMISSIONS[permission()].word}
-                    </ComposerChip>
-                  </>
-                }
-                composerToolbarEnd={
-                  <AgentPicker
-                    variant="compact"
-                    ais={PICKER_AIS}
-                    budgets={CONTEXT_BUDGETS[choice().ai]}
-                    choice={choice()}
-                    choices={PICKER_CHOICES[choice().ai]}
-                    onChoose={(next) => {
-                      setChoice(next);
-                      setCalled(`onChoose(${JSON.stringify(next)})`);
-                    }}
-                    onNewChat={(ai) => {
-                      setChoice({ ai });
-                      setCalled(`onNewChat("${ai}")`);
-                    }}
-                    onRefresh={() => setCalled("onRefresh()")}
-                  />
-                }
-              />
-            </div>
-            <p class="g-note" role="status">
-              {called() ? `Called ${called()}` : ""}
-            </p>
-          </Section>
-        );
-      }}
+      {(entry) => (
+        <Section title={`Side-panel chat at 320 pixels, ${entry.title}`}>
+          <SidePane entry={entry} />
+        </Section>
+      )}
     </For>
+  );
+}
+
+/** One side-panel chat, as SidePanes draws it, and the note that says what it called. */
+function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
+  const entry = untrack(() => props.entry);
+  const [called, setCalled] = createSignal("");
+  const [choice, setChoice] = createSignal<AgentChoice>({ ai: "devin", model: "claude-opus-5-5-medium-fast" });
+  const [chats, setChats] = createSignal(CHAT_SUMMARIES[0]!);
+  const [loading, setLoading] = createSignal(false);
+  const [current, setCurrent] = createSignal("h1");
+  const [permission, setPermission] = createSignal<keyof typeof PERMISSIONS>("auto");
+  const log =
+    (name: string) =>
+    (...args: unknown[]) =>
+      setCalled(`${name}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`);
+  const actions: AgentChatActions = {
+    send: log("send"),
+    steer: log("steer"),
+    stop: log("stop"),
+    answer: log("answer"),
+    queueEdit: log("queueEdit"),
+    queueRemove: log("queueRemove"),
+    queueResume: log("queueResume"),
+  };
+  const more = () => {
+    setLoading(true);
+    setTimeout(() => {
+      setChats((all) => [...all, ...CHAT_SUMMARIES[1]!]);
+      setLoading(false);
+    }, 800);
+  };
+  return (
+    <>
+      <div class="g-side-pane" data-side-pane={entry.name}>
+        <AgentChat
+          state={entry.state}
+          actions={actions}
+          renderText={(text) => <Markdown content={text()} />}
+          headingLevel={4}
+          label={`Message Trubbish, ${entry.name}`}
+          queueLabel={`Queued for Trubbish, ${entry.name}`}
+          placeholder="Ask about your disk or memory…"
+          header={
+            <>
+              <h3>Ask Trubbish</h3>
+              <ChatHistory
+                chats={chats()}
+                current={current()}
+                ais={PICKER_AIS}
+                loading={loading()}
+                onOpen={(id) => {
+                  setCurrent(id);
+                  setCalled(`onOpen("${id}")`);
+                }}
+                onMore={chats().length < CHAT_SUMMARIES.flat().length ? more : undefined}
+              />
+              <NewChatButton onClick={() => setCalled("New chat")} />
+            </>
+          }
+          composerToolbar={
+            <>
+              <ComposerChip icon={<PlusIcon />} label="Add context" onClick={() => setCalled("Add context")} />
+              <ComposerChip
+                icon={<ShieldIcon />}
+                label={`Permissions: ${PERMISSIONS[permission()].word}`}
+                title={PERMISSIONS[permission()].says}
+                onClick={() => {
+                  const next = permission() === "auto" ? "ask" : "auto";
+                  setPermission(next);
+                  setCalled(`permission ${next}`);
+                }}
+              >
+                {PERMISSIONS[permission()].word}
+              </ComposerChip>
+            </>
+          }
+          composerToolbarEnd={
+            <AgentPicker
+              variant="compact"
+              ais={PICKER_AIS}
+              budgets={CONTEXT_BUDGETS[choice().ai]}
+              choice={choice()}
+              choices={PICKER_CHOICES[choice().ai]}
+              onChoose={(next) => {
+                setChoice(next);
+                setCalled(`onChoose(${JSON.stringify(next)})`);
+              }}
+              onNewChat={(ai) => {
+                setChoice({ ai });
+                setCalled(`onNewChat("${ai}")`);
+              }}
+              onRefresh={() => setCalled("onRefresh()")}
+            />
+          }
+        />
+      </div>
+      <p class="g-note" role="status">
+        {called() ? `Called ${called()}` : ""}
+      </p>
+    </>
   );
 }
 
@@ -665,17 +673,33 @@ function Theme(props: { mode: "light" | "dark" }) {
   );
 }
 
+/**
+ * `?pane=dark` or `?pane=light`: the idle side-panel chat alone, filling the window's height in a
+ * 610-pixel pane on the right, as Trubbish draws its chat beside the disk, so a short window shows
+ * how the compact picker's menu and the history fit it.
+ */
+const pane = new URLSearchParams(location.search).get("pane");
+
 render(
-  () => (
-    <>
-      <header class="g-nav">
-        <a href="./core.html">Core components</a>
-      </header>
-      <main class="g-page">
-        <Theme mode="light" />
-        <Theme mode="dark" />
-      </main>
-    </>
-  ),
+  () =>
+    pane === "dark" || pane === "light" ? (
+      <div class="g-theme g-pane-page" data-theme={pane} role="group" aria-label={`${pane} theme`}>
+        <div class="g-pane-page-side">
+          <h1>Trubbish</h1>
+          <h2>Disk</h2>
+        </div>
+        <SidePane entry={SIDE_PANE_STATES[0]!} />
+      </div>
+    ) : (
+      <>
+        <header class="g-nav">
+          <a href="./core.html">Core components</a>
+        </header>
+        <main class="g-page">
+          <Theme mode="light" />
+          <Theme mode="dark" />
+        </main>
+      </>
+    ),
   document.getElementById("root")!,
 );

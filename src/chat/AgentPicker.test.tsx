@@ -75,9 +75,15 @@ describe("AgentPicker", () => {
     expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "swe-2" });
   });
 
-  it("lists the family's efforts and picks the one chosen, keeping Fast", () => {
-    const { onChoose, select, pick, shown } = setup({ ai: "devin", model: "opus-medium-fast" }, DEVIN);
-    expect(shown("Effort")).toEqual(["Low", "Medium", "High"]);
+  it("lists the family's efforts least to most and picks the one chosen, keeping Fast", () => {
+    // Devin lists a family's default effort first.
+    const first = DEVIN.families[0]!;
+    const medium = first.options.filter((o) => o.effort === "medium");
+    const { onChoose, select, pick, shown } = setup(
+      { ai: "devin", model: "opus-medium-fast" },
+      { ...DEVIN, families: [{ ...first, options: [...medium, ...first.options.filter((o) => !medium.includes(o)), { model: "opus-turbo", effort: "turbo", fast: false, label: "Turbo", window: null }] }] },
+    );
+    expect(shown("Effort")).toEqual(["Low", "Medium", "High", "Turbo"]);
     expect(select("Effort").value).toBe("medium");
     pick("Effort", "high");
     // Devin names each option by its model alone, so the choice has no effort.
@@ -255,6 +261,55 @@ describe("AgentPicker", () => {
       const second = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
       await second.open();
       expect(screen.queryByRole("group", { name: /^Compacts at/ })).toBeNull();
+    });
+
+    it("puts Effort, with Fast at its end, and Compacts at on a line each, which the arrows move along and between", async () => {
+      const { open, onChoose } = compact({ ai: "devin", model: "opus-medium" }, DEVIN, { budgets: [200_000, 1_000_000] });
+      const list = await open();
+      expect([...screen.getByRole("group", { name: "Effort" }).querySelectorAll("[role^=menuitem]")].map((item) => `${item.getAttribute("role")} ${item.textContent}`)).toEqual([
+        "menuitemradio Low",
+        "menuitemradio Medium",
+        "menuitemradio High",
+        "menuitemcheckbox Fast",
+      ]);
+      const highlighted = () => list.querySelector("[data-highlighted]")?.textContent;
+      const press = async (key: string, lands: string) => {
+        fireEvent.keyDown(list, { key });
+        await waitFor(() => expect(highlighted()).toBe(lands));
+      };
+      // ↑ from the end lands once on each line, at its chosen one.
+      await press("ArrowUp", "Refresh models");
+      await press("ArrowUp", "Default");
+      await press("ArrowUp", "Medium");
+      await press("ArrowUp", "SWE-2");
+      await press("ArrowDown", "Medium");
+      // ← and → stay on the line, round from its end to its start.
+      await press("ArrowRight", "High");
+      await press("ArrowRight", "Fast");
+      await press("ArrowRight", "Low");
+      await press("ArrowLeft", "Fast");
+      fireEvent.keyDown(list, { key: "Enter" });
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-medium-fast" }));
+      await press("ArrowDown", "Default");
+      await press("ArrowRight", "200k");
+      fireEvent.keyDown(list, { key: " " });
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-medium", context_budget: 200_000 }));
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
+
+    it("shows the chosen model when it opens", async () => {
+      const shown = vi.fn();
+      // jsdom has no scrollIntoView.
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        shown(this.textContent);
+      };
+      try {
+        const { open } = compact({ ai: "devin", model: "swe-2" }, DEVIN);
+        await open();
+        await waitFor(() => expect(shown).toHaveBeenCalledExactlyOnceWith("SWE-2"));
+      } finally {
+        delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+      }
     });
 
     it("calls onRefresh from Refresh models", async () => {

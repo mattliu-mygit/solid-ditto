@@ -75,6 +75,40 @@ body {
   overflow: hidden;
 }
 
+/* ?pane: the side-panel chat as Trubbish's, 610 pixels wide and the window's height, on the right. */
+.g-pane-page {
+  grid-template-columns: 1fr 610px;
+  grid-template-rows: 100vh;
+  gap: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.g-pane-page-side {
+  padding: 16px;
+}
+
+.g-pane-page-side :is(h1, h2) {
+  margin: 0;
+  font-size: 14px;
+}
+
+.g-pane-page .g-side-pane {
+  inline-size: auto;
+  block-size: 100vh;
+  border-block: none;
+  border-inline-end: none;
+  border-radius: 0;
+}
+
+/* The note, read by the check, takes no room. */
+.g-pane-page .g-note {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 16px;
+  margin-block-start: 40px;
+}
+
 .g-side-pane h3 {
   font-size: 14px;
 }

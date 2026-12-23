@@ -1024,14 +1024,84 @@
   margin-inline-start: var(--s-space-4);
 }
 
+/* As tall as the room above the button allows (.pt-menu's max height), scrolling past it: the
+   Effort and Compacts at lines and Refresh models stay at its bottom while the models scroll under
+   them, and the Model label at its top. */
 .sc-agent-menu {
   min-inline-size: 14rem;
-  max-block-size: min(70vh, var(--available-height, 70vh));
-  overflow-y: auto;
+  max-inline-size: calc(100vw - 2 * var(--s-space-8));
 }
 
-.sc-agent-menu-group + .sc-agent-menu-group {
+.sc-agent-menu-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--s-space-4));
+  margin-block-end: calc(-1 * var(--s-space-4));
+  padding-block-end: var(--s-space-4);
+  background: var(--s-overlay-surface);
+  box-shadow: 0 calc(-1 * var(--s-border-thin)) 0 var(--s-border);
+}
+
+.sc-agent-menu-models .sc-agent-menu-label {
+  position: sticky;
+  top: calc(-1 * var(--s-space-4));
+  background: var(--s-overlay-surface);
+}
+
+/* A model scrolled to, on opening or with the keys, clears the label over it and the lines under
+   it: four rows' height, which two lines that wrap in a narrow window can pass. */
+.sc-agent-menu-models .pt-menu-item {
+  scroll-margin-block: var(--s-control-height-sm) calc(4 * var(--s-control-height-sm));
+}
+
+.sc-agent-menu-group + .sc-agent-menu-group,
+.sc-agent-menu-line {
   margin-block-start: var(--s-space-4);
+}
+
+/* Effort and Compacts at: the label, then each choice on one line, the chosen one outlined; Fast at
+   the end of Effort's, outlined while it is on. A menu narrower than the line wraps it. */
+.sc-agent-menu-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding-inline-end: var(--s-space-4);
+}
+
+.sc-agent-menu-line .sc-agent-menu-label {
+  min-inline-size: 5.5rem;
+  box-sizing: border-box;
+}
+
+.sc-agent-menu-segment {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--s-control-height-sm);
+  padding: 0 var(--s-space-8);
+  border: var(--s-border-thin) solid transparent;
+  border-radius: var(--s-radius-sm);
+  box-sizing: border-box;
+  color: var(--s-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sc-agent-menu-segment[aria-checked="true"] {
+  border-color: var(--s-border-strong);
+  background: var(--s-background);
+}
+
+.sc-agent-menu-segment[data-highlighted] {
+  background: var(--s-secondary-hover);
+}
+
+.sc-agent-menu-segment[data-disabled] {
+  color: var(--s-text-disabled);
+  cursor: not-allowed;
+}
+
+.sc-agent-menu-fast {
+  margin-inline-start: auto;
 }
 
 .sc-agent-menu-label {
@@ -1066,7 +1136,7 @@
   }
 }
 
-/* ChatHistory: a panel fixed to the window under its clock button, a search box over the list. */
+/* ChatHistory: a panel fixed to the window under its clock button (or over it, with more room above), a search box over the list. */
 .sc-history-root {
   display: inline-flex;
 }

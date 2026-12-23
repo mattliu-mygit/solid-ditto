@@ -159,10 +159,13 @@ deprecated, and a later breaking release makes `"box"` the default.
 `toolbarEnd`, without a leading maker's name its family repeats: Claude Opus 5.5 Medium Fast reads
 "Opus 5.5 Medium Fast", and "GPT-6 Sol High" stays. The whole name and the AI show in its tooltip
 and accessible name, and the AI in the menu's first group, or before the label with `showAi`
-("Devin · Opus 5.5 Medium Fast"). It opens a menu upward, its end on the text's, with a group each
-for the AI, the model, and the effort, then Fast and Refresh models; the props and callbacks are
-the row's. With `budgets`, sizes in tokens, the menu adds "Compacts at": Default, then each size
-("200k", "1M"); choosing one calls `onChoose` with the choice and its `context_budget`, or without
+("Devin · Opus 5.5 Medium Fast"). It opens a menu upward, its end on the text's, listing the AIs
+and the models, then the efforts on one line, least to most, with Fast at its end, then Refresh
+models; the props and callbacks are the row's. With `budgets`, sizes in tokens, the menu adds a
+"Compacts at" line: Default, then each size ("200k", "1M"). The menu is no taller than the room
+above the text: the models scroll under the lines and Refresh models, which stay at its bottom,
+and it opens with the chosen model in view. ↑ and ↓ stop once on each line, at its chosen one,
+and ← and → move along it; Enter or Space chooses. Choosing a size calls `onChoose` with the choice and its `context_budget`, or without
 it for Default, and a model or effort change keeps the choice's `context_budget`.
 `CONTEXT_BUDGETS[ai]` holds the sizes eevee-chat takes: 200k, 300k, 400k, and 500k for Claude Code
 and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat` and
@@ -187,7 +190,8 @@ long ago it last spoke, its AI and model, and a dot while a turn runs. The AI re
 it, or "Claude Code", "Codex", or "Devin", each only when the chat names one; the model as `modelLabel(ai, model)` returns, or its id
 in words ("claude-opus-5-5-medium" reads "Claude Opus 5.5 Medium"). The focus stays in the search
 box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each opening starts with the
-search cleared. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
+search cleared and the open chat in view. The list opens under the button, or over it when there
+is more room above, no taller than the room on its side. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
 for the query. Pass `onMore` only while older chats remain. `ChatSummary` is eevee-chat's, one of
 `ChatList`'s `chats`, and `ChatList.next` says whether to pass `onMore`. `NewChatButton` is the plus button beside it.
 Both popups are fixed to the window, so a pane that scrolls or clips doesn't cut them, and sit

@@ -1,8 +1,41 @@
 import { fireEvent, screen, waitFor } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Menu } from "./Menu";
 import { axeViolations, render } from "./test/render";
+
+/**
+ * A window `height` pixels tall, 800 wide, with the menu's button from `top` to `top + 30`, and each
+ * menu list 400 pixels tall: jsdom lays nothing out, so Floating UI measures these.
+ */
+function windowOf(height: number, top: number) {
+  // Floating UI watches a measured button for layout shifts.
+  vi.stubGlobal("IntersectionObserver", class {
+    observe() {}
+    disconnect() {}
+  });
+  const html = document.documentElement;
+  vi.spyOn(html, "clientHeight", "get").mockReturnValue(height);
+  vi.spyOn(html, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(window, "innerHeight", "get").mockReturnValue(height);
+  vi.spyOn(window, "innerWidth", "get").mockReturnValue(800);
+  const button = { x: 10, y: top, top, left: 10, right: 110, bottom: top + 30, width: 100, height: 30 };
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return DOMRect.fromRect(this.getAttribute("aria-haspopup") ? button : { x: 0, y: 0, width: 0, height: 0 });
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.matches("[data-part=positioner]") ? 400 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.matches("[data-part=positioner]") ? 200 : 0;
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+});
 
 const items = [
   { value: "rerun", label: "Re-run review" },
@@ -113,6 +146,45 @@ describe("Menu", () => {
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith("since"));
     expect(screen.getByRole("menu", { name: "Views" })).toBeVisible();
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("opens on the button's side with more room, no taller than that room less 8 pixels", async () => {
+    // Below a button 500 pixels down a 600-pixel window are 54 pixels, less the 8-pixel gap and the
+    // 8-pixel margin; above it, 484: the 400-pixel list goes above.
+    windowOf(600, 500);
+    render(() => <Menu label="More actions" icon={<svg />} items={items} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const list = await screen.findByRole("menu");
+    const positioner = list.parentElement!;
+    await waitFor(() => expect(list).toHaveAttribute("data-placement", "top-start"));
+    await waitFor(() => expect(positioner.style.getPropertyValue("--available-height")).toBe("484px"));
+  });
+
+  it("in a window too short for the list either way, opens where there is more room and scrolls there", async () => {
+    // A 300-pixel window with the button 100 pixels down: 154 pixels below it, 84 above.
+    windowOf(300, 100);
+    render(() => <Menu label="More actions" icon={<svg />} items={items} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const list = await screen.findByRole("menu");
+    await waitFor(() => expect(list.parentElement!.style.getPropertyValue("--available-height")).toBe("154px"));
+    expect(list).toHaveAttribute("data-placement", "bottom-start");
+  });
+
+  it("scrolls its checked item into view each time it opens", async () => {
+    const shown = vi.fn();
+    // jsdom has no scrollIntoView.
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      shown(this.textContent);
+    };
+    const choices = ["Newest", "Oldest", "Largest"].map((label) => ({ value: label, label, type: "radio" as const, checked: label === "Largest" }));
+    render(() => <Menu label="Sort" text="Sort" items={choices} onSelect={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: /Sort/ });
+    fireEvent.click(trigger);
+    await waitFor(() => expect(shown).toHaveBeenCalledExactlyOnceWith("Largest"));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    fireEvent.click(trigger);
+    await waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
   });
 
   it("takes an icon or text for its trigger, not both", () => {
