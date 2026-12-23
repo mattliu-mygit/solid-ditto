@@ -43,9 +43,10 @@ you pass and call you back when the user acts.
   `ditto-view` code fence in an agent's Markdown reply becomes a chart, with "Drawing chart…" in
   its place while the reply streams.
   `AGENT_GUIDE` is the format as one page of Markdown, for an agent's prompt.
-- 🔌 **Prompting Time plugin pages** (`solid-ditto/plugin-page`). The page's side of Prompting
-  Time's page protocol 2 in plain TypeScript: the message types and checks, a client that calls the
-  plugin's actions and matches each answer to its call, and a fake host for the page's tests.
+- 🔌 **Prompting Time plugin pages** (`solid-ditto/plugin-page`). Prompting Time's page protocol 2
+  in plain TypeScript: the message types, limits, and checks, which Prompting Time's host imports
+  too, a client that calls the plugin's actions and matches each answer to its call, and a fake
+  host for the page's tests.
 - 📐 **Made for side panels.** In a chat message, or in any place narrower than 560 pixels, a
   chart draws compact: the first 5 rows and "and N more", shortened labels, fewer ticks, and one
   row of controls. "Maximize" shows everything, in your own panel or a dialog.
@@ -187,7 +188,7 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 | `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
 | `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, and the view types |
-| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readPageMessage`, `callArgsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
+| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |
 
 The root doesn't export the chat, the charts, or the plugin page protocol. The chat imports

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callArgsRefusal, MAX_CALL_ARGS, MAX_CALL_ARGS_LENGTH, readHostMessage, readPageMessage } from "./protocol";
+import { callArgsRefusal, confirmFlagsRefusal, MAX_CALL_ARGS, MAX_CALL_ARGS_LENGTH, readHostMessage, readPageMessage } from "./protocol";
 
 describe("page protocol 2", () => {
   it("reads a host message only at version 2 with exactly its type's fields", () => {
@@ -90,5 +90,13 @@ describe("page protocol 2", () => {
     expect(callArgsRefusal(Array.from({ length: MAX_CALL_ARGS + 1 }, () => "a"))).toMatch(/at most 64 arguments to one call, and this call has 65; nothing ran/);
     expect(callArgsRefusal(["a".repeat(MAX_CALL_ARGS_LENGTH)])).toBeNull();
     expect(callArgsRefusal(["a".repeat(MAX_CALL_ARGS_LENGTH), "b"])).toMatch(/at most 65536 characters of arguments to one call, and this call's arguments hold 65537; nothing ran/);
+  });
+
+  it("refuses --print and --expect from a page for a confirm action, alone or with =", () => {
+    expect(confirmFlagsRefusal("send", ["--item", "t1"])).toBeNull();
+    expect(confirmFlagsRefusal("send", ["--printer", "--expected"])).toBeNull();
+    for (const args of [["--print"], ["--expect", "d".repeat(64)], ["--item", `--expect=${"d".repeat(64)}`], ["--print=yes"]]) {
+      expect(confirmFlagsRefusal("send", args)).toBe("send asks to confirm first, so Prompting Time adds --print and --expect itself.");
+    }
   });
 });

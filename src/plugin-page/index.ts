@@ -1,8 +1,11 @@
-// solid-ditto/plugin-page: a Prompting Time plugin page's side of page protocol 2, in plain
-// TypeScript with no components or CSS, so it fits any page. It holds no plugin's data types.
+// solid-ditto/plugin-page: Prompting Time's page protocol 2 in plain TypeScript, with no components
+// or CSS: the messages, limits, and checks both sides share, which Prompting Time's host imports
+// too; the page's link to its host (connectHost); and a fake host for a page's tests. It holds no
+// plugin's data types.
 export {
   callArgsRefusal,
   CallError,
+  confirmFlagsRefusal,
   MAX_CALL_ARGS,
   MAX_CALL_ARGS_LENGTH,
   MAX_CALLS_IN_FLIGHT,

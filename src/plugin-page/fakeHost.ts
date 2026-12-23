@@ -1,5 +1,5 @@
 import type { HostLink } from "./host";
-import { CallError, callArgsRefusal, PROTOCOL_VERSION, readPageMessage, type HostUpdate, type PageMessage } from "./protocol";
+import { CallError, callArgsRefusal, confirmFlagsRefusal, PROTOCOL_VERSION, readPageMessage, type HostUpdate, type PageMessage } from "./protocol";
 
 export interface FakeHostOptions {
   /** The manifest's actions and what each prints for args. Throw a CallError to refuse as the
@@ -19,9 +19,6 @@ export type FakeHost = HostLink & {
   /** Every message the page sent that fits protocol 2, `ready` included, in order. */
   readonly calls: PageMessage[];
 };
-
-/** The flags Prompting Time adds to a confirm action itself, and refuses from a page. */
-const CONFIRM_FLAGS = ["--print", "--expect"];
 
 /**
  * A stand-in for Prompting Time, for a page's tests and dev server: pass it to connectHost in place
@@ -43,9 +40,8 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
   async function run(action: string, args: string[]): Promise<unknown> {
     if (!Object.hasOwn(options.actions, action)) throw new Error(`The plugin declares no ${action} action.`);
     if (options.confirmActions?.includes(action)) {
-      if (args.some((arg) => CONFIRM_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`)))) {
-        throw new Error(`${action} asks to confirm first, so Prompting Time adds ${CONFIRM_FLAGS.join(" and ")} itself.`);
-      }
+      const refusal = confirmFlagsRefusal(action, args);
+      if (refusal) throw new Error(refusal);
       if (!(await options.confirm?.(action, args))) throw new CallError("Nothing ran: the confirmation was cancelled.", { stage: "cancelled" });
     }
     return options.actions[action](args);
