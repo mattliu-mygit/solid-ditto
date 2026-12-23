@@ -255,11 +255,28 @@ interface Placed<T> {
 }
 
 /**
+ * What one of Diff's draws may lose, read just before it: how far the code is scrolled sideways,
+ * and the element in a thread that has the focus, with the text it has selected.
+ */
+interface Kept {
+  scrollLeft: number;
+  focused: HTMLElement | null;
+  selection: { start: number; end: number; direction: "forward" | "backward" | "none" } | null;
+}
+
+/**
  * A file diff drawn by @pierre/diffs, from whole files or from one file of a patch, with comment threads drawn by this component's own Solid
- * tree. Pierre asks for an element per annotation and may rebuild it, for example when a thread is
- * inserted above it; each thread is a Portal keyed by `annotationKey`, so the same thread, with its
- * half-typed draft and checkboxes, moves into the new element. Each thread has its own error
- * boundary, because an uncaught error in Solid 2.0 stops every update in the app.
+ * tree. Pierre asks for an element per annotation and may ask again, for example when a thread is
+ * inserted above it; Diff hands it the same element for the same `annotationKey`, which a Portal
+ * draws the thread into once, so the thread, with its half-typed draft and checkboxes, moves with
+ * that element. Each thread has its own error boundary, because an uncaught error in Solid 2.0
+ * stops every update in the app.
+ *
+ * Moving an element out of the page takes the focus from it, and WebKit starts code it draws anew
+ * at its left edge, so each draw Diff asks for gives back the sideways scroll and a thread's focus
+ * and selection once Pierre has drawn. Pierre's own draws (Shiki done loading, a theme change, an
+ * expanded hunk) keep each thread's element in place but give back no scroll; WebKit starts them at
+ * the left edge too. If that matters, read the scroll as it changes rather than before each draw.
  */
 export function Diff<T>(props: DiffProps<T>) {
   registerDiffTheme();
@@ -268,6 +285,10 @@ export function Diff<T>(props: DiffProps<T>) {
   /** This diff, as the owner of its ranges in the page's shared highlights. */
   const owner = {};
   const [placed, setPlaced] = createSignal<ReadonlyMap<string, Placed<T>>>(new Map());
+  /** Each thread's element, by key, which Diff gives Pierre each time it asks for that thread. */
+  const elements = new Map<string, HTMLElement>();
+  /** What the draw Diff asked for last should give back, until Pierre has drawn. */
+  let kept: Kept | null = null;
   /** The patch file Pierre draws: the excerpt's lines when there is an excerpt, or null when none of its lines are in the patch. */
   const file = createMemo(() => (props.file && props.excerpt ? excerptFile(props.file, props.excerpt) : props.file ?? null));
   const deleted = () => props.file?.type === "deleted";
@@ -284,6 +305,24 @@ export function Diff<T>(props: DiffProps<T>) {
     if (!cell) return;
     if (done) pending = null;
     cell.scrollIntoView?.({ block: "center" });
+  }
+
+  /** Reads what a draw may lose. */
+  function keep(): Kept {
+    const active = wrapper.ownerDocument.activeElement;
+    const focused = active instanceof HTMLElement && wrapper.contains(active) ? active : null;
+    const field = focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement ? focused : null;
+    const selection = field && field.selectionStart !== null && field.selectionEnd !== null ? { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection ?? "none" } : null;
+    return { scrollLeft: instance?.getCodeScrollLeft() ?? 0, focused, selection };
+  }
+
+  /** Gives back what Pierre's draw lost: the sideways scroll, and a thread's focus while nothing else has it. */
+  function restore({ scrollLeft, focused, selection }: Kept) {
+    if (scrollLeft > 0) instance?.setCodeScrollLeft(scrollLeft);
+    const active = wrapper.ownerDocument.activeElement;
+    if (!focused?.isConnected || (active !== null && active !== wrapper.ownerDocument.body)) return;
+    focused.focus({ preventScroll: true });
+    if (selection) (focused as HTMLTextAreaElement | HTMLInputElement).setSelectionRange(selection.start, selection.end, selection.direction);
   }
 
   /** Whether a click ends a text selection, such as the user selecting a line to comment on, rather than clicking a line or a word. */
@@ -331,17 +370,23 @@ export function Diff<T>(props: DiffProps<T>) {
         }
       : {}),
     // Pierre calls this from the effect below or, while Shiki loads, from its own callback. The
-    // element starts empty; the <For> below draws the thread into it.
+    // element starts empty; the <For> below draws the thread into it. Pierre puts the element into
+    // a wrapper of its own, which it may build again, so a key keeps its element and its thread
+    // moves with it rather than being drawn into another element.
     renderAnnotation: (annotation) => {
-      const element = document.createElement("div");
       const key = props.annotationKey?.(annotation) ?? `${annotation.side}:${annotation.lineNumber}`;
+      const element = elements.get(key) ?? document.createElement("div");
+      elements.set(key, element);
       setPlaced((map) => new Map(map).set(key, { annotation, element }));
       return element;
     },
     // Pierre removes a stale annotation's element without saying so, so after each render drop the
     // threads whose element has left the page.
     onPostRender: () => {
+      for (const [key, element] of elements) if (!element.isConnected) elements.delete(key);
       setPlaced((map) => new Map([...map].filter(([, entry]) => entry.element.isConnected)));
+      if (kept) restore(kept);
+      kept = null;
       scrollToPending(true);
       paintHighlights();
     },
@@ -361,6 +406,7 @@ export function Diff<T>(props: DiffProps<T>) {
     }),
     ({ source, layout, annotations, css, excerpted, clicks }) => {
       if (!source) return;
+      kept = keep();
       if (instance) instance.setOptions(options(layout, css, excerpted, clicks));
       else instance = new FileDiff<T>(options(layout, css, excerpted, clicks));
       instance.render({ ...source, lineAnnotations: [...annotations], containerWrapper: wrapper, forceRender: true });
@@ -398,13 +444,18 @@ export function Diff<T>(props: DiffProps<T>) {
       </Show>
       <div ref={wrapper} />
       <For each={[...placed()]} keyed={([key]) => key}>
-        {(entry) => (
-          <Portal mount={entry()[1].element}>
-            <Errored fallback={(error) => <p class="pt-diff-thread-error">This comment could not be shown: {String(error())}</p>}>
-              {untrack(() => props.renderAnnotation?.(() => entry()[1].annotation))}
-            </Errored>
-          </Portal>
-        )}
+        {(entry) => {
+          // A Portal draws its children anew each time its mount is read again, even as the same
+          // element, so it reads the element only when it changes, not with each new annotation.
+          const mount = createMemo(() => entry()[1].element);
+          return (
+            <Portal mount={mount()}>
+              <Errored fallback={(error) => <p class="pt-diff-thread-error">This comment could not be shown: {String(error())}</p>}>
+                {untrack(() => props.renderAnnotation?.(() => entry()[1].annotation))}
+              </Errored>
+            </Portal>
+          );
+        }}
       </For>
     </div>
   );

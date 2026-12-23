@@ -264,6 +264,41 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   const quoteMargins = await markdown.locator("blockquote > p").evaluateAll((ps) => ps.map((p) => getComputedStyle(p).marginBlockEnd).join(", "));
   if (quoteMargins !== "12px, 12px") fail(`${name} core: a quote's paragraphs in a body's middle have bottom margins ${quoteMargins}, not 12px, 12px`);
   if (!spaced.length && longMargins === longExpected && quoteMargins === "12px, 12px") console.log(`ok ${name} core: no space below Markdown's last block, every kind; the blocks above keep theirs`);
+  // The Diff draws again from Split to Unified and back while a draft's editor has the focus, as when
+  // the app hands it new comments: the code stays scrolled sideways, and the editor keeps the focus
+  // and caret. The click is the script's, so the focus stays in the editor as it would for new comments.
+  // A column with less room than the last draw's scroll scrolls as far as it goes.
+  await page.setViewportSize({ width: 900, height: 900 });
+  const diffSection = page.locator('section[aria-labelledby="diff-heading"]');
+  const code = () =>
+    diffSection.locator("diffs-container").evaluate((host) => [...host.shadowRoot.querySelectorAll("code")].map((column) => ({ left: column.scrollLeft, room: column.scrollWidth - column.clientWidth })));
+  await diffSection.locator("diffs-container").evaluate((host) => host.shadowRoot.querySelectorAll("code").forEach((column) => (column.scrollLeft = 40)));
+  const draft = diffSection.getByRole("region", { name: /^Draft comment on line/ }).first();
+  await draft.getByRole("button", { name: "Edit" }).click();
+  const draftEditor = draft.getByRole("textbox", { name: "Comment" });
+  await draftEditor.press("End");
+  await page.keyboard.type("ab");
+  await page.keyboard.press("ArrowLeft");
+  const typed = await draftEditor.inputValue();
+  const scrolledBefore = await code();
+  const redraws = [];
+  let scrolled = 40;
+  for (const layout of ["Unified", "Split"]) {
+    await diffSection.getByRole("button", { name: layout, exact: true }).evaluate((button) => button.click());
+    await page.waitForTimeout(300);
+    const columns = await code();
+    const focus = await page.evaluate(() => ({ label: document.activeElement?.getAttribute("aria-label"), start: document.activeElement?.selectionStart }));
+    if (columns.some((column) => Math.abs(column.left - Math.min(scrolled, column.room)) > 1))
+      redraws.push(`${layout}: code scrolled to ${columns.map((column) => `${column.left} of ${column.room}`).join(", ")}, not ${scrolled} or as far as it goes`);
+    scrolled = Math.max(...columns.map((column) => column.left));
+    if (focus.label !== "Comment" || focus.start !== typed.length - 1) redraws.push(`${layout}: the focus is on ${focus.label ?? "the page"} at ${focus.start}, not the editor at ${typed.length - 1}`);
+  }
+  await page.keyboard.type("Z");
+  if ((await draftEditor.inputValue()) !== `${typed.slice(0, -1)}Z${typed.slice(-1)}`) redraws.push(`typing after the draws gave "${await draftEditor.inputValue()}"`);
+  if (!scrolledBefore.some((column) => column.room >= 40)) fail(`${name} core: no line of the Diff runs 40 pixels past its column at 900 pixels wide`);
+  else if (redraws.length) fail(`${name} core: drawing the Diff again lost ${redraws.join("; ")}`);
+  else console.log(`ok ${name} core: the Diff keeps its sideways scroll and a draft's focus and caret when it draws again`);
+  await page.setViewportSize({ width: 1440, height: 900 });
   if (errors.length) fail(`${name} core page errors: ${errors.join("; ")}`);
   else console.log(`ok ${name} core: keyboard paths, no page errors`);
   await page.screenshot({ path: `${out}/ditto-core-gallery-${name}-dark.png`, fullPage: true });

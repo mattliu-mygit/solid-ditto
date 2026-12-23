@@ -77,6 +77,43 @@ describe("Diff", () => {
     expect(screen.queryByRole("checkbox", { name: "Include Say why the name changed." })).not.toBeInTheDocument();
   });
 
+  it("gives the focus and caret back to a thread's text box once Pierre has moved the thread, and leaves a focus outside the diff", async () => {
+    const [annotations, setAnnotations] = createSignal([nameThread]);
+    const [layout, setLayout] = createSignal<"split" | "unified">("split");
+    render(() => (
+      <>
+        <button type="button">Elsewhere</button>
+        <Diff
+          oldFile={oldFile}
+          newFile={newFile}
+          layout={layout()}
+          annotations={annotations()}
+          annotationKey={(annotation) => annotation.metadata.id}
+          renderAnnotation={(annotation) => <textarea aria-label={`Reply to ${annotation().metadata.text}`} />}
+        />
+      </>
+    ));
+    const box = (await screen.findByRole("textbox", { name: "Reply to Say why the name changed." }, { timeout: 10_000 })) as HTMLTextAreaElement;
+    box.focus();
+    box.value = "Because";
+    box.setSelectionRange(3, 5);
+    const firstSlot = box.closest("[data-annotation-slot]");
+
+    // A thread inserted above changes this one's index, so Pierre moves it into a new element.
+    setAnnotations([passThread, nameThread]);
+    await screen.findByRole("textbox", { name: "Reply to Why 0.6?" });
+    await waitFor(() => expect(firstSlot).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(box);
+    expect([box.value, box.selectionStart, box.selectionEnd]).toEqual(["Because", 3, 5]);
+
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    setAnnotations([nameThread]);
+    setLayout("unified");
+    await waitFor(() => expect(host()!.shadowRoot!.querySelector("[data-unified]")).not.toBeNull());
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("shows an error in place of a thread that throws and keeps the other threads", async () => {
     render(() => (
       <Diff

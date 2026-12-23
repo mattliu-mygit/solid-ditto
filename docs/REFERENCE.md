@@ -32,11 +32,12 @@ Solid 2 components that read Sigil's `--s-*` variables and nothing else. Class n
   text button with a chevron. `Tabs` follows WAI-ARIA's tabs pattern: you own the selection and
   draw the selected panel.
 - **`Diff`** wraps `@pierre/diffs` and draws comment threads from its own Solid tree, one keyed
-  portal per thread. It draws a file from its old and new contents, or one file of a unified diff
-  parsed with `parsePatchFiles`; its Shiki theme is `diffTheme`. `css` adds rules inside Pierre's
-  shadow DOM, selecting lines with `diffLineSelector(line, { old, part })`; `separators`, `folds`
-  with `onFoldClick`, `highlights` (CSS Custom Highlights styled with `::highlight(name)`), and
-  `onTokenClick` decorate it.
+  portal per thread. When it draws a file again, for new lines, comments, or layout, the code stays
+  scrolled sideways and a thread's text box keeps the focus and caret. It draws a file from its old
+  and new contents, or one file of a unified diff parsed with `parsePatchFiles`; its Shiki theme is
+  `diffTheme`. `css` adds rules inside Pierre's shadow DOM, selecting lines with
+  `diffLineSelector(line, { old, part })`; `separators`, `folds` with `onFoldClick`, `highlights`
+  (CSS Custom Highlights styled with `::highlight(name)`), and `onTokenClick` decorate it.
 - **`Markdown`** parses with `unified` (remark and GitHub's extensions) and highlights code with the
   same Shiki highlighter and theme as `Diff`, which `highlightCode` exports. `fences` draws a code
   fence's language your way: `{ "ditto-view": (fence) => <ViewBlock source={fence.code}
