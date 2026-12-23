@@ -1,11 +1,12 @@
-// Prompting Time's theme: Sigil's `default` preset with these overrides: Katagami Text for all text
-// and Katagami Mono for code; a night palette for dark mode (warm near-neutral grays, body text at
-// 16.0:1 on the background instead of Sigil's 18.9:1, and syntax colors in rose, sage, gold, and
-// peach); syntax colors in light mode darker than Sigil's, for contrast; and a card border that names
-// its color. Light mode keeps Sigil's other colors. src/theme.test.ts
-// checks that the committed files in src/theme/ equal what this produces;
-// `npx vitest run src/theme.test.ts -u` rewrites them.
-import { compileToCss, compileToTs, mergePresets, type ColorTokens, type DeepPartial } from "@sigil-ui/tokens";
+// Ditto's theme, which the core, the chat, and the charts all read: Sigil's `default` preset with
+// these overrides: Katagami Text for all text and Katagami Mono for code; a night palette for dark
+// mode (warm near-neutral grays, body text at 16.0:1 on the background instead of Sigil's 18.9:1,
+// and syntax colors in rose, sage, gold, and peach); syntax colors in light mode darker than
+// Sigil's, for contrast; a card border that names its color; and the charts' palette in Sigil's
+// chart tokens. Light mode keeps Sigil's other colors. Every color that differs in dark mode is
+// light-dark() of its two values, so each is written once. src/theme.test.ts checks that
+// src/theme/sigil.css equals what this produces; `npx vitest run src/theme.test.ts -u` rewrites it.
+import { compileToCss, mergePresets, type ColorTokens, type DeepPartial } from "@sigil-ui/tokens";
 import { defaultPreset } from "@sigil-ui/presets";
 
 const text = "'Katagami Text', system-ui, sans-serif";
@@ -61,14 +62,20 @@ const darkColors: Record<string, string> = {
   highlight: alpha(night.warning, 0.15),
 };
 
-// Each color keeps Sigil's light value and takes the dark one above. Sigil allows only one value for
+// Sigil's light muted text is 3.4:1 on the background, under the 4.5:1 small text needs, and the
+// chat, the charts, and the controls write hints, metadata, and step lists in it. This one is
+// 5.3:1 on the background and 4.6:1 on the sunken surface, still lighter than the secondary text.
+const lightColors: Record<string, string> = { "text-muted": "oklch(0.53 0.0163 285.9285)" };
+
+// Each color keeps Sigil's light value, except those above, and takes the dark one above. Sigil allows only one value for
 // success, warning, error, and info, so its dark mode had no red, orange, or green of its own; those
-// four become light-dark() of Sigil's color and the night one, as the code colors below do.
+// four become light-dark() of Sigil's color and the night one, as the code colors below do. Sigil
+// wants the others as { light, dark }, and themeCss writes them as light-dark() too.
 const sigilColors = defaultPreset.tokens.colors as unknown as Record<string, string | { light: string }>;
 const colors = Object.fromEntries(
   Object.entries(darkColors).map(([name, dark]) => {
     const sigil = sigilColors[name];
-    return [name, typeof sigil === "string" ? `light-dark(${sigil}, ${dark})` : { light: sigil.light, dark }];
+    return [name, typeof sigil === "string" ? `light-dark(${sigil}, ${dark})` : { light: lightColors[name] ?? sigil.light, dark }];
   }),
 ) as unknown as DeepPartial<ColorTokens>;
 
@@ -89,6 +96,52 @@ const lightSyntax = {
 };
 const syntax = (name: keyof typeof lightSyntax, dark: string) => `light-dark(${lightSyntax[name]}, ${dark})`;
 
+// The charts' colors, light and dark, each at 4.5:1 or more on the background (src/viz/theme.test.ts).
+// Sigil's chart tokens hold the first five series and the good and bad tone words; the rest have no
+// key in Sigil's schema, so they follow its tokens in the same --s-chart-* group.
+//   series-1 … 16: the categorical palette, neighbors apart in hue and lightness, and 3:1 or more
+//     on the surface; marker shapes and numbers go with them, so color is never the only key.
+//   positive, negative, warning, neutral: tone words, always written beside the mark.
+//   heat: the color heatmap cells mix toward.
+//   fill-danger, -warning, -neutral, -success: the treemap's tile fills (red, amber, gray, green),
+//     strong enough to stand apart from a white page; fill-text: the labels on them, 4.5:1 or more on
+//     each fill and on a busy tile's lighter stripes.
+const SERIES: [string, string][] = [
+  ["#2971c6", "#6dadff"],
+  ["#884103", "#ffb88d"],
+  ["#068090", "#00c0d7"],
+  ["#982649", "#feb2c0"],
+  ["#078661", "#37c695"],
+  ["#7d3488", "#f5acfe"],
+  ["#687c02", "#a0b747"],
+  ["#474aa9", "#bdc6ff"],
+  ["#986600", "#de9c31"],
+  ["#016083", "#88d6ff"],
+  ["#b94739", "#f68675"],
+  ["#016660", "#2be7db"],
+  ["#ac4785", "#e885bf"],
+  ["#0c6b0a", "#93e28c"],
+  ["#8059bb", "#b995f6"],
+  ["#675802", "#e4cb53"],
+];
+const series = (from: number, to: number) => Object.fromEntries(SERIES.slice(from, to).map((pair, i) => [`series-${from + i + 1}`, pair]));
+const SIGIL_CHART: Record<string, [string, string]> = {
+  ...series(0, 5),
+  positive: ["#15803d", "#4ade80"],
+  negative: ["#b91c1c", "#f87171"],
+  neutral: ["#52525b", "#a1a1aa"],
+};
+const DITTO_CHART: Record<string, [string, string]> = {
+  ...series(5, 16),
+  warning: ["#b45309", "#fb923c"],
+  heat: ["#2563eb", "#60a5fa"],
+  "fill-danger": ["#fca5a5", "#991b1b"],
+  "fill-warning": ["#fcd34d", "#92400e"],
+  "fill-neutral": ["#d4d4d8", "#52525b"],
+  "fill-success": ["#86efac", "#166534"],
+  "fill-text": ["#18181b", "#fafafa"],
+};
+
 export const theme = mergePresets(
   defaultPreset,
   {
@@ -106,27 +159,26 @@ export const theme = mergePresets(
     },
     // Sigil's card border names no color, so it took the text color: a bright white outline.
     borders: { "card-border": "1px solid var(--s-border)" },
+    dataViz: Object.fromEntries(Object.entries(SIGIL_CHART).map(([name, [light, dark]]) => [name, `light-dark(${light}, ${dark})`])),
   },
   "default-katagami",
 );
 
 const generatedNote = "Generated by theme.ts with @sigil-ui/tokens; do not edit.";
 
-// Light colors apply by default. The dark colors apply when the root element says
-// data-theme="dark", which applyTheme (src/themeMode.ts) sets, or, while it says neither "light"
-// nor "dark", when the system is dark. Sigil emits one selector per block, so the system's dark
-// block is the attribute's block again, inside a media query.
-const lightCss = compileToCss(theme.tokens, { selector: ":root", includeDark: false });
-const darkCss = (selector: string) => compileToCss(theme.tokens, { includeLight: false, darkSelector: selector }).trim();
-const systemDarkCss = darkCss(':root:not([data-theme="light"])').replace(/^/gm, "  ");
+// One :root block, each color in it once: Sigil writes a { light, dark } color's light value, and
+// this writes light-dark() of both in its place. The page's color-scheme (light or dark as
+// data-theme or the system says, in src/base.css) picks the value, on the root or on any element
+// under a data-theme of its own. Ditto's chart colors close the block.
+const themed = Object.entries(theme.tokens.colors as Record<string, string | { light: string; dark: string }>).filter(
+  (entry): entry is [string, { light: string; dark: string }] => typeof entry[1] === "object",
+);
+const sigilCss = themed.reduce(
+  (css, [name, { light, dark }]) => css.replace(`  --s-${name}: ${light};`, `  --s-${name}: light-dark(${light}, ${dark});`),
+  compileToCss(theme.tokens, { selector: ":root", includeDark: false }).trimEnd(),
+);
+const dittoChart = Object.entries(DITTO_CHART).map(([name, [light, dark]]) => `  --s-chart-${name}: light-dark(${light}, ${dark});`);
 
 export const themeCss = `/* ${generatedNote} */
-${lightCss}
-${darkCss(':root[data-theme="dark"]')}
-
-@media (prefers-color-scheme: dark) {
-${systemDarkCss}
-}
+${sigilCss.replace(/\n\}$/, `\n${dittoChart.join("\n")}\n}`)}
 `;
-
-export const themeTs = `// ${generatedNote}\n${compileToTs(theme.tokens)}`;

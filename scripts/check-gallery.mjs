@@ -186,16 +186,16 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   else console.log(`ok ${name}: keyboard paths, labels whole, no page errors`);
   await page.screenshot({ path: `${out}/ditto-chat-gallery-${name}.png`, fullPage: true });
 
-  // The core page, once per theme: Sigil's variables follow the root element's data-theme, so each
-  // theme is its own page load.
+  // The core page, once per theme, set on the root element as a page sets it.
   for (const mode of ["light", "dark"]) {
     errors.length = 0;
     await page.goto(`${coreUrl}?theme=${mode}`);
     await page.getByRole("heading", { name: "Diff", exact: true }).waitFor();
     await page.addScriptTag({ content: axeSource });
-    // Known defects, left out until their own fixes: Sigil's light muted text (#8a8a95, 3.4:1 on
-    // white) fails color contrast, and @pierre/diffs's shadow DOM has a nameless expand button,
-    // unfocusable scrolling code, and line numbers under 4.5:1. Dark mode's colors are checked.
+    // Known defects, left out until their own fixes: ListRow's meta line is Sigil's light subtle
+    // text (2.4:1 on white), which fails color contrast, and @pierre/diffs's shadow DOM has a
+    // nameless expand button, unfocusable scrolling code, and line numbers under 4.5:1. Dark mode's
+    // colors are checked.
     const coreViolations = await page.evaluate(async (mode) => {
       const result = await window.axe.run({ exclude: [["diffs-container"]] }, { rules: { region: { enabled: false }, "color-contrast": { enabled: mode === "dark" } } });
       return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
@@ -316,7 +316,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   else console.log(`ok ${name} core: keyboard paths, no page errors`);
   await page.screenshot({ path: `${out}/ditto-core-gallery-${name}-dark.png`, fullPage: true });
 
-  // The viz page draws every view kind in a light and a dark theme, each its own --sc-* subtree.
+  // The viz page draws every view kind in a light and a dark theme, each a subtree with its own data-theme.
   errors.length = 0;
   await page.goto(vizUrl);
   await page.getByRole("figure", { name: "Judges by rung pairs ordered right", exact: true }).first().waitFor();

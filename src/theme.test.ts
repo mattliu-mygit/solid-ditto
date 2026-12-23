@@ -1,7 +1,7 @@
 import { defaultPreset } from "@sigil-ui/presets";
 import { describe, expect, it } from "vitest";
-import { theme, themeCss, themeTs } from "../theme";
-import { contrast, mixLab, oklch, over } from "./test/contrast";
+import { theme, themeCss } from "../theme";
+import { contrast, mixLab, oklch, over, themeColor } from "./test/contrast";
 
 const text = "'Katagami Text', system-ui, sans-serif";
 const mono = "'Katagami Mono', ui-monospace, monospace";
@@ -21,19 +21,17 @@ function changedPaths(before: unknown, after: unknown, path = ""): string[] {
 const SYNTAX = ["comment-color", "keyword-color", "string-color", "number-color", "function-color"];
 
 describe("theme", () => {
-  it("matches the committed CSS variables and TypeScript tokens", async () => {
+  it("matches the committed CSS variables", async () => {
     await expect(themeCss).toMatchFileSnapshot("./theme/sigil.css");
-    await expect(themeTs).toMatchFileSnapshot("./theme/tokens.ts");
   });
 
-  it("is light by default, and dark for data-theme=\"dark\" or, without data-theme=\"light\", on a dark system", () => {
-    const background = (block: string) => new RegExp(`${block} \\{\\n\\s*--s-background: ([^;]+);`).exec(themeCss)?.[1];
-    const light = background(":root");
-    const dark = background(':root\\[data-theme="dark"\\]');
-    expect(light).toBeDefined();
-    expect(dark).toBeDefined();
-    expect(dark).not.toBe(light);
-    expect(themeCss).toContain(`@media (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {\n    --s-background: ${dark};`);
+  it("writes one :root block, with each color that differs in dark mode once, as light-dark()", () => {
+    expect(themeCss.match(/\{/g)).toEqual(["{"]);
+    const value = (name: string) => new RegExp(`^  --s-${name}: (.+);$`, "m").exec(themeCss)?.[1];
+    expect(value("background")).toBe("light-dark(oklch(1 0 0), oklch(0.1871 0.0043 84.5917))");
+    for (const [name, color] of Object.entries(theme.tokens.colors as Record<string, string | { light: string; dark: string }>)) {
+      if (typeof color === "object") expect([name, value(name)]).toEqual([name, `light-dark(${color.light}, ${color.dark})`]);
+    }
   });
 
   it("uses Katagami Text for text and Katagami Mono for code in every font variable", () => {
@@ -52,26 +50,23 @@ describe("theme", () => {
     });
   });
 
-  it("changes Sigil's default preset only in the fonts, the dark colors, the code colors, and the card border", () => {
+  it("changes Sigil's default preset only in the fonts, the dark colors, the code colors, the chart colors, and the card border", () => {
     const fonts = ["code.font-family", "typography.font-body", "typography.font-display", "typography.font-mono", "typography.heading-family"];
     const changed = changedPaths(defaultPreset.tokens, theme.tokens);
-    expect(changed.filter((path) => !/^colors\.|^code\.(?!font-family)/.test(path)).sort()).toEqual([...fonts, "borders.card-border"].sort());
-    // Success, warning, error, and info have one value in Sigil, so they change as a whole.
-    expect(changed.filter((path) => path.startsWith("colors.") && !path.endsWith(".dark"))).toEqual([
-      "colors.success",
-      "colors.warning",
-      "colors.error",
-      "colors.info",
-    ]);
+    expect(changed.filter((path) => !/^colors\.|^code\.(?!font-family)|^dataViz\./.test(path)).sort()).toEqual([...fonts, "borders.card-border"].sort());
+    expect(changed.filter((path) => path.startsWith("dataViz.")).sort()).toEqual(
+      ["series-1", "series-2", "series-3", "series-4", "series-5", "positive", "negative", "neutral"].map((name) => `dataViz.${name}`).sort(),
+    );
   });
 
-  it("keeps Sigil's light colors, except the syntax colors", () => {
+  it("keeps Sigil's light colors, except the muted text and the syntax colors", () => {
     // A color that has one value in Sigil, such as success or a code color, becomes light-dark() of
     // Sigil's color and the night one; any other color has a light and a dark value.
     const light = (value: string | { light: string }, sigil: string) =>
       typeof value === "object" ? value.light : value.startsWith(`light-dark(${sigil}, `) ? sigil : value;
     const sigilColors = defaultPreset.tokens.colors as unknown as Record<string, string | { light: string }>;
     for (const [name, value] of Object.entries(theme.tokens.colors as Record<string, string | { light: string }>)) {
+      if (name === "text-muted") continue;
       const sigil = sigilColors[name];
       const sigilLight = typeof sigil === "object" ? sigil.light : sigil;
       expect([name, light(value, sigilLight)]).toEqual([name, sigilLight]);
@@ -104,4 +99,28 @@ describe("theme", () => {
     });
     expect(low).toEqual([]);
   });
+
+  for (const mode of ["light", "dark"] as const) {
+    const color = (name: string) => themeColor(themeCss, name, mode);
+
+    it(`keeps text at 4.5:1 or more on what the chat and the controls draw it on in ${mode}`, () => {
+      const pairs: [string, string][] = [
+        ["text", "background"],
+        ["text", "surface-elevated"],
+        ["text", "secondary-hover"],
+        ["text", "code-bg"],
+        ["text-muted", "background"],
+        ["text-muted", "surface-elevated"],
+        ["error", "background"],
+        ["error", "surface-elevated"],
+        ["primary-contrast", "primary"],
+        ["primary-contrast", "primary-hover"],
+      ];
+      for (const [text, under] of pairs) expect({ text, under, ok: contrast(color(text), color(under)) >= 4.5 }).toEqual({ text, under, ok: true });
+    });
+
+    it(`keeps the focus ring at 3:1 or more on the background in ${mode}`, () => {
+      expect(contrast(color("focus-ring-color"), color("background"))).toBeGreaterThanOrEqual(3);
+    });
+  }
 });

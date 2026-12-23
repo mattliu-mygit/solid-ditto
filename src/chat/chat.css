@@ -1,108 +1,6 @@
-/* solid-ditto/chat: the --sc-* tokens and the chat components' styles, imported by ../styles.css.
-   Every token is set on :root with zero specificity (:where), so a host overrides one by setting it
-   on :root or any ancestor, usually to its own variable: --sc-text: var(--my-text). Light by default;
-   dark under [data-theme="dark"] on any ancestor, or the system's dark setting unless
-   [data-theme="light"]. docs/REFERENCE.md lists them. */
-
-:where(:root),
-:where([data-theme="light"]) {
-  /* Color: neutrals, one accent (the primary button), and danger (failed, beside the word). */
-  --sc-bg: #ffffff;
-  --sc-surface: #f4f4f5;
-  --sc-field-bg: #ffffff;
-  --sc-text: #18181b;
-  --sc-text-muted: #52525b;
-  --sc-border: #e4e4e7;
-  --sc-border-strong: #a1a1aa;
-  --sc-button-bg: #ffffff;
-  --sc-button-hover-bg: #f4f4f5;
-  --sc-accent: #18181b;
-  --sc-accent-hover: #3f3f46;
-  --sc-accent-text: #ffffff;
-  --sc-disabled-bg: #f4f4f5;
-  --sc-disabled-text: #71717a;
-  --sc-danger: #b91c1c;
-  --sc-focus: #2563eb;
-  --sc-code-bg: #f4f4f5;
-  --sc-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
-}
-
-@media (prefers-color-scheme: dark) {
-  :where(:root:not([data-theme="light"])) {
-    --sc-bg: #18181b;
-    --sc-surface: #27272a;
-    --sc-field-bg: #1f1f23;
-    --sc-text: #f4f4f5;
-    --sc-text-muted: #a1a1aa;
-    --sc-border: #3f3f46;
-    --sc-border-strong: #71717a;
-    --sc-button-bg: #27272a;
-    --sc-button-hover-bg: #3f3f46;
-    --sc-accent: #f4f4f5;
-    --sc-accent-hover: #d4d4d8;
-    --sc-accent-text: #18181b;
-    --sc-disabled-bg: #27272a;
-    --sc-disabled-text: #8b8b94;
-    --sc-danger: #f87171;
-    --sc-focus: #60a5fa;
-    --sc-code-bg: #1f1f23;
-    --sc-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
-  }
-}
-
-:where([data-theme="dark"]) {
-  --sc-bg: #18181b;
-  --sc-surface: #27272a;
-  --sc-field-bg: #1f1f23;
-  --sc-text: #f4f4f5;
-  --sc-text-muted: #a1a1aa;
-  --sc-border: #3f3f46;
-  --sc-border-strong: #71717a;
-  --sc-button-bg: #27272a;
-  --sc-button-hover-bg: #3f3f46;
-  --sc-accent: #f4f4f5;
-  --sc-accent-hover: #d4d4d8;
-  --sc-accent-text: #18181b;
-  --sc-disabled-bg: #27272a;
-  --sc-disabled-text: #8b8b94;
-  --sc-danger: #f87171;
-  --sc-focus: #60a5fa;
-  --sc-code-bg: #1f1f23;
-  --sc-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
-}
-
-:where(:root) {
-  /* Type. The components inherit the page's font; code uses --sc-font-mono. */
-  --sc-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sc-size-xs: 0.75rem;
-  --sc-size-sm: 0.8125rem;
-  --sc-size-md: 0.875rem;
-  --sc-size-lg: 1rem;
-  --sc-leading: 1.5;
-  --sc-weight-strong: 600;
-  --sc-button-weight: 500;
-  /* Space and shape. */
-  --sc-space-1: 4px;
-  --sc-space-2: 8px;
-  --sc-space-3: 12px;
-  --sc-space-4: 16px;
-  --sc-radius: 6px;
-  --sc-border-width: 1px;
-  --sc-control-height: 30px;
-  --sc-focus-width: 2px;
-  /* Layout. */
-  --sc-content-max: 48rem;
-  --sc-user-max: 85%;
-  --sc-composer-max-height: 30vh;
-  /* Tokens that default to another token aren't set here: a var() in a custom property resolves where
-     it is declared, so a dark subtree would inherit :root's light value. Components read them as
-     var(--sc-x, var(--sc-default)): --sc-thread-padding (--sc-space-3), --sc-composer-font-size
-     (--sc-size-md), --sc-steps-font-size (--sc-size-sm), --sc-steps-color (--sc-text-muted). */
-  --sc-quote-max-height: 8rem;
-  --sc-detail-max-height: 20rem;
-  /* Motion: only Jump to latest fades in; nothing moves under Reduce motion. */
-  --sc-duration: 150ms;
-}
+/* solid-ditto/chat: the chat components' styles, imported by ../styles.css. They read Sigil's --s-*
+   variables in ../theme/sigil.css, as the core controls do, so the chat follows the page's theme,
+   light or dark. Class names start with sc-. */
 
 /* Shared pieces */
 
@@ -111,15 +9,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sc-space-1);
-  min-block-size: var(--sc-control-height);
-  border: var(--sc-border-width) solid var(--sc-border-strong);
-  border-radius: var(--sc-radius);
-  background: var(--sc-button-bg);
-  color: var(--sc-text);
+  gap: var(--s-space-4);
+  min-block-size: var(--s-control-height-sm);
+  border: var(--s-border-thin) solid var(--s-border-strong);
+  border-radius: var(--s-radius-button);
+  background: var(--s-surface-elevated);
+  color: var(--s-text);
   font: inherit;
-  font-size: var(--sc-size-sm);
-  font-weight: var(--sc-button-weight);
+  font-size: var(--s-size-sm);
+  font-weight: var(--s-button-font-weight);
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
@@ -127,31 +25,31 @@
 
 .sc-button,
 .sc-code .pt-button {
-  padding: 0 var(--sc-space-3);
+  padding: 0 var(--s-space-12);
 }
 
 .sc-button:hover:not(:disabled),
 .sc-code .pt-button:hover:not(:disabled) {
-  background: var(--sc-button-hover-bg);
-  color: var(--sc-text);
+  background: var(--s-secondary-hover);
+  color: var(--s-text);
 }
 
 .sc-button[data-variant="primary"] {
-  border-color: var(--sc-accent);
-  background: var(--sc-accent);
-  color: var(--sc-accent-text);
+  border-color: var(--s-primary);
+  background: var(--s-primary);
+  color: var(--s-primary-contrast);
 }
 
 .sc-button[data-variant="primary"]:hover:not(:disabled) {
-  border-color: var(--sc-accent-hover);
-  background: var(--sc-accent-hover);
-  color: var(--sc-accent-text);
+  border-color: var(--s-primary-hover);
+  background: var(--s-primary-hover);
+  color: var(--s-primary-contrast);
 }
 
 .sc-button:disabled {
-  border-color: var(--sc-border);
-  background: var(--sc-disabled-bg);
-  color: var(--sc-disabled-text);
+  border-color: var(--s-border);
+  background: var(--s-secondary);
+  color: var(--s-text-disabled);
   cursor: not-allowed;
 }
 
@@ -161,7 +59,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -169,25 +67,25 @@
 }
 
 .sc-link:hover:not(:disabled) {
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-link:disabled {
-  color: var(--sc-disabled-text);
+  color: var(--s-text-disabled);
   cursor: not-allowed;
 }
 
 :is(.sc-button, .sc-code .pt-button, .sc-link, .sc-steps-toggle, .sc-queued-text, .sc-suggestion, .sc-thread-scroll, .sc-code-body):focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
 }
 
 .sc-kbd {
-  padding: 0 var(--sc-space-1);
-  border: var(--sc-border-width) solid currentColor;
+  padding: 0 var(--s-space-4);
+  border: var(--s-border-thin) solid currentColor;
   border-radius: 3px;
-  font-family: var(--sc-font-mono);
-  font-size: var(--sc-size-xs);
+  font-family: var(--s-code-font-family);
+  font-size: var(--s-size-xs);
   opacity: 0.8;
 }
 
@@ -196,11 +94,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .sc-danger {
-  color: var(--sc-danger);
+  color: var(--s-error);
 }
 
 .sc-visually-hidden {
@@ -224,13 +122,13 @@
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-thread-scroll {
   flex: 1;
   min-block-size: 0;
-  padding: var(--sc-thread-padding, var(--sc-space-3));
+  padding: var(--s-space-12);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -242,18 +140,18 @@
 .sc-thread-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-3);
-  max-inline-size: var(--sc-content-max);
+  gap: var(--s-space-12);
+  max-inline-size: var(--s-content-max-narrow);
   margin-inline: auto;
 }
 
 .sc-thread-jump {
   position: absolute;
-  inset-block-end: var(--sc-space-4);
+  inset-block-end: var(--s-space-16);
   inset-inline-start: 50%;
   translate: -50% 0;
-  box-shadow: var(--sc-shadow);
-  animation: sc-fade-in var(--sc-duration) ease-out;
+  box-shadow: var(--s-shadow-dropdown);
+  animation: sc-fade-in var(--s-duration-fast) ease-out;
 }
 
 @keyframes sc-fade-in {
@@ -267,32 +165,32 @@
 .sc-message {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   min-inline-size: 0;
 }
 
 .sc-message[data-role="user"] {
   justify-self: end;
   align-self: end;
-  max-inline-size: var(--sc-user-max);
-  padding: var(--sc-space-2) var(--sc-space-3);
-  border-radius: var(--sc-radius);
-  background: var(--sc-surface);
+  max-inline-size: 85%;
+  padding: var(--s-space-8) var(--s-space-12);
+  border-radius: var(--s-radius-button);
+  background: var(--s-surface-elevated);
 }
 
 .sc-message[data-role="system"] {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
 }
 
 .sc-message-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-1) var(--sc-space-2);
+  gap: var(--s-space-4) var(--s-space-8);
   min-block-size: 24px;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-message-header-actions {
@@ -303,7 +201,7 @@
 .sc-message-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -336,11 +234,11 @@
 .sc-steps {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   margin: 0;
   padding: 0;
-  color: var(--sc-steps-color, var(--sc-text-muted));
-  font-size: var(--sc-steps-font-size, var(--sc-size-sm));
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
   list-style: none;
   overflow-wrap: anywhere;
 }
@@ -348,44 +246,44 @@
 .sc-steps-toggle {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   inline-size: 100%;
-  min-block-size: var(--sc-control-height);
-  padding: 0 var(--sc-space-2);
+  min-block-size: var(--s-control-height-sm);
+  padding: 0 var(--s-space-8);
   border: 0;
   background: none;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font: inherit;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
   text-align: start;
   cursor: pointer;
 }
 
 .sc-steps-toggle:hover {
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-steps-note {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-steps-open {
   display: grid;
-  gap: var(--sc-space-2);
-  margin-block-start: var(--sc-space-2);
-  padding-inline-start: var(--sc-space-4);
-  border-inline-start: var(--sc-border-width) solid var(--sc-border);
+  gap: var(--s-space-8);
+  margin-block-start: var(--s-space-8);
+  padding-inline-start: var(--s-space-16);
+  border-inline-start: var(--s-border-thin) solid var(--s-border);
 }
 
 .sc-steps-open > .sc-steps {
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
 }
 
 .sc-steps-intro {
   margin: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-step {
@@ -396,7 +294,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-1) var(--sc-space-3);
+  gap: var(--s-space-4) var(--s-space-12);
 }
 
 .sc-step-title {
@@ -406,39 +304,39 @@
 
 .sc-step-title[data-mono] {
   overflow: hidden;
-  font-family: var(--sc-font-mono);
+  font-family: var(--s-code-font-family);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .sc-step-status,
 .sc-step-meta {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 /* Several facts in meta, each its own element, sit apart like the summary's other parts. */
 .sc-step-meta {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-1) var(--sc-space-3);
+  gap: var(--s-space-4) var(--s-space-12);
 }
 
 /* Running work brightens instead of taking a color; red is for failures, beside the word. */
 .sc-step[data-tone="running"] {
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-step[data-tone="running"] .sc-step-status {
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-step[data-tone="failed"] .sc-step-status {
-  color: var(--sc-danger);
+  color: var(--s-error);
 }
 
 .sc-step-toggle {
-  font-size: var(--sc-size-xs);
+  font-size: var(--s-size-xs);
 }
 
 .sc-step-note > p {
@@ -447,27 +345,27 @@
 
 .sc-step-note {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   margin: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-step-detail {
   display: grid;
-  gap: var(--sc-space-2);
-  margin-block-start: var(--sc-space-2);
-  font-size: var(--sc-size-xs);
+  gap: var(--s-space-8);
+  margin-block-start: var(--s-space-8);
+  font-size: var(--s-size-xs);
 }
 
 .sc-step-detail pre {
-  max-block-size: var(--sc-detail-max-height);
+  max-block-size: 20rem;
   margin: 0;
-  padding: var(--sc-space-2);
+  padding: var(--s-space-8);
   overflow: auto;
-  border: var(--sc-border-width) solid var(--sc-border);
-  background: var(--sc-code-bg);
-  font-family: var(--sc-font-mono);
+  border: var(--s-border-thin) solid var(--s-border);
+  background: var(--s-code-bg);
+  font-family: var(--s-code-font-family);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -478,9 +376,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-2);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  gap: var(--s-space-8);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
 }
 
 .sc-status-words {
@@ -493,7 +391,7 @@
 
 .sc-status-actions {
   display: flex;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   margin-inline-start: auto;
 }
 
@@ -502,24 +400,24 @@
 .sc-composer,
 .sc-composer-form {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   min-inline-size: 0;
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-composer-field {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
-  max-block-size: var(--sc-composer-max-height);
-  padding: var(--sc-space-2) var(--sc-space-2);
-  border: var(--sc-border-width) solid var(--sc-border-strong);
-  border-radius: var(--sc-radius);
-  background: var(--sc-field-bg);
-  color: var(--sc-text);
+  max-block-size: 30vh;
+  padding: var(--s-space-8) var(--s-space-8);
+  border: var(--s-border-thin) solid var(--s-border-strong);
+  border-radius: var(--s-radius-button);
+  background: var(--s-background);
+  color: var(--s-text);
   font: inherit;
-  font-size: var(--sc-composer-font-size, var(--sc-size-md));
-  line-height: var(--sc-leading);
+  font-size: var(--s-size-base);
+  line-height: var(--s-leading-relaxed);
   overflow-y: auto;
   resize: none;
 }
@@ -529,41 +427,41 @@
 }
 
 .sc-composer-field::placeholder {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .sc-composer-field:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 0;
 }
 
 .sc-composer-field:disabled {
-  color: var(--sc-disabled-text);
+  color: var(--s-text-disabled);
 }
 
 .sc-composer-reason,
 .sc-composer-hint {
   margin: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-composer-notice,
 .sc-composer-footer {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .sc-composer-footer {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-composer-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 /* The toolbar's controls wrap in the same row as Stop and Send, which keep to the end. */
@@ -574,7 +472,7 @@
 .sc-composer-send {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   margin-inline-start: auto;
 }
 
@@ -582,19 +480,19 @@
 
 .sc-queue {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .sc-queue-head,
 .sc-queue-paused {
   margin: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-queue-items {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -603,8 +501,8 @@
 .sc-queued {
   display: grid;
   gap: 2px;
-  padding-inline-start: var(--sc-space-2);
-  border-inline-start: 2px solid var(--sc-border);
+  padding-inline-start: var(--s-space-8);
+  border-inline-start: 2px solid var(--s-border);
 }
 
 /* Two lines until a click shows the message whole. WebKit clamps no button, so the words inside do. */
@@ -635,8 +533,8 @@
 .sc-queued-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-3);
-  font-size: var(--sc-size-xs);
+  gap: var(--s-space-12);
+  font-size: var(--s-size-xs);
 }
 
 .sc-queue-paused .sc-link,
@@ -646,7 +544,7 @@
 
 .sc-queued-edit {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 /* ChatView: the conversation fills the height; the working line, queue, and composer sit under it
@@ -657,33 +555,33 @@
   flex-direction: column;
   block-size: 100%;
   min-block-size: 0;
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .sc-chat-dock,
 .sc-chat-view > .sc-composer {
   box-sizing: border-box;
   inline-size: 100%;
-  max-inline-size: calc(var(--sc-content-max) + 2 * var(--sc-thread-padding, var(--sc-space-3)));
+  max-inline-size: calc(var(--s-content-max-narrow) + 2 * var(--s-space-12));
   margin-inline: auto;
-  padding-inline: var(--sc-thread-padding, var(--sc-space-3));
+  padding-inline: var(--s-space-12);
 }
 
 .sc-chat-dock {
   display: grid;
-  gap: var(--sc-space-2);
-  padding-block: var(--sc-space-2) 0;
+  gap: var(--s-space-8);
+  padding-block: var(--s-space-8) 0;
 }
 
 .sc-chat-view > .sc-composer {
-  padding-block: var(--sc-space-2) var(--sc-thread-padding, var(--sc-space-3));
+  padding-block: var(--s-space-8) var(--s-space-12);
 }
 
 .sc-chat-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .sc-chat-status > .sc-status-line {
@@ -701,18 +599,18 @@
 }
 
 .sc-quote-source {
-  margin: 0 0 var(--sc-space-1);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  margin: 0 0 var(--s-space-4);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-quote-text {
-  max-block-size: var(--sc-quote-max-height);
+  max-block-size: 8rem;
   margin: 0;
-  padding: var(--sc-space-1) var(--sc-space-2);
+  padding: var(--s-space-4) var(--s-space-8);
   overflow: auto;
-  border-inline-start: 2px solid var(--sc-border-strong);
-  color: var(--sc-text-muted);
+  border-inline-start: 2px solid var(--s-border-strong);
+  color: var(--s-text-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -721,9 +619,9 @@
 
 .sc-empty {
   display: grid;
-  gap: var(--sc-space-2);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  gap: var(--s-space-8);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
 }
 
 .sc-empty-title,
@@ -732,24 +630,24 @@
 }
 
 .sc-empty-title {
-  color: var(--sc-text);
-  font-weight: var(--sc-weight-strong);
+  color: var(--s-text);
+  font-weight: var(--s-weight-semibold);
 }
 
 .sc-suggestions {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .sc-suggestions-label {
   margin: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-suggestions-list {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -757,27 +655,27 @@
 
 .sc-suggestion {
   inline-size: 100%;
-  min-block-size: var(--sc-control-height);
-  padding: var(--sc-space-1) var(--sc-space-2);
-  border: var(--sc-border-width) solid var(--sc-border);
-  border-radius: var(--sc-radius);
+  min-block-size: var(--s-control-height-sm);
+  padding: var(--s-space-4) var(--s-space-8);
+  border: var(--s-border-thin) solid var(--s-border);
+  border-radius: var(--s-radius-button);
   background: none;
-  color: var(--sc-text);
+  color: var(--s-text);
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
 .sc-suggestion:hover:not(:disabled) {
-  border-color: var(--sc-border-strong);
-  background: var(--sc-button-hover-bg);
+  border-color: var(--s-border-strong);
+  background: var(--s-secondary-hover);
 }
 
 /* ErrorNotice */
 
 .sc-error {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .sc-error-text {
@@ -790,51 +688,51 @@
 
 .sc-approval {
   display: grid;
-  gap: var(--sc-space-2);
-  padding: var(--sc-space-3);
-  border: var(--sc-border-width) solid var(--sc-border);
-  border-radius: var(--sc-radius);
-  background: var(--sc-bg);
-  color: var(--sc-text);
+  gap: var(--s-space-8);
+  padding: var(--s-space-12);
+  border: var(--s-border-thin) solid var(--s-border);
+  border-radius: var(--s-radius-button);
+  background: var(--s-background);
+  color: var(--s-text);
 }
 
 .sc-approval-header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--sc-space-1) var(--sc-space-2);
+  gap: var(--s-space-4) var(--s-space-8);
 }
 
 .sc-approval-title {
   flex: 1;
   min-inline-size: 0;
   margin: 0;
-  font-size: var(--sc-size-sm);
-  font-weight: var(--sc-weight-strong);
+  font-size: var(--s-size-sm);
+  font-weight: var(--s-weight-semibold);
 }
 
 .sc-approval-quiet,
 .sc-approval-details dt,
 .sc-approval-status {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-approval-details {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   margin: 0;
 }
 
 .sc-approval-details div {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .sc-approval-details dd {
   margin: 0;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
   overflow-wrap: anywhere;
 }
 
@@ -850,12 +748,12 @@
 
 .sc-questions {
   display: grid;
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
 }
 
 .sc-question {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -863,25 +761,25 @@
 }
 
 .sc-question legend {
-  margin-block-end: var(--sc-space-1);
+  margin-block-end: var(--s-space-4);
   padding: 0;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
 }
 
 .sc-question-option {
   display: flex;
   align-items: baseline;
-  gap: var(--sc-space-2);
-  font-size: var(--sc-size-sm);
+  gap: var(--s-space-8);
+  font-size: var(--s-size-sm);
 }
 
 .sc-question-option input {
   margin: 0;
-  accent-color: var(--sc-accent);
+  accent-color: var(--s-primary);
 }
 
 .sc-question-option input:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -890,38 +788,38 @@
 .sc-code {
   margin: 0;
   overflow: hidden;
-  border: var(--sc-border-width) solid var(--sc-border);
-  border-radius: var(--sc-radius);
-  background: var(--sc-code-bg);
+  border: var(--s-border-thin) solid var(--s-border);
+  border-radius: var(--s-radius-button);
+  background: var(--s-code-bg);
 }
 
 .sc-code-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-space-2);
-  padding: var(--sc-space-1) var(--sc-space-1) var(--sc-space-1) var(--sc-space-3);
-  border-block-end: var(--sc-border-width) solid var(--sc-border);
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  gap: var(--s-space-8);
+  padding: var(--s-space-4) var(--s-space-4) var(--s-space-4) var(--s-space-12);
+  border-block-end: var(--s-border-thin) solid var(--s-border);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-code-body {
   margin: 0;
-  padding: var(--sc-space-2) var(--sc-space-3);
+  padding: var(--s-space-8) var(--s-space-12);
   overflow: auto;
-  font-family: var(--sc-font-mono);
-  font-size: var(--sc-size-sm);
-  line-height: var(--sc-leading);
+  font-family: var(--s-code-font-family);
+  font-size: var(--s-size-sm);
+  line-height: var(--s-leading-relaxed);
 }
 
 .sc-code .pt-copy [role="status"] {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .sc-code .pt-copy [role="status"]:not(:empty) {
-  margin-inline-start: var(--sc-space-1);
+  margin-inline-start: var(--s-space-4);
 }
 
 @media (prefers-reduced-motion: reduce) {

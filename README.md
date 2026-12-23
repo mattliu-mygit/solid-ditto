@@ -56,9 +56,10 @@ you pass and call you back when the user acts.
   every control has a visible label or an accessible name, chart marks are buttons with their whole
   meaning in their names, and every view has "Show as table". Tests run axe and keyboard paths in
   Chrome and WebKit.
-- 🎨 **Themed with CSS variables**, light and dark: Sigil's `--s-*` for the core, `--sc-*` for the
-  chat and charts, `--dt-*` for the charts' palette, which keeps 4.5:1 contrast. No Tailwind and no
-  shadow DOM of its own. Katagami fonts ship in the package, so pages work offline.
+- 🎨 **Themed with CSS variables**, light and dark: the core, the chat, and the charts all read
+  Sigil's `--s-*` variables, the charts' palette among them (`--s-chart-*`, at 4.5:1 contrast).
+  No Tailwind and no shadow DOM of its own. Katagami fonts ship in the package, so pages work
+  offline.
 
 <table>
   <tr>
@@ -153,8 +154,6 @@ Solid 2 (`solid-js` and `@solidjs/web` 2.0.1 or later) are peer dependencies.
 
 ```tsx
 import "solid-ditto/styles.css";
-// To draw the chat with the core's theme, as Prompting Time does:
-import "solid-ditto/themes/prompting-time.css";
 import { Button, Markdown } from "solid-ditto";
 import { ChatView } from "solid-ditto/chat";
 import { ViewBlock, ViewFigure, validateView } from "solid-ditto/viz";
@@ -177,24 +176,21 @@ import { ViewBlock, ViewFigure, validateView } from "solid-ditto/viz";
 Each entry is a compiled ES module (`dist/index.js`, `dist/chat.js`, `dist/viz.js`,
 `dist/plugin-page.js`) with its types;
 Solid stays external, so the page has one copy. The core's runtime dependencies (`@pierre/diffs`,
-Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundled. The type of
-`tokens` comes from `@sigil-ui/tokens`; install `@sigil-ui/tokens@3.0.0` as a dev dependency to have
-it typed.
+Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundled.
 
 ## What each entry exports
 
 | Import | What |
 | --- | --- |
-| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `Kbd`, `formatElapsed`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `tokens` |
+| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `Kbd`, `formatElapsed`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
 | `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`, `CodeBlock` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `parseViewBlocks`, `AGENT_GUIDE`, `VIEW_FENCE`, `VIEW_KINDS`, `MAX_VIEW_BYTES`, and the view types |
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `PROTOCOL_VERSION`, the call limits, `ANSWER_TIMEOUT_MS`, and the message types |
-| `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, the core controls' styles, the chat's `--sc-*` tokens and styles, and the charts' `--dt-*` colors and styles |
-| `solid-ditto/themes/prompting-time.css` | the chat drawn with the core's `--s-*` variables, as Prompting Time draws it |
+| `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |
 
 The root doesn't export the chat, the charts, or the plugin page protocol. The chat imports
-`CopyButton`, `Kbd`, and the time helpers from the core; the charts use the core's dialog and the
-chat's `--sc-*` tokens; the plugin page protocol uses only `applyTheme`, and no CSS.
+`CopyButton`, `Kbd`, and the time helpers from the core; the charts use the core's dialog; the
+plugin page protocol uses only `applyTheme`, and no CSS.
 
 Every component, prop, key binding, view kind, and theme token is in
 **[docs/REFERENCE.md](docs/REFERENCE.md)**: [Core](docs/REFERENCE.md#core),
@@ -215,8 +211,8 @@ npm run check:gallery             # axe with color contrast, keyboard paths, in 
 npm run build                     # dist/index.js, dist/chat.js, dist/viz.js, dist/plugin-page.js, dist/types
 ```
 
-After changing `theme.ts`, run `npx vitest run src/theme.test.ts -u` to rewrite `src/theme/sigil.css`
-and `src/theme/tokens.ts`. Solid 2 and its packages publish almost daily; pin releases at least 7
+After changing `theme.ts`, run `npx vitest run src/theme.test.ts -u` to rewrite
+`src/theme/sigil.css`. Solid 2 and its packages publish almost daily; pin releases at least 7
 days old, including Solid's own dependencies, which `overrides` in `package.json` pins.
 
 ## License

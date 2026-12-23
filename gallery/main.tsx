@@ -100,7 +100,7 @@ function Chat() {
         <Steps label="What the agent did so far">
           <For each={TOOL_STEPS.slice(0, shown())}>{(step) => <Step title={step} />}</For>
         </Steps>
-        <Show when={running()} fallback={<p class="sc-plain" style={{ color: "var(--sc-text-muted)" }}>Stopped before the answer finished.</p>}>
+        <Show when={running()} fallback={<p class="sc-plain" style={{ color: "var(--s-text-muted)" }}>Stopped before the answer finished.</p>}>
           <StreamingText>
             <Markdown content={STREAM.slice(0, chars())} />
           </StreamingText>

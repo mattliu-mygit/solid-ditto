@@ -81,11 +81,11 @@ export interface ComposerProps {
 type SendAction = "submit" | "steer" | "queue";
 
 /**
- * The message box under a conversation. The box grows with the text up to --sc-composer-max-height,
- * then scrolls. Stop and Send sit side by side, so a message can be queued while an answer runs, and
- * Esc in the box stops. While `running`, onSteer and onQueue turn on steering and queueing: with both,
- * Enter steers and ⌘↵ queues, as in Devin Desktop. docs/keyboard-research.md says which harnesses
- * do what.
+ * The message box under a conversation. The box grows with the text up to 30% of the window's
+ * height, then scrolls. Stop and Send sit side by side, so a message can be queued while an answer
+ * runs, and Esc in the box stops. While `running`, onSteer and onQueue turn on steering and
+ * queueing: with both, Enter steers and ⌘↵ queues, as in Devin Desktop. docs/keyboard-research.md
+ * says which harnesses do what.
  */
 export function Composer(props: ComposerProps) {
   const reasonId = createUniqueId();

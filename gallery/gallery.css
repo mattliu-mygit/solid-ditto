@@ -15,8 +15,8 @@ body {
   align-content: start;
   gap: 24px;
   padding: 24px;
-  background: var(--sc-bg);
-  color: var(--sc-text);
+  background: var(--s-background);
+  color: var(--s-text);
 }
 
 .g-theme > h1 {
@@ -31,7 +31,7 @@ body {
 
 .g-section > h2 {
   margin: 0;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -42,26 +42,26 @@ body {
   display: flex;
   flex-direction: column;
   block-size: 560px;
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--s-border);
   border-radius: 8px;
   overflow: hidden;
 }
 
 .g-chat .sc-composer {
   padding: 12px;
-  border-block-start: 1px solid var(--sc-border);
+  border-block-start: 1px solid var(--s-border);
 }
 
 .g-chat-view {
   block-size: 640px;
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--s-border);
   border-radius: 8px;
   overflow: hidden;
 }
 
 .g-agent {
   block-size: 420px;
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--s-border);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -75,13 +75,13 @@ body {
 }
 
 .g-md code {
-  font-family: var(--sc-font-mono);
+  font-family: var(--s-code-font-family);
   font-size: 0.92em;
 }
 
 .g-card {
   padding: 12px;
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--s-border);
   border-radius: 8px;
 }
 
@@ -91,7 +91,7 @@ body {
 
 .g-note {
   margin: 0;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 /* The viz-variants dev switcher: a small tab at the bottom right that opens on click. */

@@ -2,8 +2,8 @@
 export type ThemeMode = "light" | "dark";
 
 /**
- * Shows the page in `mode`: sets `data-theme` on the root element, which src/theme/sigil.css and
- * src/base.css read. Before the first call, the page follows the system's light or dark setting.
+ * Shows the page in `mode`: sets `data-theme` on the root element, whose color scheme src/base.css sets
+ * from it, and every color in src/theme/sigil.css follows. Before the first call, the page follows the system's light or dark setting.
  * A plugin page calls it with the `mode` of each `theme` message Prompting Time sends.
  *
  * The colors change at once: transitions, such as a button's background, are off while they change.

@@ -58,3 +58,18 @@ export function contrast(a: Rgb, b: Rgb): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 }
+
+/**
+ * The color the variable `name` (without its --s- prefix) of src/theme/sigil.css draws in `mode`:
+ * its value with each var() resolved and each light-dark() taken on mode's side, as `#rrggbb` or
+ * `oklch(L C H)`.
+ */
+export function themeColor(css: string, name: string, mode: "light" | "dark"): Rgb {
+  const value = new RegExp(`^  --s-${name}: (.+);$`, "m").exec(css)?.[1];
+  if (value === undefined) throw new Error(`sigil.css sets no --s-${name}`);
+  const reference = /^var\(--s-([\w-]+)\)$/.exec(value);
+  if (reference) return themeColor(css, reference[1], mode);
+  const pair = /^light-dark\((.+), (#\w+|oklch\([^)]*\))\)$/.exec(value);
+  const color = pair ? pair[mode === "light" ? 1 : 2] : value;
+  return color.startsWith("#") ? hex(color) : oklch(color);
+}

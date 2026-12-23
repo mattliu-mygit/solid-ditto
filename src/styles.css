@@ -1,8 +1,6 @@
 /* solid-ditto's CSS, imported once per page: the Katagami fonts, Sigil's --s-* theme variables and
-   element defaults that the core controls read, the core controls' styles, and the chat components'
-   --sc-* tokens and styles, and the charts' --dt-* colors and styles (solid-ditto/viz). Import
-   themes/prompting-time.css after it to draw the chat and the charts with the
-   core's theme. */
+   element defaults, and the styles of the core controls, the chat (solid-ditto/chat), and the charts
+   (solid-ditto/viz), which all read the --s-* variables. */
 @import "./fonts.css";
 @import "./theme/sigil.css";
 @import "./base.css";

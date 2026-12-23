@@ -43,7 +43,6 @@
       "default": "./dist/plugin-page.js"
     },
     "./styles.css": "./src/styles.css",
-    "./themes/prompting-time.css": "./src/themes/prompting-time.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -52,7 +51,6 @@
     "src/chat/chat.css",
     "src/viz/viz.css",
     "src/theme/sigil.css",
-    "src/themes/*.css",
     "src/icons.LICENSE",
     "fonts",
     "README.md",

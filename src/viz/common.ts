@@ -138,11 +138,19 @@ const TONE_WORDS: Record<Tone, string> = { good: "better", bad: "worse", warn: "
 /** The word written beside a mark: its own words, else its tone's default. */
 export const toneWord = (tone?: Tone, words?: string) => words ?? (tone ? TONE_WORDS[tone] : "");
 
-/** How many colors the series palette has: --dt-series-1 … --dt-series-16. */
+/** The color a tone's mark and word are drawn in, from Sigil's chart tokens. */
+export const TONE_COLORS: Record<Tone, string> = {
+  good: "var(--s-chart-positive)",
+  bad: "var(--s-chart-negative)",
+  warn: "var(--s-chart-warning)",
+  neutral: "var(--s-chart-neutral)",
+};
+
+/** How many colors the series palette has: --s-chart-series-1 … --s-chart-series-16. */
 export const SERIES_COLORS = 16;
 
 /** The color of the item at index (from 0); the palette repeats after 16 with other shapes. */
-export const seriesColor = (index: number) => `var(--dt-series-${(index % SERIES_COLORS) + 1})`;
+export const seriesColor = (index: number) => `var(--s-chart-series-${(index % SERIES_COLORS) + 1})`;
 
 /** Marker shapes, so color is never the only key: the item at index draws SHAPES[index % 6]. */
 export const SHAPES = ["circle", "square", "triangle", "diamond", "triangle-down", "cross"] as const;

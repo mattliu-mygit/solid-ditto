@@ -423,7 +423,7 @@ describe("ViewFigure: one answer per question", () => {
   it("colors a ranking's mark by its tone when it has a word, and grays the rest", () => {
     render(() => <ViewFigure view={order} mode="full" />);
     const marks = [...figure(order.title).querySelectorAll<SVGPathElement>(".dt-marker path")].map((path) => path.getAttribute("fill"));
-    expect(marks).toEqual(["var(--dt-good)", "var(--dt-neutral)", "var(--dt-neutral)", "var(--dt-neutral)"]);
+    expect(marks).toEqual(["var(--s-chart-positive)", "var(--s-chart-neutral)", "var(--s-chart-neutral)", "var(--s-chart-neutral)"]);
     expect(within(figure(order.title)).getAllByRole("button", { name: /^Rank / })[0]).toHaveAccessibleName(/first, within noise$/);
   });
 

@@ -240,7 +240,7 @@ export function Dist(props: { view: DistView; ctx: ViewContext }) {
         <For each={d().segments}>
           {(c) => (
             <>
-              <rect class="dt-count-segment" x={pct(c.from)} width={pct(c.share)} y="2" height={d().height - 4} style={{ fill: `color-mix(in srgb, var(--dt-heat) ${c.heat}%, var(--sc-bg))` }} />
+              <rect class="dt-count-segment" x={pct(c.from)} width={pct(c.share)} y="2" height={d().height - 4} style={{ fill: `color-mix(in srgb, var(--s-chart-heat) ${c.heat}%, var(--s-background))` }} />
               <Show when={c.share >= 0.08}>
                 <text class="dt-count-text" x={pct(c.from + c.share / 2)} y={d().height / 2 + 4} text-anchor="middle">
                   {formatNumber(c.level, decimals())}: {c.count}

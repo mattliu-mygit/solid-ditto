@@ -59,7 +59,7 @@ export function Heatmap(props: { view: HeatmapView; ctx: ViewContext }) {
   const headSize = () => `${(Math.max(...shownColumns().map((column) => column.length)) * 0.8 + 1).toFixed(1)}ch`;
   /** How far the turned names run past the table's end: the farthest, from each name's run (in the table's ch, larger than the names') less the columns after it (1.25rem each). */
   const tailSize = () => `max(${shownColumns().map((column, index, all) => `${(column.length * 0.38 + 1.5).toFixed(1)}ch - ${(all.length - 1 - index) * 1.25}rem`).join(", ")})`;
-  /** A cell's background: toward --dt-heat for higher (better) values; with scale "data", toward --dt-warn below the median and --dt-heat above it. */
+  /** A cell's background: toward --s-chart-heat for higher (better) values; with scale "data", toward --s-chart-warning below the median and --s-chart-heat above it. */
   const fill = (value: number | null) => {
     if (value === null) return "transparent";
     if (byData()) {
@@ -67,10 +67,10 @@ export function Heatmap(props: { view: HeatmapView; ctx: ViewContext }) {
       const low = value < median;
       const share = low ? (median - value) / (median - min || 1) : (value - median) / (max - median || 1);
       // The square root, so a cell one step from the median still shows its color.
-      return `color-mix(in srgb, var(${low ? "--dt-warn" : "--dt-heat"}) ${Math.round(DARKEST * Math.sqrt(Math.min(1, Math.max(0, share))))}%, transparent)`;
+      return `color-mix(in srgb, var(${low ? "--s-chart-warning" : "--s-chart-heat"}) ${Math.round(DARKEST * Math.sqrt(Math.min(1, Math.max(0, share))))}%, transparent)`;
     }
     const share = (value - range().min) / (range().max - range().min || 1);
-    return `color-mix(in srgb, var(--dt-heat) ${Math.round(DARKEST * Math.min(1, Math.max(0, props.view.metric?.better === "lower" ? 1 - share : share)))}%, transparent)`;
+    return `color-mix(in srgb, var(--s-chart-heat) ${Math.round(DARKEST * Math.min(1, Math.max(0, props.view.metric?.better === "lower" ? 1 - share : share)))}%, transparent)`;
   };
   /** Whether a cell writes its number: always with numbers "all"; with "select", the picked row's (a matrix's picked member's row and column) and the picked cell. */
   const writes = (row: number, column: number) => {

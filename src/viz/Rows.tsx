@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { cellParts, formatNumber, place, rankText, scaleAxis, seriesColor, shapeOf, shapePath, sortByMetric, toneWord, withUnit } from "./common";
+import { cellParts, formatNumber, place, rankText, scaleAxis, seriesColor, shapeOf, shapePath, sortByMetric, TONE_COLORS, toneWord, withUnit } from "./common";
 import { firstRows, Frame, MoreInLarger, Pickers, PickButton, tickCount, ToneWord, useMetric, type CellModel, type TableModel, type ViewContext } from "./Frame";
 import type { IntervalsView, Metric, MetricValue, RankingView, ValueRow } from "./spec";
 
@@ -70,7 +70,7 @@ export function Rows(props: { view: RankingView | IntervalsView; ctx: ViewContex
   const markColor = (row: ValueRow) => {
     if (groups().length) return seriesColor(groupIndex(row));
     const tone = toned(cell(row)).tone;
-    return tone && tone !== "neutral" && toneWord(tone, toned(cell(row)).words) ? `var(--dt-${tone})` : "var(--dt-neutral)";
+    return tone && tone !== "neutral" && toneWord(tone, toned(cell(row)).words) ? TONE_COLORS[tone] : TONE_COLORS.neutral;
   };
   const axis = createMemo(() => {
     const values = props.view.data.rows.flatMap((row) => {

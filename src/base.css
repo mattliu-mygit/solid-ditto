@@ -1,5 +1,7 @@
-/* Element defaults for a page that uses the theme. The color scheme, which light-dark() colors
-   follow, is light or dark as data-theme says, or the system's choice without it. */
+/* Element defaults for a page that uses the theme. The color scheme, which every light-dark() color
+   in src/theme/sigil.css follows, is light or dark as data-theme says, or the system's choice
+   without it. data-theme on any element sets its subtree's scheme; that element sets its own
+   background and text color, which its subtree would otherwise inherit from the root. */
 :root {
   color-scheme: light dark;
   background: var(--s-background);
@@ -14,11 +16,11 @@
   transition: none !important;
 }
 
-:root[data-theme="light"] {
+[data-theme="light"] {
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
 }
 

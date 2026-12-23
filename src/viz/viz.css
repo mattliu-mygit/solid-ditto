@@ -1,115 +1,17 @@
-/* solid-ditto/viz: the charts' --dt-* colors and styles, imported by ../styles.css. The charts also
-   read the chat's --sc-* tokens for text, borders, buttons, and focus. Light by default; dark under
-   [data-theme="dark"] on any ancestor, or the system's dark setting unless [data-theme="light"].
-   Every color is set with zero specificity (:where), so a host overrides one by setting it.
-   --dt-series-1 … 16: the categorical palette, each at 4.5:1 or more on --sc-bg, neighbors apart in
-   hue and lightness; marker shapes and numbers go with them, so color is never the only key.
-   --dt-good, --dt-bad, --dt-warn, --dt-neutral: tone words, always written beside the mark.
-   --dt-heat: the color heatmap cells mix toward.
-   --dt-fill-danger, -warning, -neutral, -success: the treemap's tile fills (red, amber, gray, green),
-   strong enough to stand apart from a white page; --dt-fill-text: the labels on them, 4.5:1 or more
-   on each fill and on a busy tile's lighter stripes. */
-
-:where(:root),
-:where([data-theme="light"]) {
-  --dt-series-1: #2971c6;
-  --dt-series-2: #884103;
-  --dt-series-3: #068090;
-  --dt-series-4: #982649;
-  --dt-series-5: #078661;
-  --dt-series-6: #7d3488;
-  --dt-series-7: #687c02;
-  --dt-series-8: #474aa9;
-  --dt-series-9: #986600;
-  --dt-series-10: #016083;
-  --dt-series-11: #b94739;
-  --dt-series-12: #016660;
-  --dt-series-13: #ac4785;
-  --dt-series-14: #0c6b0a;
-  --dt-series-15: #8059bb;
-  --dt-series-16: #675802;
-  --dt-good: #15803d;
-  --dt-bad: #b91c1c;
-  --dt-warn: #b45309;
-  --dt-neutral: #52525b;
-  --dt-heat: #2563eb;
-  --dt-fill-danger: #fca5a5;
-  --dt-fill-warning: #fcd34d;
-  --dt-fill-neutral: #d4d4d8;
-  --dt-fill-success: #86efac;
-  --dt-fill-text: #18181b;
-}
-
-@media (prefers-color-scheme: dark) {
-  :where(:root:not([data-theme="light"])) {
-    --dt-series-1: #6dadff;
-    --dt-series-2: #ffb88d;
-    --dt-series-3: #00c0d7;
-    --dt-series-4: #feb2c0;
-    --dt-series-5: #37c695;
-    --dt-series-6: #f5acfe;
-    --dt-series-7: #a0b747;
-    --dt-series-8: #bdc6ff;
-    --dt-series-9: #de9c31;
-    --dt-series-10: #88d6ff;
-    --dt-series-11: #f68675;
-    --dt-series-12: #2be7db;
-    --dt-series-13: #e885bf;
-    --dt-series-14: #93e28c;
-    --dt-series-15: #b995f6;
-    --dt-series-16: #e4cb53;
-    --dt-good: #4ade80;
-    --dt-bad: #f87171;
-    --dt-warn: #fb923c;
-    --dt-neutral: #a1a1aa;
-    --dt-heat: #60a5fa;
-    --dt-fill-danger: #991b1b;
-    --dt-fill-warning: #92400e;
-    --dt-fill-neutral: #52525b;
-    --dt-fill-success: #166534;
-    --dt-fill-text: #fafafa;
-  }
-}
-
-:where([data-theme="dark"]) {
-  --dt-series-1: #6dadff;
-  --dt-series-2: #ffb88d;
-  --dt-series-3: #00c0d7;
-  --dt-series-4: #feb2c0;
-  --dt-series-5: #37c695;
-  --dt-series-6: #f5acfe;
-  --dt-series-7: #a0b747;
-  --dt-series-8: #bdc6ff;
-  --dt-series-9: #de9c31;
-  --dt-series-10: #88d6ff;
-  --dt-series-11: #f68675;
-  --dt-series-12: #2be7db;
-  --dt-series-13: #e885bf;
-  --dt-series-14: #93e28c;
-  --dt-series-15: #b995f6;
-  --dt-series-16: #e4cb53;
-  --dt-good: #4ade80;
-  --dt-bad: #f87171;
-  --dt-warn: #fb923c;
-  --dt-neutral: #a1a1aa;
-  --dt-heat: #60a5fa;
-  --dt-fill-danger: #991b1b;
-  --dt-fill-warning: #92400e;
-  --dt-fill-neutral: #52525b;
-  --dt-fill-success: #166534;
-  --dt-fill-text: #fafafa;
-}
+/* solid-ditto/viz: the charts' styles, imported by ../styles.css. They read Sigil's --s-* variables
+   in ../theme/sigil.css: the text, borders, and controls as the core does, and the colors from the
+   --s-chart-* group, which theme.ts fills with the charts' palette. Class names start with dt-. */
 
 /* The frame */
 
 .dt-view {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   min-inline-size: 0;
   margin: 0;
-  color: var(--sc-text);
-  font-size: var(--sc-size-md);
-  line-height: var(--sc-leading);
+  color: var(--s-text);
+  font-size: var(--s-size-base);
+  line-height: var(--s-leading-relaxed);
 }
 
 .dt-caption {
@@ -118,8 +20,8 @@
 }
 
 .dt-title {
-  font-size: var(--sc-size-lg);
-  font-weight: var(--sc-weight-strong);
+  font-size: var(--s-size-lg);
+  font-weight: var(--s-weight-semibold);
 }
 
 /* The title, with its one quiet row of actions at its end: Table and, compact, Maximize. */
@@ -127,17 +29,17 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .dt-actions {
   display: flex;
   flex: none;
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
 }
 
 .dt-action {
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
 }
 
 /* Read by screen readers, not drawn: a compact view's picker labels. */
@@ -161,8 +63,8 @@
 .dt-axis-note,
 .dt-more,
 .dt-children-head {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
 }
 
 .dt-order,
@@ -177,12 +79,12 @@
 /* The box scrolls what doesn't fit; the reader makes it taller with the handle under it. */
 .dt-box {
   overflow: auto;
-  max-block-size: var(--dt-box-max-height, 26rem);
-  padding-block: var(--sc-space-1);
+  max-block-size: 26rem;
+  padding-block: var(--s-space-4);
 }
 
 .dt-view[data-mode="full"] .dt-box {
-  max-block-size: var(--dt-box-max-height-full, 70vh);
+  max-block-size: 70vh;
 }
 
 .dt-box[data-sized] {
@@ -192,14 +94,14 @@
 .dt-box:focus-visible,
 .dt-resize:focus-visible,
 .dt-raw:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
 }
 
 .dt-resize {
   block-size: 10px;
-  margin-block: calc(-1 * var(--sc-space-2)) 0;
-  border-radius: var(--sc-radius);
+  margin-block: calc(-1 * var(--s-space-8)) 0;
+  border-radius: var(--s-radius-button);
   cursor: ns-resize;
   touch-action: none;
 }
@@ -211,12 +113,12 @@
   block-size: 4px;
   margin: 3px auto 0;
   border-radius: 2px;
-  background: var(--sc-border-strong);
+  background: var(--s-border-strong);
 }
 
 .dt-details {
   min-block-size: 1.5em;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
 }
 
 /* The hint on how to pick a mark shows only while the keyboard is in the view, so a panel of
@@ -226,24 +128,24 @@
 }
 
 .dt-tone {
-  font-weight: var(--sc-weight-strong);
-  font-size: var(--sc-size-sm);
+  font-weight: var(--s-weight-semibold);
+  font-size: var(--s-size-sm);
 }
 
 .dt-tone[data-tone="good"] {
-  color: var(--dt-good);
+  color: var(--s-chart-positive);
 }
 
 .dt-tone[data-tone="bad"] {
-  color: var(--dt-bad);
+  color: var(--s-chart-negative);
 }
 
 .dt-tone[data-tone="warn"] {
-  color: var(--dt-warn);
+  color: var(--s-chart-warning);
 }
 
 .dt-tone[data-tone="neutral"] {
-  color: var(--dt-neutral);
+  color: var(--s-chart-neutral);
 }
 
 /* The metric picker and the order button */
@@ -252,51 +154,51 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-1) var(--sc-space-2);
-  font-size: var(--sc-size-sm);
+  gap: var(--s-space-4) var(--s-space-8);
+  font-size: var(--s-size-sm);
 }
 
 .dt-picker-label {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-select {
   min-block-size: 28px;
-  padding: 2px var(--sc-space-2);
-  border: var(--sc-border-width) solid var(--sc-border-strong);
-  border-radius: var(--sc-radius);
-  background: var(--sc-bg);
-  color: var(--sc-text);
+  padding: 2px var(--s-space-8);
+  border: var(--s-border-thin) solid var(--s-border-strong);
+  border-radius: var(--s-radius-button);
+  background: var(--s-background);
+  color: var(--s-text);
   font: inherit;
 }
 
 .dt-select:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
 }
 
 .dt-said {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 /* Small multiples */
 
 .dt-facet-title {
-  margin: var(--sc-space-2) 0 0;
-  font-size: var(--sc-size-sm);
-  font-weight: var(--sc-weight-strong);
+  margin: var(--s-space-8) 0 0;
+  font-size: var(--s-size-sm);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-panels {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
 }
 
 .dt-svg .dt-panel-title {
-  fill: var(--sc-text);
+  fill: var(--s-text);
   font-size: 13px;
-  font-weight: var(--sc-weight-strong);
+  font-weight: var(--s-weight-semibold);
 }
 
 /* Tables */
@@ -304,21 +206,21 @@
 .dt-table,
 .dt-heat {
   border-collapse: collapse;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
   font-variant-numeric: tabular-nums;
 }
 
 .dt-table th,
 .dt-table td {
-  padding: 4px var(--sc-space-2);
-  border-block-end: var(--sc-border-width) solid var(--sc-border);
+  padding: 4px var(--s-space-8);
+  border-block-end: var(--s-border-thin) solid var(--s-border);
   text-align: start;
   vertical-align: top;
 }
 
 .dt-table thead th {
-  font-weight: var(--sc-weight-strong);
-  border-block-end-color: var(--sc-border-strong);
+  font-weight: var(--s-weight-semibold);
+  border-block-end-color: var(--s-border-strong);
 }
 
 .dt-table tbody th {
@@ -330,7 +232,7 @@
 }
 
 .dt-more {
-  padding-block-start: var(--sc-space-2);
+  padding-block-start: var(--s-space-8);
 }
 
 /* ranking and intervals */
@@ -339,7 +241,7 @@
   display: grid;
   grid-template-columns: 3rem minmax(6rem, 14rem) minmax(8rem, 1fr) minmax(4rem, 10rem);
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 /* show_extra "row": each extra value a column after the value. */
@@ -361,7 +263,7 @@
 /* Each row is its own grid, so every column has a fixed width and the tracks line up; Rows sets the value's. */
 .dt-view[data-mode="compact"] .dt-rowgrid {
   grid-template-columns: var(--dt-rank-compact, 2.25rem) minmax(5rem, 14rem) minmax(3.5rem, 1fr) var(--dt-value-compact, 3.25rem);
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .dt-view[data-mode="compact"] .dt-rowgrid-extra {
@@ -404,8 +306,8 @@
 
 .dt-extra-head {
   align-self: end;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
 }
 
 .dt-rows-list {
@@ -415,12 +317,12 @@
 }
 
 .dt-rows-axis {
-  padding-inline: var(--sc-space-1);
+  padding-inline: var(--s-space-4);
 }
 
 .dt-axis-start {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
   text-align: end;
 }
 
@@ -431,9 +333,9 @@
 .dt-row {
   inline-size: 100%;
   min-block-size: 28px;
-  padding: 2px var(--sc-space-1);
+  padding: 2px var(--s-space-4);
   border: 0;
-  border-radius: var(--sc-radius);
+  border-radius: var(--s-radius-button);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -445,13 +347,13 @@
 .dt-legend-item:hover,
 .dt-heat-row:hover,
 .dt-heat-cell:hover {
-  background: var(--sc-button-hover-bg);
+  background: var(--s-secondary-hover);
 }
 
 .dt-row[aria-pressed="true"],
 .dt-legend-item[aria-pressed="true"] {
-  background: var(--sc-surface);
-  box-shadow: inset 3px 0 0 var(--sc-text);
+  background: var(--s-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--s-text);
 }
 
 .dt-row:focus-visible,
@@ -459,12 +361,12 @@
 .dt-heat-row:focus-visible,
 .dt-heat-cell:focus-visible,
 .dt-point:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: -2px;
 }
 
 .dt-rank {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -498,17 +400,17 @@
 
 .dt-track text,
 .dt-svg text {
-  fill: var(--sc-text-muted);
+  fill: var(--s-text-muted);
   font-size: 11px;
 }
 
 .dt-grid {
-  stroke: var(--sc-border);
+  stroke: var(--s-border);
   stroke-width: 1;
 }
 
 .dt-reference {
-  stroke: var(--sc-text-muted);
+  stroke: var(--s-text-muted);
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
@@ -521,21 +423,21 @@
 .dt-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--sc-space-3);
+  gap: 2px var(--s-space-12);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
 }
 
 .dt-key li {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .dt-key .dt-key-name {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-swatch {
@@ -554,12 +456,12 @@
   display: grid;
   grid-template-columns: minmax(6rem, 12rem) minmax(8rem, 1fr) minmax(5rem, 9rem);
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .dt-view[data-mode="compact"] .dt-distgrid {
   grid-template-columns: minmax(5rem, 12rem) minmax(5rem, 1fr) 4.75rem;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .dt-dist-track {
@@ -568,7 +470,7 @@
 }
 
 .dt-dist-dot {
-  fill: var(--dt-series-1);
+  fill: var(--s-chart-series-1);
 }
 
 .dt-rain {
@@ -576,40 +478,40 @@
 }
 
 .dt-median {
-  stroke: var(--sc-text);
+  stroke: var(--s-text);
   stroke-width: 2;
 }
 
 .dt-median-behind {
-  stroke: var(--sc-text-muted);
+  stroke: var(--s-text-muted);
   stroke-width: 1.5;
   stroke-dasharray: 3 2;
 }
 
 .dt-whisker {
-  stroke: var(--sc-text-muted);
+  stroke: var(--s-text-muted);
   stroke-width: 1.5;
 }
 
 .dt-box-iqr {
-  fill: color-mix(in srgb, var(--dt-series-1) 25%, transparent);
-  stroke: var(--dt-series-1);
+  fill: color-mix(in srgb, var(--s-chart-series-1) 25%, transparent);
+  stroke: var(--s-chart-series-1);
   stroke-width: 1.5;
 }
 
 .dt-density {
-  fill: color-mix(in srgb, var(--dt-series-1) 30%, transparent);
-  stroke: var(--dt-series-1);
+  fill: color-mix(in srgb, var(--s-chart-series-1) 30%, transparent);
+  stroke: var(--s-chart-series-1);
   stroke-width: 1.25;
 }
 
 .dt-count-segment {
-  stroke: var(--sc-bg);
+  stroke: var(--s-background);
   stroke-width: 1.5;
 }
 
 .dt-dist-track .dt-count-text {
-  fill: var(--sc-text);
+  fill: var(--s-text);
   font-size: 11px;
 }
 
@@ -629,12 +531,12 @@
 .dt-svg .dt-end-label,
 .dt-svg .dt-point-label {
   font-size: 11px;
-  font-weight: var(--sc-weight-strong);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-svg .dt-point-label {
-  fill: var(--sc-text);
-  stroke: var(--sc-bg);
+  fill: var(--s-text);
+  stroke: var(--s-background);
   stroke-width: 3px;
   stroke-linejoin: round;
   paint-order: stroke;
@@ -667,11 +569,11 @@
 
 /* ladder: beside a picked member, the other members' lines and marks in gray. */
 .dt-grey .dt-line {
-  stroke: var(--sc-text-muted);
+  stroke: var(--s-text-muted);
 }
 
 .dt-grey path:not(.dt-line) {
-  fill: var(--sc-text-muted);
+  fill: var(--s-text-muted);
 }
 
 .dt-grey {
@@ -696,7 +598,7 @@
 
 .dt-frontier {
   fill: none;
-  stroke: var(--sc-text);
+  stroke: var(--s-text);
   stroke-width: 1.75;
 }
 
@@ -707,7 +609,7 @@
 }
 
 .dt-svg .dt-corner {
-  font-weight: var(--sc-weight-strong);
+  font-weight: var(--s-weight-semibold);
 }
 
 /* bump */
@@ -722,27 +624,27 @@
 }
 
 .dt-svg .dt-bump-label {
-  fill: var(--sc-text);
+  fill: var(--s-text);
   font-size: 11px;
 }
 
 .dt-svg .dt-column-head {
-  fill: var(--sc-text);
-  font-weight: var(--sc-weight-strong);
+  fill: var(--s-text);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-legend {
-  margin-block-start: var(--sc-space-2);
+  margin-block-start: var(--s-space-8);
 }
 
 .dt-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
   min-block-size: 24px;
-  padding: 0 var(--sc-space-1);
+  padding: 0 var(--s-space-4);
   border: 0;
-  border-radius: var(--sc-radius);
+  border-radius: var(--s-radius-button);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -750,12 +652,12 @@
 }
 
 .dt-legend-number {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .dt-legend-item .dt-value {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 /* heatmap */
@@ -763,19 +665,19 @@
 .dt-heat th,
 .dt-heat td {
   padding: 0;
-  border: var(--sc-border-width) solid var(--sc-border);
+  border: var(--s-border-thin) solid var(--s-border);
 }
 
 .dt-heat thead th {
-  padding: 4px var(--sc-space-2);
-  font-weight: var(--sc-weight-strong);
+  padding: 4px var(--s-space-8);
+  font-weight: var(--s-weight-semibold);
   text-align: center;
 }
 
 .dt-heat-caption {
   caption-side: top;
-  padding-block-end: var(--sc-space-1);
-  color: var(--sc-text-muted);
+  padding-block-end: var(--s-space-4);
+  color: var(--s-text-muted);
   text-align: start;
 }
 
@@ -784,10 +686,10 @@
   display: block;
   inline-size: 100%;
   min-block-size: 28px;
-  padding: 4px var(--sc-space-2);
+  padding: 4px var(--s-space-8);
   border: 0;
   background: transparent;
-  color: var(--sc-text);
+  color: var(--s-text);
   font: inherit;
   cursor: pointer;
 }
@@ -808,7 +710,7 @@
 
 .dt-heat-row[aria-pressed="true"],
 .dt-heat-cell[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--sc-text);
+  box-shadow: inset 0 0 0 2px var(--s-text);
 }
 
 /* Small square cells under numbered columns (numbers "select" or "none"), so 20 columns fit. */
@@ -844,7 +746,7 @@
   padding: 0;
   border-block-start-color: transparent;
   border-inline-color: transparent;
-  font-size: var(--sc-size-xs);
+  font-size: var(--s-size-xs);
   font-weight: inherit;
   vertical-align: bottom;
 }
@@ -869,7 +771,7 @@
 
 .dt-heat-axis {
   display: block;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font-weight: inherit;
   text-align: start;
   white-space: nowrap;
@@ -877,7 +779,7 @@
 
 .dt-heat-caption .dt-heat-what {
   display: block;
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .dt-heat-swatch {
@@ -885,7 +787,7 @@
   inline-size: 0.8em;
   block-size: 0.8em;
   vertical-align: -0.05em;
-  border: var(--sc-border-width) solid var(--sc-border);
+  border: var(--s-border-thin) solid var(--s-border);
 }
 
 /* A tone word on a shaded cell keeps the text color, with its tone as a square before it. */
@@ -894,7 +796,7 @@
 }
 
 .dt-heat-word .dt-tone {
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .dt-heat-word .dt-tone::before {
@@ -903,26 +805,26 @@
   inline-size: 0.6em;
   block-size: 0.6em;
   margin-inline-end: 0.3em;
-  background: var(--sc-text-muted);
+  background: var(--s-text-muted);
 }
 
 .dt-heat-word .dt-tone[data-tone="good"]::before {
-  background: var(--dt-good);
+  background: var(--s-chart-positive);
 }
 
 .dt-heat-word .dt-tone[data-tone="bad"]::before {
-  background: var(--dt-bad);
+  background: var(--s-chart-negative);
 }
 
 .dt-heat-word .dt-tone[data-tone="warn"]::before {
-  background: var(--dt-warn);
+  background: var(--s-chart-warning);
 }
 
 /* outcomes: one bar per row, its parts in the outcomes' colors, the counts in words under it. */
 
 .dt-outcomes {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -932,27 +834,27 @@
   display: grid;
   gap: 4px;
   inline-size: 100%;
-  padding: var(--sc-space-1);
+  padding: var(--s-space-4);
   border: 0;
-  border-radius: var(--sc-radius);
+  border-radius: var(--s-radius-button);
   background: transparent;
-  color: var(--sc-text);
+  color: var(--s-text);
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
 .dt-outcome-row:hover {
-  background: var(--sc-button-hover-bg);
+  background: var(--s-secondary-hover);
 }
 
 .dt-outcome-row[aria-pressed="true"] {
-  background: var(--sc-surface);
-  box-shadow: inset 3px 0 0 var(--sc-text);
+  background: var(--s-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--s-text);
 }
 
 .dt-outcome-row:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: -2px;
 }
 
@@ -971,13 +873,13 @@
 }
 
 .dt-outcome-counts {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
   font-variant-numeric: tabular-nums;
 }
 
 .dt-outcome-count {
-  color: var(--sc-text);
+  color: var(--s-text);
 }
 
 .dt-outcome-swatch {
@@ -989,51 +891,51 @@
 }
 
 :is(.dt-outcome-part, .dt-outcome-swatch)[data-look="good"] {
-  background: var(--dt-good);
+  background: var(--s-chart-positive);
 }
 
 :is(.dt-outcome-part, .dt-outcome-swatch)[data-look="bad"] {
-  background: var(--dt-bad);
+  background: var(--s-chart-negative);
 }
 
 :is(.dt-outcome-part, .dt-outcome-swatch)[data-look="warn"] {
-  background: var(--dt-warn);
+  background: var(--s-chart-warning);
 }
 
 :is(.dt-outcome-part, .dt-outcome-swatch)[data-look="neutral"] {
-  background: var(--dt-neutral);
+  background: var(--s-chart-neutral);
 }
 
 /* A later outcome without a tone: a gray outline, so it stays apart from the first gray part. */
 :is(.dt-outcome-part, .dt-outcome-swatch)[data-look="outline"] {
-  box-shadow: inset 0 0 0 1.5px var(--dt-neutral);
+  box-shadow: inset 0 0 0 1.5px var(--s-chart-neutral);
 }
 
 /* items: flagged items, then a table of items with bold values. */
 
 .dt-items {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .dt-flagged,
 .dt-items-key {
   margin: 0;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
   overflow-wrap: anywhere;
 }
 
 .dt-items-key {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-items-short {
-  color: var(--sc-text);
-  font-weight: var(--sc-weight-strong);
+  color: var(--s-text);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-mono {
-  font-family: var(--sc-font-mono);
+  font-family: var(--s-code-font-family);
 }
 
 .dt-items-table tbody th {
@@ -1041,21 +943,21 @@
 }
 
 .dt-items-detail {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-items-table td {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-items-table .dt-emphasis {
-  color: var(--sc-text);
-  font-weight: var(--sc-weight-strong);
+  color: var(--s-text);
+  font-weight: var(--s-weight-semibold);
 }
 
 /* heatmap, numbered: each row's number before its name, the columns headed by the numbers. */
 .dt-heat-number {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1063,22 +965,22 @@
 
 .dt-section {
   gap: 0;
-  border-block-start: var(--sc-border-width) solid var(--sc-border);
+  border-block-start: var(--s-border-thin) solid var(--s-border);
 }
 
 .dt-section-head {
   display: flex;
   align-items: start;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
 }
 
 .dt-fold {
   display: grid;
   flex: 1;
   grid-template-columns: 1.1em 1fr;
-  gap: 2px var(--sc-space-1);
+  gap: 2px var(--s-space-4);
   min-inline-size: 0;
-  padding: var(--sc-space-3) 0;
+  padding: var(--s-space-12) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -1089,38 +991,38 @@
 
 .dt-fold:focus-visible,
 .dt-how > summary:focus-visible {
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
-  border-radius: var(--sc-radius);
+  border-radius: var(--s-radius-button);
 }
 
 .dt-section-head .dt-actions {
-  padding-block-start: var(--sc-space-3);
+  padding-block-start: var(--s-space-12);
 }
 
 .dt-chevron {
   grid-row: 1 / span 2;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-question {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
-  font-weight: var(--sc-weight-strong);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-answer {
   grid-column: 2;
-  font-size: var(--sc-size-lg);
-  font-weight: var(--sc-weight-strong);
+  font-size: var(--s-size-lg);
+  font-weight: var(--s-weight-semibold);
   text-wrap: pretty;
 }
 
 .dt-section-body {
   display: grid;
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
   min-inline-size: 0;
-  padding: 0 0 var(--sc-space-4) calc(1.1em + var(--sc-space-1));
+  padding: 0 0 var(--s-space-16) calc(1.1em + var(--s-space-4));
 }
 
 .dt-section-body[hidden] {
@@ -1129,53 +1031,53 @@
 
 .dt-line {
   margin: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
   text-wrap: pretty;
 }
 
 .dt-term {
-  color: var(--sc-text);
-  font-weight: var(--sc-weight-strong);
+  color: var(--s-text);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-how {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .dt-how > summary {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
   cursor: pointer;
 }
 
 .dt-how[open] > summary {
-  margin-block-end: var(--sc-space-1);
+  margin-block-end: var(--s-space-4);
 }
 
 /* A chart inside a section: the section's question and answer caption it, so its title is quieter. */
 .dt-title.dt-title-quiet {
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
 }
 
 /* experiment */
 
 /* No border of its own: it usually sits in the app's card, and its leaderboard draws inside it. */
 .dt-experiment {
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
 }
 
 .dt-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 2px var(--sc-space-3);
+  gap: 2px var(--s-space-12);
   margin: 0;
 }
 
 .dt-facts dt {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-facts dd {
@@ -1183,12 +1085,12 @@
 }
 
 .dt-children ul {
-  margin: var(--sc-space-1) 0 0;
+  margin: var(--s-space-4) 0 0;
   padding-inline-start: 1.25em;
 }
 
 .dt-child-title {
-  font-weight: var(--sc-weight-strong);
+  font-weight: var(--s-weight-semibold);
 }
 
 /* The larger view's dialog */
@@ -1212,97 +1114,97 @@
   z-index: 1000;
   display: grid;
   place-items: center;
-  padding: var(--sc-space-4);
+  padding: var(--s-space-16);
 }
 
 .dt-dialog {
   display: grid;
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
   inline-size: min(100%, 72rem);
   max-block-size: 100%;
   overflow: auto;
-  padding: var(--sc-space-4);
-  border: var(--sc-border-width) solid var(--sc-border);
-  border-radius: var(--sc-radius);
-  background: var(--sc-bg);
-  box-shadow: var(--sc-shadow);
-  color: var(--sc-text);
+  padding: var(--s-space-16);
+  border: var(--s-border-thin) solid var(--s-border);
+  border-radius: var(--s-radius-button);
+  background: var(--s-background);
+  box-shadow: var(--s-shadow-dropdown);
+  color: var(--s-text);
 }
 
 .dt-dialog-head {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: var(--sc-space-3);
+  gap: var(--s-space-12);
 }
 
 .dt-dialog-title {
   margin: 0;
-  font-size: var(--sc-size-lg);
+  font-size: var(--s-size-lg);
 }
 
 /* ViewBlock: drawing, and a view that failed the check */
 
 .dt-drawing {
   margin: 0;
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-problems {
-  padding: var(--sc-space-3);
-  border: var(--sc-border-width) solid var(--sc-border-strong);
-  border-radius: var(--sc-radius);
+  padding: var(--s-space-12);
+  border: var(--s-border-thin) solid var(--s-border-strong);
+  border-radius: var(--s-radius-button);
 }
 
 .dt-problem-list {
   margin: 0;
   padding-inline-start: 1.25em;
-  font-size: var(--sc-size-sm);
+  font-size: var(--s-size-sm);
 }
 
 .dt-problem-list code,
 .dt-raw {
-  color: var(--sc-text);
-  font-family: var(--sc-font-mono);
+  color: var(--s-text);
+  font-family: var(--s-code-font-family);
 }
 
 /* Above .pt-markdown's inline code, which reads the root's --s-* theme, when the block is in Markdown. */
 .dt-problems .dt-problem-list code {
-  color: var(--sc-text);
-  background: var(--sc-code-bg);
+  color: var(--s-text);
+  background: var(--s-code-bg);
 }
 
 .dt-code {
-  color: var(--sc-text-muted);
+  color: var(--s-text-muted);
 }
 
 .dt-raw {
   max-block-size: 16rem;
   margin: 0;
   overflow: auto;
-  padding: var(--sc-space-2);
-  border-radius: var(--sc-radius);
-  background: var(--sc-code-bg);
-  font-size: var(--sc-size-xs);
+  padding: var(--s-space-8);
+  border-radius: var(--s-radius-button);
+  background: var(--s-code-bg);
+  font-size: var(--s-size-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 /* Treemap: tiles 2 pixels apart (each tile's 1 pixel border in the page's color), labels in
-   --dt-fill-text, a busy tile striped with its fill and a lighter mix of it. */
+   --s-chart-fill-text, a busy tile striped with its fill and a lighter mix of it. */
 
 .dt-treemap {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--s-space-8);
   min-inline-size: 0;
-  color: var(--sc-text);
-  font-size: var(--sc-size-sm);
+  color: var(--s-text);
+  font-size: var(--s-size-sm);
 }
 
 .dt-treemap-map {
   position: relative;
   overflow: hidden;
-  background: var(--sc-bg);
+  background: var(--s-background);
 }
 
 .dt-treemap-group {
@@ -1314,15 +1216,15 @@
   inset-inline: 4px;
   inset-block-start: 1px;
   overflow: hidden;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
   line-height: 16px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .dt-tile {
-  --dt-tile-fill: var(--dt-fill-neutral);
+  --dt-tile-fill: var(--s-chart-fill-neutral);
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -1332,11 +1234,11 @@
   overflow: hidden;
   margin: 0;
   padding: 3px 6px;
-  border: 1px solid var(--sc-bg);
+  border: 1px solid var(--s-background);
   border-radius: 0;
   background: var(--dt-tile-fill);
-  color: var(--dt-fill-text);
-  font-size: var(--sc-size-xs);
+  color: var(--s-chart-fill-text);
+  font-size: var(--s-size-xs);
   line-height: 1.3;
   text-align: start;
   cursor: pointer;
@@ -1344,33 +1246,33 @@
 
 .dt-treemap-rest {
   position: absolute;
-  border: 1px solid var(--sc-bg);
-  background: var(--dt-fill-neutral);
+  border: 1px solid var(--s-background);
+  background: var(--s-chart-fill-neutral);
 }
 
 .dt-tile[data-tone="danger"] {
-  --dt-tile-fill: var(--dt-fill-danger);
+  --dt-tile-fill: var(--s-chart-fill-danger);
 }
 
 .dt-tile[data-tone="warning"] {
-  --dt-tile-fill: var(--dt-fill-warning);
+  --dt-tile-fill: var(--s-chart-fill-warning);
 }
 
 .dt-tile[data-tone="success"] {
-  --dt-tile-fill: var(--dt-fill-success);
+  --dt-tile-fill: var(--s-chart-fill-success);
 }
 
 .dt-tile[data-busy] {
-  background: repeating-linear-gradient(135deg, var(--dt-tile-fill) 0 8px, color-mix(in srgb, var(--dt-tile-fill) 50%, var(--sc-bg)) 8px 16px);
+  background: repeating-linear-gradient(135deg, var(--dt-tile-fill) 0 8px, color-mix(in srgb, var(--dt-tile-fill) 50%, var(--s-background)) 8px 16px);
 }
 
 .dt-tile[aria-current="true"] {
-  box-shadow: inset 0 0 0 2px var(--dt-fill-text);
+  box-shadow: inset 0 0 0 2px var(--s-chart-fill-text);
 }
 
 .dt-tile:focus-visible {
   z-index: 1;
-  outline: var(--sc-focus-width) solid var(--sc-focus);
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 0;
 }
 
@@ -1383,42 +1285,42 @@
 }
 
 .dt-tile-label {
-  font-weight: var(--sc-weight-strong);
+  font-weight: var(--s-weight-semibold);
 }
 
 .dt-treemap-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-1) var(--sc-space-4);
+  gap: var(--s-space-4) var(--s-space-16);
   margin: 0;
   padding: 0;
-  color: var(--sc-text-muted);
-  font-size: var(--sc-size-xs);
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
   list-style: none;
 }
 
 .dt-treemap-legend li {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--s-space-4);
 }
 
 .dt-treemap-swatch {
   inline-size: 10px;
   block-size: 10px;
-  background: var(--dt-fill-neutral);
+  background: var(--s-chart-fill-neutral);
 }
 
 .dt-treemap-swatch[data-tone="danger"] {
-  background: var(--dt-fill-danger);
+  background: var(--s-chart-fill-danger);
 }
 
 .dt-treemap-swatch[data-tone="warning"] {
-  background: var(--dt-fill-warning);
+  background: var(--s-chart-fill-warning);
 }
 
 .dt-treemap-swatch[data-tone="success"] {
-  background: var(--dt-fill-success);
+  background: var(--s-chart-fill-success);
 }
 
 @media (forced-colors: active) {
