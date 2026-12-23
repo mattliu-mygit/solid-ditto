@@ -1,6 +1,6 @@
 {
   "name": "solid-ditto",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Ditto: Solid 2 components for apps that show agents' work: core controls, chat, and charts and experiments that agents describe in JSON. Components only; the app keeps the state.",
   "license": "MIT",
   "repository": {
