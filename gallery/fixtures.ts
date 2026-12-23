@@ -1,5 +1,5 @@
 // Invented data for the gallery: a review of a cache config change, and an agent chat about disk space.
-import type { ChatItem, ChatState } from "../src/chat";
+import type { AgentChoices, ChatItem, ChatState } from "../src/chat";
 
 export const QUOTE = "const DefaultTTL = 18 * time.Minute";
 
@@ -129,3 +129,49 @@ export const AGENT_STATES: { title: string; name: string; state: ChatState; slot
   },
   { title: "Format 2, which this page doesn't read", name: "Newer chat", state: { ...chat({ items: [ASKED] }), format: 2 } },
 ];
+
+// AgentPicker's AIs and the models each offers, as eevee-chat lists them.
+
+export const PICKER_AIS = [
+  { id: "claude", label: "Claude Code" },
+  { id: "codex", label: "Codex" },
+  { id: "devin", label: "Devin" },
+];
+
+const EFFORTS = ["low", "medium", "high"];
+const word = (effort: string) => effort.charAt(0).toUpperCase() + effort.slice(1);
+
+export const PICKER_CHOICES: Record<string, AgentChoices> = {
+  // Devin: each effort and fast pairing is its own model.
+  devin: {
+    ai: "devin",
+    stale: false,
+    families: [
+      {
+        id: "claude-opus-5-5",
+        label: "Claude Opus 5.5",
+        options: EFFORTS.flatMap((effort) => [
+          { model: `claude-opus-5-5-${effort}`, effort, fast: false, label: `Claude Opus 5.5 ${word(effort)}` },
+          { model: `claude-opus-5-5-${effort}-fast`, effort, fast: true, label: `Claude Opus 5.5 ${word(effort)} Fast` },
+        ]),
+      },
+      { id: "swe-2", label: "SWE-2", options: [{ model: "swe-2", fast: false, label: "SWE-2" }] },
+      { id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: `gpt-6-sol-${effort}`, effort, fast: false, label: `GPT-6 Sol ${word(effort)}` })) },
+    ],
+  },
+  // Claude Code: one model per family, its efforts given apart; listed a while ago, so stale.
+  claude: {
+    ai: "claude",
+    stale: true,
+    families: [
+      { id: "opus", label: "Opus 5.5", options: EFFORTS.map((effort) => ({ model: "opus", effort, fast: false, label: `Opus 5.5 ${word(effort)}` })) },
+      { id: "sonnet", label: "Sonnet 5", options: EFFORTS.map((effort) => ({ model: "sonnet", effort, fast: false, label: `Sonnet 5 ${word(effort)}` })) },
+      { id: "haiku", label: "Haiku 4.5", options: [{ model: "haiku", fast: false, label: "Haiku 4.5" }] },
+    ],
+  },
+  codex: {
+    ai: "codex",
+    stale: false,
+    families: [{ id: "gpt-6-sol", label: "GPT-6 Sol", options: EFFORTS.map((effort) => ({ model: "gpt-6-sol", effort, fast: false, label: `GPT-6 Sol ${word(effort)}` })) }],
+  },
+};

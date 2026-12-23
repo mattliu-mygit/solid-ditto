@@ -168,7 +168,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   // The open guidance box in both themes passes axe, once the fade-ins it set off (the thread's jump
   // button, as the taller card scrolled the end out of view) have finished.
   await page.getByRole("group", { name: "dark theme" }).locator('[data-agent-chat="Chat that needs you"]').getByRole("button", { name: "Deny with guidance…" }).click();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  // A spinner, such as AgentPicker's while it loads, runs forever, so only animations that end are awaited.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished)));
   const guideViolations = await page.evaluate(async () => {
     const found = [];
     for (const mode of ["light", "dark"]) {

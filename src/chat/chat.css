@@ -782,3 +782,52 @@
     animation: none;
   }
 }
+
+/* AgentPicker: a row of compact controls that wraps onto more rows in a narrow pane. */
+.sc-agent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-space-4) var(--s-space-8);
+  min-inline-size: 0;
+}
+
+.sc-agent-picker .pt-select,
+.sc-agent-picker .pt-select-input {
+  max-inline-size: 100%;
+}
+
+/* Tighter than a form's select, so the row fits a 490-pixel chat pane. */
+.sc-agent-picker .pt-select-input {
+  padding-inline: var(--s-space-8) calc(var(--s-space-8) + var(--s-space-12));
+}
+
+.sc-agent-picker .pt-select::after {
+  inset-inline-end: var(--s-space-8);
+}
+
+.sc-agent-picker-refresh[aria-busy="true"] {
+  cursor: progress;
+}
+
+.sc-agent-picker-refresh[aria-busy="true"] svg {
+  animation: sc-spin 1s linear infinite;
+}
+
+@keyframes sc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sc-agent-picker-hint {
+  color: var(--s-text-muted);
+  font-size: var(--s-size-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-agent-picker-refresh[aria-busy="true"] svg {
+    animation: none;
+    opacity: 0.5;
+  }
+}

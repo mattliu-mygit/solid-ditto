@@ -108,6 +108,23 @@ interrupted, and an ErrorNotice when failed. A kind the page doesn't know draws 
 its header names by `node scripts/sync-chat-format.mjs <eevee checkout>`; a test fails when the copy
 was edited by hand. A format change is released in eevee-chat and Ditto together.
 
+**`AgentPicker`** is for a chat-only plugin's header, beside its title and New chat: the AI, the
+model family, the effort, Fast, and a button that fetches the models again. It keeps no choice;
+each control shows `choice` until you pass a new one. Changing the AI calls `onNewChat`, since a
+conversation can't move from one CLI to another. The other controls call `onChoose` with one of the
+family's options, keeping the effort and Fast where the family has them; the choice carries
+`effort` only when the model alone doesn't name the option, as with Claude Code's and Codex's
+efforts, which share a model, and not Devin's, which each have their own. Fast shows only for a
+family with fast options, so a fast option needs its own model. Until `choices` loads for
+`choice.ai`, the model and effort show the choice alone, disabled. In a narrow pane the picker
+wraps; put it on its own row under the title.
+
+```tsx
+<AgentPicker ais={[{ id: "claude", label: "Claude Code" }, { id: "devin", label: "Devin" }]}
+  choice={chat.choice} choices={chat.choices} loading={refreshing()}
+  onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />
+```
+
 ### Keys
 
 While `running`, the handlers you pass to the Composer (or ChatView) decide what the send key (by

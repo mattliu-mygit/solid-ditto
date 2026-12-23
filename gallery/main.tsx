@@ -2,6 +2,7 @@ import { render, type JSX } from "@solidjs/web";
 import { createSignal, For, onSettled, Show, untrack, type Accessor } from "solid-js";
 import {
   AgentChat,
+  AgentPicker,
   ApprovalCard,
   ChatView,
   Composer,
@@ -17,6 +18,8 @@ import {
   Suggestions,
   Thread,
   type AgentChatActions,
+  type AgentChoice,
+  type AgentChoices,
   type QueueItem,
   type StepTone,
 } from "../src/chat";
@@ -24,7 +27,7 @@ import { CopyButton, Markdown } from "../src";
 import { Kbd } from "../src/Kbd";
 import "../src/styles.css";
 import "./gallery.css";
-import { AGENT_STATES, ANSWER, CODEX_STREAM, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
+import { AGENT_STATES, ANSWER, CODEX_STREAM, PICKER_AIS, PICKER_CHOICES, QUOTE, STREAM, TOOL_STEPS } from "./fixtures";
 
 function Section(props: { title: string; children: JSX.Element }) {
   return (
@@ -330,6 +333,71 @@ function AgentChats() {
   );
 }
 
+const PICKERS: { title: string; choice: AgentChoice; loaded: boolean }[] = [
+  { title: "Devin, in a 490-pixel chat pane", choice: { ai: "devin", model: "claude-opus-5-5-medium" }, loaded: true },
+  { title: "Claude Code, its list stale", choice: { ai: "claude", model: "opus", effort: "medium" }, loaded: true },
+  { title: "Codex, before its models load", choice: { ai: "codex", model: "gpt-6-sol", effort: "high" }, loaded: false },
+];
+
+/**
+ * AgentPicker in a chat pane's header, as a chat-only plugin draws it. Choosing changes the choice
+ * at once; a new AI or a refresh loads its models after a moment, as eevee-chat would.
+ */
+function AgentPickers() {
+  return (
+    <For each={PICKERS}>
+      {(entry) => {
+        const [choice, setChoice] = createSignal(entry.choice);
+        const [choices, setChoices] = createSignal<AgentChoices | undefined>(entry.loaded ? PICKER_CHOICES[entry.choice.ai] : undefined);
+        const [loading, setLoading] = createSignal(!entry.loaded);
+        const [called, setCalled] = createSignal("");
+        const load = (ai: string) => {
+          setLoading(true);
+          setTimeout(() => {
+            setChoices({ ...PICKER_CHOICES[ai], stale: false });
+            setLoading(false);
+          }, 1200);
+        };
+        return (
+          <Section title={`AgentPicker: ${entry.title}`}>
+            <div class="g-picker-pane">
+              <div class="g-picker-head">
+                <h3>Ask Trubbish</h3>
+                <button type="button" class="sc-button">
+                  New chat
+                </button>
+              </div>
+              <AgentPicker
+                ais={PICKER_AIS}
+                choice={choice()}
+                choices={choices()}
+                loading={loading()}
+                onChoose={(next) => {
+                  setChoice(next);
+                  setCalled(`onChoose(${JSON.stringify(next)})`);
+                }}
+                onNewChat={(ai) => {
+                  setChoice({ ai });
+                  setChoices(undefined);
+                  setCalled(`onNewChat("${ai}")`);
+                  load(ai);
+                }}
+                onRefresh={() => {
+                  setCalled("onRefresh()");
+                  load(choice().ai);
+                }}
+              />
+            </div>
+            <p class="g-note" role="status">
+              {called() ? `Called ${called()}` : ""}
+            </p>
+          </Section>
+        );
+      }}
+    </For>
+  );
+}
+
 function Theme(props: { mode: "light" | "dark" }) {
   const [open, setOpen] = createSignal<string | null>("t2");
   const [picked, setPicked] = createSignal<string | null>(null);
@@ -344,6 +412,7 @@ function Theme(props: { mode: "light" | "dark" }) {
         <CodexChat mode={props.mode} />
       </Section>
       <AgentChats />
+      <AgentPickers />
       <Section title="Tool steps, folded and open">
         <div class="g-card">
           <Steps label="Completed operations" summary="3 completed operations" note="Codex · Auth refactor" defaultOpen intro="Activity in the loaded history.">

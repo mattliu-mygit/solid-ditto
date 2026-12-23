@@ -135,3 +135,26 @@ body {
   inline-size: 430px;
   max-inline-size: 100%;
 }
+
+/* A chat pane's header as wide as Trubbish's chat, with AgentPicker on its second row. */
+.g-picker-pane {
+  display: grid;
+  gap: 8px;
+  inline-size: 490px;
+  max-inline-size: 100%;
+  padding: 12px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+}
+
+.g-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.g-picker-head > h3 {
+  margin: 0;
+  font-size: 15px;
+}
