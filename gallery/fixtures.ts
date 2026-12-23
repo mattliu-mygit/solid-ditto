@@ -1,5 +1,5 @@
 // Invented data for the gallery: a review of a cache config change, and an agent chat about disk space.
-import type { AgentChoices, ChatItem, ChatState, ChatSummary } from "../src/chat";
+import type { AgentChoices, ChatItem, ChatState, ChatSummary, ContextUsage } from "../src/chat";
 
 export const QUOTE = "const DefaultTTL = 18 * time.Minute";
 
@@ -220,6 +220,15 @@ export const PICKER_CHOICES: Record<string, AgentChoices> = {
 
 // The side-panel chat: an idle chat and a running one, and the past chats its history lists.
 
+/** The idle side-panel chat's context, with the tokens eevee-chat adds for the last turn and the chat. */
+const IDLE_CONTEXT: ContextUsage = {
+  used: 300_000,
+  window: 1_000_000,
+  compacts_at: 500_000,
+  last_turn: { input: 18_000, cache_read: 278_000, cache_write: 4_000, output: 2_000 },
+  turns_total: { input: 96_000, cache_read: 1_240_000, cache_write: 31_000, output: 14_000 },
+};
+
 export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }[] = [
   {
     name: "idle",
@@ -230,8 +239,8 @@ export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }
         { kind: "assistant", id: "a1", text: FOUND, streaming: false },
         { kind: "ended", id: "e1", reason: "completed", error: null },
       ],
-      // 60% of the way to compacting: the ring stays muted.
-      context: { used: 300_000, window: 1_000_000, compacts_at: 500_000 },
+      // 60% of the way to compacting: the ring stays muted. Its popover breaks the last turn down.
+      context: IDLE_CONTEXT,
     }),
   },
   {

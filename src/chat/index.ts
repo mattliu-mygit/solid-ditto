@@ -8,7 +8,7 @@ export { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary, ty
 export { ChatView, type ChatViewProps, type ChatViewStatus } from "./ChatView";
 export { Composer, type ComposerLayout, type ComposerProps, type SendKey } from "./Composer";
 export { ComposerChip, type ComposerChipProps } from "./ComposerChip";
-export { ContextRing, type ContextRingProps } from "./ContextRing";
+export { ContextRing, type ContextBreakdown, type ContextRingProps, type ContextUsage, type TurnTokens } from "./ContextRing";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorNotice, type ErrorNoticeProps } from "./ErrorNotice";
 export { Message, type MessageProps, type MessageRole } from "./Message";

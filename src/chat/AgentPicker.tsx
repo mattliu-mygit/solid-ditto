@@ -1,12 +1,12 @@
 import * as menu from "@zag-js/menu";
-import { createEffect, createMemo, createUniqueId, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import { IconButton } from "../Button";
 import { Checkbox } from "../Checkbox";
 import { CheckIcon, RefreshIcon } from "../icons";
 import { fitWindow } from "../Menu";
 import { spread, useMachine } from "../zag";
 import type { Ai, Choice, Choices, ModelOption } from "./agentChat.gen";
-import { formatTokens, readableModel, shortModel } from "./names";
+import { budgetSizes, formatTokens, MAKERS, makerOf, readableModel, shortModel } from "./names";
 
 /**
  * The models an AI offers, as eevee-chat's `chat-choices` lists them: families, such as Claude Opus
@@ -49,7 +49,8 @@ export interface AgentPickerProps {
   /**
    * compact: the context sizes, in tokens, the menu offers under "Compacts at", after "Default";
    * choosing one calls onChoose with the choice and its `context_budget`. Pass the AI's own, such
-   * as `CONTEXT_BUDGETS[choice.ai]`. Without it, the menu has no such section.
+   * as `CONTEXT_BUDGETS[choice.ai]`. Without it, the menu has no such section. In AgentChat, pass
+   * them as its `contextBudgets` instead, which offers them in the ContextRing's popover.
    */
   budgets?: readonly number[];
   class?: string;
@@ -188,15 +189,22 @@ function picking(props: AgentPickerProps) {
 
 /** One choice in the compact picker's menu. */
 type MenuRow = { value: string; label: string; checked: boolean; disabled?: boolean };
+/** A list of rows under a label in the compact picker's menu: the AIs, or one maker's models. */
+type MenuGroup = { id: string; label: string; rows: MenuRow[] };
 
 /**
  * The compact variant: the chosen option's label as plain text, opening a menu upward, aligned to
- * its end. The menu lists the AIs and the models; then the efforts on one line with Fast at its
- * end, and with `budgets` the sizes it compacts at on another; then Refresh models. In a short
- * window the menu scrolls, the lines and Refresh models staying at its bottom. ↑ and ↓ move between the lists' rows and those
- * lines, landing on a line's chosen one, and ← and → move along a line. Choosing an AI closes the
- * menu, as it starts a new chat; the other choices leave it open, so the effort and Fast can follow
- * the model.
+ * its end. The menu has a search box at its top, then the AIs and the models, under their makers'
+ * names when there are several makers; then the efforts on one line with Fast at its end, and with
+ * `budgets` the sizes it compacts at on another; then Refresh models. In a short window the models
+ * scroll, the search staying at the top and the lines and Refresh models at the bottom.
+ *
+ * The focus starts in the search box. Typing keeps the models whose family or option label holds
+ * the words, and hides the AIs and any maker left empty; Enter chooses the first model left, ↓ goes
+ * into the list, and Esc empties the box, or closes the menu once it is empty. In the list ↑ and ↓
+ * move between the rows and the lines, landing on a line's chosen one, ↑ from the top going back to
+ * the search, and ← and → move along a line. Choosing an AI closes the menu, as it starts a new
+ * chat; the other choices leave it open, so the effort and Fast can follow the model.
  */
 function CompactPicker(props: AgentPickerProps) {
   const id = createUniqueId();
@@ -211,15 +219,32 @@ function CompactPicker(props: AgentPickerProps) {
   };
   const summary = () => (props.showAi ? `${aiLabel()} · ${shortModel(optionLabel())}` : shortModel(optionLabel()));
   const hasFast = () => !!current()?.family.options.some((o) => o.fast);
+  const [query, setQuery] = createSignal("");
+  let search: HTMLInputElement | undefined;
+  let list: HTMLElement | undefined;
 
-  const lists = createMemo(() => {
-    const listed = (families() ?? []).map((family) => ({ value: `model:${family.id}`, label: family.label, checked: family.id === current()?.family.id }));
-    return [
-      { id: "ai", label: "AI", rows: props.ais.map((ai) => ({ value: `ai:${ai.id}`, label: ai.label, checked: ai.id === props.choice.ai })) },
-      // As in the row: a model the list doesn't have, or none, shows first, checked and not choosable.
-      { id: "model", label: "Model", rows: current() ? listed : [{ value: "model:", label: unlisted(), checked: true, disabled: true }, ...listed] },
-    ];
+  const lists = createMemo<MenuGroup[]>(() => {
+    const words = query().trim().toLowerCase();
+    const matches = (family: Family) => !words || [family.label, ...family.options.map((o) => o.label)].some((label) => label.toLowerCase().includes(words));
+    const row = (family: Family): MenuRow => ({ value: `model:${family.id}`, label: family.label, checked: family.id === current()?.family.id });
+    const all = families() ?? [];
+    const makers = new Set(all.map(makerOf));
+    // One maker's models are just "Model"; several makers' each go under the maker's name.
+    const models: MenuGroup[] =
+      makers.size < 2
+        ? [{ id: "model", label: "Model", rows: all.filter(matches).map(row) }]
+        : MAKERS.filter((maker) => makers.has(maker)).map((maker) => ({ id: `maker-${maker}`, label: maker, rows: all.filter((f) => makerOf(f) === maker && matches(f)).map(row) }));
+    // As in the row: a model the list doesn't have, or none, shows first, checked and not choosable.
+    if (!current()) {
+      const unknown = { value: "model:", label: unlisted(), checked: true, disabled: true };
+      if (models[0]?.id === "model") models[0].rows.unshift(unknown);
+      else models.unshift({ id: "model", label: "Model", rows: [unknown] });
+    }
+    const ais: MenuGroup = { id: "ai", label: "AI", rows: props.ais.map((ai) => ({ value: `ai:${ai.id}`, label: ai.label, checked: ai.id === props.choice.ai })) };
+    // A search names models, so it hides the AIs; a group left empty goes.
+    return [...(words ? [] : [ais]), ...models].filter((group) => group.rows.length > 0);
   });
+  const anyModel = () => lists().some((group) => group.id !== "ai" && group.rows.some((row) => !row.disabled));
   const effortRows = createMemo<MenuRow[]>(() => {
     if (current()) return efforts().map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: e === effort() }));
     const shown = !families() && props.choice.effort;
@@ -229,7 +254,7 @@ function CompactPicker(props: AgentPickerProps) {
   const budgetRows = createMemo<MenuRow[]>(() => {
     if (!props.budgets) return [];
     const chosen = props.choice.context_budget;
-    const sizes = chosen === undefined || props.budgets.includes(chosen) ? props.budgets : [...props.budgets, chosen].sort((a, b) => a - b);
+    const sizes = budgetSizes(props.budgets, chosen);
     return [
       { value: "budget:", label: "Default", checked: chosen === undefined },
       ...sizes.map((size) => ({ value: `budget:${size}`, label: formatTokens(size), checked: size === chosen })),
@@ -270,7 +295,48 @@ function CompactPicker(props: AgentPickerProps) {
   };
   // Opening shows the chosen model in its list.
   const positioning = fitWindow("top-end", "fixed", '.sc-agent-menu-models [aria-checked="true"]');
-  const api = useMachine(menu.machine, () => ({ id, closeOnSelect: false, positioning, onHighlightChange, onSelect: (details) => select(details.value) }), menu.connect);
+  const api = useMachine(
+    menu.machine,
+    () => ({
+      id,
+      closeOnSelect: false,
+      positioning,
+      onHighlightChange,
+      onSelect: (details: menu.SelectionDetails) => select(details.value),
+      // The focus starts in the search box, which sits over the list, outside the menu's own element.
+      initialFocusEl: () => search ?? null,
+      onInteractOutside: (event: menu.InteractOutsideEvent) => {
+        if (search?.parentElement?.contains(event.detail.originalEvent.target as Node)) event.preventDefault();
+      },
+      // Esc empties the search before it closes the menu.
+      onEscapeKeyDown: (event: KeyboardEvent) => {
+        if (!query()) return;
+        event.preventDefault();
+        setQuery("");
+      },
+      // Each opening starts with the whole list.
+      onOpenChange: (details: menu.OpenChangeDetails) => {
+        if (!details.open) setQuery("");
+      },
+    }),
+    menu.connect,
+  );
+  // ↓ from the search box puts the focus in the list, on its first row; Enter chooses the first model.
+  const searchKeys = (event: KeyboardEvent) => {
+    const first = (selector: string) => list?.querySelector<HTMLElement>(`${selector}:not([data-disabled])`)?.dataset.value;
+    if (event.key === "ArrowDown") {
+      const value = first('[role^="menuitem"]');
+      if (!value || !list) return;
+      event.preventDefault();
+      list.focus();
+      highlighted = value;
+      api().setHighlightedValue(value);
+    } else if (event.key === "Enter" && query().trim()) {
+      const value = first('.sc-agent-menu-models [role^="menuitem"]');
+      event.preventDefault();
+      if (value) select(value);
+    }
+  };
   const row = (item: MenuRow, type: "radio" | "checkbox", closeOnSelect = false) =>
     api().getOptionItemProps({ type, value: item.value, checked: item.checked, disabled: item.disabled, closeOnSelect, valueText: item.label });
 
@@ -296,6 +362,11 @@ function CompactPicker(props: AgentPickerProps) {
         return !on || item === landing(on);
       });
       const at = stops.findIndex((stop) => stop === now || (line !== undefined && lineOf(stop) === line));
+      if (at === 0 && !down && search) {
+        event.preventDefault();
+        search.focus();
+        return;
+      }
       next = at === -1 ? (down ? stops[0] : stops.at(-1)) : stops[at + (down ? 1 : -1)];
     }
     event.preventDefault();
@@ -334,62 +405,88 @@ function CompactPicker(props: AgentPickerProps) {
       {/* Beside the button rather than in a portal, so it keeps the theme of the page part around it;
           fixed to the window, so a pane that scrolls or clips doesn't cut it. */}
       <div ref={spread(() => api().getPositionerProps())} class="pt-menu-positioner">
-        <div ref={content} class="pt-menu sc-agent-menu">
-          <For each={lists()} keyed={(list) => list.id}>
-            {(list) => (
-              <div
-                ref={spread(() => api().getItemGroupProps({ id: list().id }))}
-                class={["sc-agent-menu-group", `sc-agent-menu-${list().id}s`]}
-              >
-                <div ref={spread(() => api().getItemGroupLabelProps({ htmlFor: list().id }))} class="sc-agent-menu-label">
-                  {list().label}
-                  <Show when={list().id === "ai"}>
-                    <span class="sc-agent-menu-note"> · a new AI starts a new chat</span>
-                  </Show>
-                </div>
-                <For each={list().rows} keyed={(item) => item.value}>
-                  {(item) => (
-                    <div ref={spread(() => row(item(), "radio", list().id === "ai"))} class="pt-menu-item">
-                      <MenuCheck on={item().checked} />
-                      {item().label}
-                    </div>
-                  )}
-                </For>
-              </div>
-            )}
-          </For>
-          {/* Kept at the bottom of the menu while the models scroll under it. */}
-          <div class="sc-agent-menu-footer">
-            <For each={lines()} keyed={(line) => line.id}>
-              {(line) => (
-                <div ref={spread(() => api().getItemGroupProps({ id: line().id }))} class="sc-agent-menu-line">
-                  <div ref={spread(() => api().getItemGroupLabelProps({ htmlFor: line().id }))} class="sc-agent-menu-label">
-                    {line().label}
+        <div class="pt-menu sc-agent-menu" hidden={!api().open}>
+          <div class="sc-agent-menu-search">
+            <input
+              ref={(element: HTMLInputElement) => (search = element)}
+              type="search"
+              class="sc-agent-menu-search-input"
+              aria-label="Search models"
+              aria-controls={api().getContentProps().id as string}
+              placeholder="Search models"
+              autocomplete="off"
+              spellcheck={false}
+              value={query()}
+              onInput={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={searchKeys}
+            />
+          </div>
+          <div
+            ref={(element: HTMLElement) => {
+              list = element;
+              content(element);
+            }}
+            class="sc-agent-menu-list"
+          >
+            <For each={lists()} keyed={(group) => group.id}>
+              {(group) => (
+                <div
+                  ref={spread(() => api().getItemGroupProps({ id: group().id }))}
+                  class={["sc-agent-menu-group", group().id === "ai" ? "sc-agent-menu-ais" : "sc-agent-menu-models"]}
+                >
+                  <div ref={spread(() => api().getItemGroupLabelProps({ htmlFor: group().id }))} class="sc-agent-menu-label">
+                    {group().label}
+                    <Show when={group().id === "ai"}>
+                      <span class="sc-agent-menu-note"> · a new AI starts a new chat</span>
+                    </Show>
                   </div>
-                  <For each={line().rows} keyed={(item) => item.value}>
+                  <For each={group().rows} keyed={(item) => item.value}>
                     {(item) => (
-                      <div ref={spread(() => row(item(), "radio"))} class="sc-agent-menu-segment">
+                      <div ref={spread(() => row(item(), "radio", group().id === "ai"))} class="pt-menu-item">
+                        <MenuCheck on={item().checked} />
                         {item().label}
                       </div>
                     )}
                   </For>
-                  <Show when={line().fast}>
-                    <div ref={spread(() => row({ value: "fast", label: "Fast", checked: fast() }, "checkbox"))} class="sc-agent-menu-segment sc-agent-menu-fast">
-                      Fast
-                    </div>
-                  </Show>
                 </div>
               )}
             </For>
-            <div ref={spread(() => api().getSeparatorProps())} class="sc-agent-menu-separator" />
-            <div
-              ref={spread(() => ({ ...api().getItemProps({ value: "refresh", closeOnSelect: false }), "aria-busy": props.loading ? "true" : undefined, "aria-disabled": props.loading ? "true" : undefined }))}
-              class="pt-menu-item sc-agent-menu-refresh"
-            >
-              <span class="pt-menu-item-check" aria-hidden="true">
-                <RefreshIcon />
-              </span>
-              {props.loading ? "Refreshing models…" : "Refresh models"}
+            <Show when={query().trim() && !anyModel()}>
+              <div class="sc-agent-menu-empty">No models match “{query().trim()}”</div>
+            </Show>
+            {/* Kept at the bottom of the menu while the models scroll under it. */}
+            <div class="sc-agent-menu-footer">
+              <For each={lines()} keyed={(line) => line.id}>
+                {(line) => (
+                  <div ref={spread(() => api().getItemGroupProps({ id: line().id }))} class="sc-agent-menu-line">
+                    <div ref={spread(() => api().getItemGroupLabelProps({ htmlFor: line().id }))} class="sc-agent-menu-label">
+                      {line().label}
+                    </div>
+                    <For each={line().rows} keyed={(item) => item.value}>
+                      {(item) => (
+                        <div ref={spread(() => row(item(), "radio"))} class="sc-agent-menu-segment">
+                          {item().label}
+                        </div>
+                      )}
+                    </For>
+                    <Show when={line().fast}>
+                      <div ref={spread(() => row({ value: "fast", label: "Fast", checked: fast() }, "checkbox"))} class="sc-agent-menu-segment sc-agent-menu-fast">
+                        Fast
+                      </div>
+                    </Show>
+                  </div>
+                )}
+              </For>
+              <div ref={spread(() => api().getSeparatorProps())} class="sc-agent-menu-separator" />
+              <div
+                ref={spread(() => ({ ...api().getItemProps({ value: "refresh", closeOnSelect: false }), "aria-busy": props.loading ? "true" : undefined, "aria-disabled": props.loading ? "true" : undefined }))}
+                class="pt-menu-item sc-agent-menu-refresh"
+              >
+                <span class="pt-menu-item-check" aria-hidden="true">
+                  <RefreshIcon />
+                </span>
+                {props.loading ? "Refreshing models…" : "Refresh models"}
+              </div>
             </div>
           </div>
         </div>

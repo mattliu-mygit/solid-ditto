@@ -188,8 +188,9 @@ describe("AgentPicker", () => {
       const { open, group } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
       await open();
       expect(group("AI").getByRole("menuitemradio", { name: "Devin" })).toHaveAttribute("aria-checked", "true");
-      expect(group("Model").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Opus 5.5", "SWE-2"]);
-      expect(group("Model").getByRole("menuitemradio", { name: "Claude Opus 5.5" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Anthropic").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Opus 5.5"]);
+      expect(group("Anthropic").getByRole("menuitemradio", { name: "Claude Opus 5.5" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Cognition").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["SWE-2"]);
       expect(group("Effort").getByRole("menuitemradio", { name: "Medium" })).toHaveAttribute("aria-checked", "true");
       expect(screen.getByRole("menuitemcheckbox", { name: "Fast" })).toHaveAttribute("aria-checked", "false");
       expect(screen.getByRole("menuitem", { name: "Refresh models" })).toBeInTheDocument();
@@ -206,7 +207,7 @@ describe("AgentPicker", () => {
       expect(screen.getByRole("menuitemcheckbox", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
       fireEvent.click(group("Effort").getByRole("menuitemradio", { name: "High" }));
       await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-high-fast" }));
-      fireEvent.click(group("Model").getByRole("menuitemradio", { name: "SWE-2" }));
+      fireEvent.click(group("Cognition").getByRole("menuitemradio", { name: "SWE-2" }));
       await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "swe-2" }));
       expect(onChoose).toHaveBeenCalledTimes(3);
       expect(screen.getByRole("menu")).toBeInTheDocument();
@@ -310,6 +311,72 @@ describe("AgentPicker", () => {
       } finally {
         delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
       }
+    });
+
+    it("groups the models under their makers in a fixed order, or under Model for one maker", async () => {
+      const many: AgentChoices = {
+        ...DEVIN,
+        families: [
+          { id: "swe-2", label: "SWE-2", options: [{ model: "swe-2", effort: null, fast: false, label: "SWE-2", window: null }] },
+          { id: "fusion", label: "Fusion", options: [{ model: "fusion", effort: null, fast: false, label: "Fusion", window: null }] },
+          { id: "gpt-6-sol", label: "GPT-6 Sol", options: [{ model: "gpt-6-sol", effort: null, fast: false, label: "GPT-6 Sol", window: null }] },
+          { id: "grok-4.7", label: "Grok 4.7", options: [{ model: "grok-4-7", effort: null, fast: false, label: "Grok 4.7", window: null }] },
+          { id: "claude-opus-5.5", label: "Claude Opus 5.5", options: [{ model: "claude-opus-5-5", effort: null, fast: false, label: "Claude Opus 5.5", window: null }] },
+          { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", options: [{ model: "gemini-3-8-flash", effort: null, fast: false, label: "Gemini 3.8 Flash", window: null }] },
+        ],
+      };
+      const first = compact({ ai: "devin", model: "swe-2" }, many);
+      await first.open();
+      const labels = () => [...document.querySelectorAll(".sc-agent-menu-group > .sc-agent-menu-label")].map((label) => label.textContent);
+      expect(labels()).toEqual(["AI · a new AI starts a new chat", "Anthropic", "OpenAI", "Google", "Cognition", "xAI", "Other"]);
+      expect(first.group("Other").getByRole("menuitemradio", { name: "Fusion" })).toBeInTheDocument();
+      cleanup();
+      const second = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
+      await second.open();
+      expect(labels()).toEqual(["AI · a new AI starts a new chat", "Model"]);
+    });
+
+    it("searches the models from a box that has the focus on opening: groups left empty go, Enter chooses the first left", async () => {
+      const { open, onChoose } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
+      await open();
+      const search = screen.getByRole("searchbox", { name: "Search models" });
+      await waitFor(() => expect(search).toHaveFocus());
+      // An option's label counts: "fast" matches only Opus's options.
+      fireEvent.input(search, { target: { value: "FAST" } });
+      flush();
+      expect(screen.queryByRole("group", { name: /^AI/ })).toBeNull();
+      expect(screen.queryByRole("group", { name: "Cognition" })).toBeNull();
+      expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Opus 5.5", "Low", "Medium", "High"]);
+      fireEvent.input(search, { target: { value: "swe" } });
+      flush();
+      expect(screen.queryByRole("group", { name: "Anthropic" })).toBeNull();
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "swe-2" });
+      fireEvent.input(search, { target: { value: "nothing like it" } });
+      flush();
+      expect(screen.getByRole("menu")).toHaveTextContent("No models match “nothing like it”");
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("from the search: ↓ goes into the list, ↑ at its top comes back, and Esc empties the box before it closes the menu", async () => {
+      const { open, trigger } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
+      const list = await open();
+      const search = screen.getByRole("searchbox", { name: "Search models" });
+      await waitFor(() => expect(search).toHaveFocus());
+      fireEvent.input(search, { target: { value: "swe" } });
+      flush();
+      fireEvent.keyDown(search, { key: "ArrowDown" });
+      expect(list).toHaveFocus();
+      await waitFor(() => expect(list.querySelector("[data-highlighted]")?.textContent).toBe("SWE-2"));
+      fireEvent.keyDown(list, { key: "ArrowUp" });
+      expect(search).toHaveFocus();
+      fireEvent.keyDown(search, { key: "Escape" });
+      await waitFor(() => expect(search).toHaveValue(""));
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: /^AI/ })).toBeInTheDocument();
+      fireEvent.keyDown(search, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await waitFor(() => expect(trigger).toHaveFocus());
     });
 
     it("calls onRefresh from Refresh models", async () => {

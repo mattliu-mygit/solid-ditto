@@ -608,11 +608,52 @@
   min-inline-size: 0;
 }
 
-/* ContextRing: how full the agent's context is, muted until it nears the size it compacts at. */
-.sc-context-ring {
+/* The chevron after a chip that opens a menu: smaller than its icon. */
+.sc-composer-chip .sc-composer-chip-chevron {
   display: inline-flex;
   flex: none;
+  margin-inline-start: -2px;
+}
+
+.sc-composer-chip .sc-composer-chip-chevron svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+/* A chip's menu with descriptions wraps them rather than growing past a narrow pane. */
+.sc-composer-chip-menu .pt-menu {
+  max-inline-size: min(22rem, calc(100vw - 2 * var(--s-space-8)));
+}
+
+/* ContextRing: how full the agent's context is, muted until it nears the size it compacts at; a
+   button that opens the context's popover. */
+.sc-context-root {
+  display: inline-flex;
+  flex: none;
+}
+
+.sc-context-ring {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  block-size: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--s-radius-sm);
+  background: transparent;
   color: var(--s-text-muted);
+  cursor: pointer;
+}
+
+.sc-context-ring:hover,
+.sc-context-ring[aria-expanded="true"] {
+  background: var(--s-secondary-hover);
+}
+
+.sc-context-ring:focus-visible {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 0;
 }
 
 .sc-context-ring[data-level="noticed"] {
@@ -634,6 +675,129 @@
 
 .sc-context-ring-fill {
   stroke: currentColor;
+}
+
+/* The popover: the title, the line in words, the bar, the turns' tokens, and Compacts at. */
+.sc-context-popover {
+  display: grid;
+  gap: var(--s-space-8);
+  box-sizing: border-box;
+  inline-size: 23rem;
+  max-inline-size: calc(100vw - 2 * var(--s-space-8));
+  max-block-size: var(--available-height, none);
+  overflow-y: auto;
+  padding: var(--s-space-12);
+  border: var(--s-overlay-border);
+  border-radius: var(--s-radius-popover);
+  background: var(--s-overlay-surface);
+  box-shadow: var(--s-shadow-dropdown);
+  color: var(--s-text);
+  font-size: var(--s-size-sm);
+}
+
+.sc-context-popover[hidden] {
+  display: none;
+}
+
+.sc-context-popover:focus-visible {
+  outline: none;
+}
+
+.sc-context-popover p {
+  margin: 0;
+}
+
+.sc-context-title {
+  font-weight: 600;
+}
+
+.sc-context-turn {
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
+}
+
+/* Used, then the room left before it compacts, then the rest of the window, striped thinner. */
+.sc-context-bar {
+  display: flex;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--s-border-muted);
+}
+
+.sc-context-bar > span {
+  flex: none;
+}
+
+.sc-context-bar-used {
+  background: var(--s-text-muted);
+}
+
+.sc-context-root:has([data-level="noticed"]) .sc-context-bar-used {
+  background: var(--s-text);
+}
+
+.sc-context-root:has([data-level="warning"]) .sc-context-bar-used {
+  background: var(--s-warning);
+}
+
+.sc-context-bar-left {
+  background: var(--s-border-strong);
+}
+
+.sc-context-bar-rest {
+  background: var(--s-border-muted);
+}
+
+/* Compacts at: a label, then each size as a segment, the chosen one outlined, as in the picker. */
+.sc-context-budgets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sc-context-budgets-label {
+  margin-block-end: var(--s-space-4);
+  padding: 0;
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
+}
+
+.sc-context-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.sc-context-segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--s-control-height-sm);
+  padding: 0 var(--s-space-8);
+  border: var(--s-border-thin) solid transparent;
+  border-radius: var(--s-radius-sm);
+  box-sizing: border-box;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sc-context-segment:hover {
+  background: var(--s-secondary-hover);
+}
+
+.sc-context-segment:has(input:checked) {
+  border-color: var(--s-border-strong);
+  background: var(--s-background);
+}
+
+.sc-context-segment:has(input:focus-visible) {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 0;
 }
 
 /* Queue: quieter than the conversation above it. */
@@ -1024,12 +1188,65 @@
   margin-inline-start: var(--s-space-4);
 }
 
-/* As tall as the room above the button allows (.pt-menu's max height), scrolling past it: the
-   Effort and Compacts at lines and Refresh models stay at its bottom while the models scroll under
-   them, and the Model label at its top. */
+/* As tall as the room above the button allows (.pt-menu's max height): the search box stays at its
+   top, and the list under it scrolls, the Effort and Compacts at lines and Refresh models staying at
+   its bottom while the models scroll under them, each maker's label at the top while its models pass. */
 .sc-agent-menu {
+  display: flex;
+  flex-direction: column;
   min-inline-size: 14rem;
   max-inline-size: calc(100vw - 2 * var(--s-space-8));
+  overflow: hidden;
+  padding: 0;
+}
+
+.sc-agent-menu[hidden] {
+  display: none;
+}
+
+/* The search box over the list, which stays while the list scrolls. */
+.sc-agent-menu-search {
+  flex: none;
+  padding: var(--s-space-4);
+  border-block-end: var(--s-border-thin) solid var(--s-border);
+}
+
+.sc-agent-menu-search-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--s-control-height-sm);
+  padding: 0 var(--s-space-8);
+  border: var(--s-border-thin) solid transparent;
+  border-radius: var(--s-radius-sm);
+  background: transparent;
+  color: var(--s-text);
+  font: inherit;
+}
+
+.sc-agent-menu-search-input::placeholder {
+  color: var(--s-text-muted);
+}
+
+.sc-agent-menu-search-input:focus-visible {
+  border-color: var(--s-focus-ring-color);
+  outline: none;
+}
+
+/* The menu's own element: the rows, scrolling, with the lines' footer stuck at its bottom. */
+.sc-agent-menu-list {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--s-space-4);
+}
+
+.sc-agent-menu-list:focus-visible {
+  outline: none;
+}
+
+.sc-agent-menu-empty {
+  padding: var(--s-space-8);
+  color: var(--s-text-muted);
 }
 
 .sc-agent-menu-footer {

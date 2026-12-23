@@ -272,15 +272,30 @@ describe("AgentChat", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
-  it("draws a ContextRing from state.context just left of composerToolbarEnd, and none while context is null", () => {
+  it("draws a ContextRing from state.context just left of composerToolbarEnd, empty at 0 used, and none while context is null", () => {
     const { setState } = setup(chat([USER]), { composerToolbarEnd: <button type="button">Opus 5.5</button> });
     const end = document.querySelector(".sc-composer-toolbar-end")!;
-    expect(screen.queryByRole("img", { name: /tokens/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Context/ })).toBeNull();
     setState(chat([USER], { context: { used: 312_000, window: 1_000_000, compacts_at: 500_000 } }));
     flush();
-    const ring = screen.getByRole("img", { name: "312k of 500k tokens before it compacts" });
-    expect([...end.children].map((child) => child.textContent || child.getAttribute("aria-label"))).toEqual(["312k of 500k tokens before it compacts", "Opus 5.5"]);
-    expect(ring.parentElement).toBe(end);
+    const ring = screen.getByRole("button", { name: "Context: 312k of 500k tokens before it compacts" });
+    expect([...end.children].map((child) => child.querySelector("button")?.getAttribute("aria-label") ?? child.textContent)).toEqual(["Context: 312k of 500k tokens before it compacts", "Opus 5.5"]);
+    expect(ring.parentElement?.parentElement).toBe(end);
+    setState(chat([USER], { context: { used: 0, window: 1_000_000, compacts_at: 500_000 } }));
+    flush();
+    expect(screen.getByRole("button", { name: "Context: 0 of 500k tokens before it compacts" })).toBeInTheDocument();
+  });
+
+  it("offers contextBudgets in the ring's popover and calls onContextBudget, with the last turn's tokens from state.context", async () => {
+    const onContextBudget = vi.fn();
+    const context = { used: 312_000, window: 1_000_000, compacts_at: 500_000, last_turn: { input: 18_000, cache_read: 290_000, cache_write: 4_000, output: 2_000 } };
+    setup(chat([USER], { context }), { contextBudgets: [200_000, 500_000], contextBudget: 500_000, onContextBudget });
+    fireEvent.click(screen.getByRole("button", { name: /^Context/ }));
+    const popover = await screen.findByRole("dialog", { name: "Context" });
+    expect(popover).toHaveTextContent("Last turn: 290k read from cache · 18k new · 4k written to cache · 2k output");
+    expect(within(popover).getByRole("radio", { name: "500k" })).toBeChecked();
+    fireEvent.click(within(popover).getByRole("radio", { name: "200k" }));
+    expect(onContextBudget).toHaveBeenCalledExactlyOnceWith(200_000);
   });
 
   it("puts a message back in the composer when its send fails, before anything typed since", async () => {

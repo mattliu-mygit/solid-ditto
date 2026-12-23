@@ -73,6 +73,7 @@
     "@zag-js/core": "1.48.0",
     "@zag-js/dialog": "1.48.0",
     "@zag-js/menu": "1.48.0",
+    "@zag-js/popover": "1.48.0",
     "@zag-js/vanilla": "1.48.0",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",

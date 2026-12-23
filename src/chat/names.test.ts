@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTokens, readableModel, shortModel } from "./names";
+import { budgetSizes, formatTokens, makerOf, readableModel, shortModel } from "./names";
 
 describe("readableModel", () => {
   it.each([
@@ -39,5 +39,31 @@ describe("formatTokens", () => {
     [1_500_000, "1.5M"],
   ])("writes %i as %s", (tokens, words) => {
     expect(formatTokens(tokens)).toBe(words);
+  });
+});
+
+describe("makerOf", () => {
+  it.each([
+    ["claude-opus-5.5", "Claude Opus 5.5", "Anthropic"],
+    ["opus", "Opus 5.5", "Anthropic"],
+    ["haiku", "Haiku 4.5", "Anthropic"],
+    ["gpt-6-sol", "GPT-6 Sol", "OpenAI"],
+    ["o3", "o3", "OpenAI"],
+    ["codex-mini", "Codex Mini", "OpenAI"],
+    ["gemini-3.8-flash", "Gemini 3.8 Flash", "Google"],
+    ["swe-2", "SWE-2", "Cognition"],
+    ["grok-4.7", "Grok 4.7", "xAI"],
+    ["fusion", "Fusion", "Other"],
+    ["nemotron-3-ultra", "Nemotron 3 Ultra", "Other"],
+  ] as const)("puts %s under %s's maker %s", (id, label, maker) => {
+    expect(makerOf({ id, label })).toBe(maker);
+  });
+});
+
+describe("budgetSizes", () => {
+  it("adds a chosen size the list lacks, in order, and leaves the list alone otherwise", () => {
+    expect(budgetSizes([200_000, 300_000], 250_000)).toEqual([200_000, 250_000, 300_000]);
+    expect(budgetSizes([200_000, 300_000], 300_000)).toEqual([200_000, 300_000]);
+    expect(budgetSizes([200_000, 300_000], undefined)).toEqual([200_000, 300_000]);
   });
 });

@@ -242,3 +242,9 @@ body {
   padding: 12px;
   border-block-start: 1px solid var(--s-border);
 }
+
+/* ComposerChip menus side by side, as on a composer's bottom row. */
+.g-chip-row {
+  display: flex;
+  gap: var(--s-space-8);
+}

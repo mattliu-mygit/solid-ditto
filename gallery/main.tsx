@@ -338,17 +338,37 @@ function AgentChats() {
   );
 }
 
-/** The permission levels the side-panel chat's chip switches between, with what each lets the agent do. */
-const PERMISSIONS = {
-  auto: { word: "Auto", says: "Auto: the agent runs commands without asking. Click to have it ask first." },
-  ask: { word: "Ask", says: "Ask: the agent asks before each command. Click to let it run them." },
-};
+/** The permission levels the side-panel chat's chip offers, as Trubbish has them, with what each lets the agent do. */
+const PERMISSIONS = [
+  { value: "auto", label: "Auto", description: "Runs what its mode judges safe without asking; never deletes outside Trubbish's tools" },
+  { value: "ask", label: "Ask", description: "Asks before anything but reads" },
+];
+
+/** A two-level product's permissions, as a research agent's chat might offer them. */
+const FULL_OR_ASK = [
+  { value: "full", label: "Full", description: "Runs any command in its workspace without asking" },
+  { value: "ask", label: "Ask", description: "Asks before each command that writes" },
+];
+
+/** ComposerChip menus: each level with what it lets the agent do, the one in effect checked and on the chip. */
+function ChipMenus() {
+  const [trubbish, setTrubbish] = createSignal("auto");
+  const [full, setFull] = createSignal("full");
+  return (
+    <Section title="ComposerChip menus: a level and what it lets the agent do">
+      <div class="g-card g-chip-row">
+        <ComposerChip icon={<ShieldIcon />} label={`Permissions: ${trubbish() === "auto" ? "Auto" : "Ask"}`} items={PERMISSIONS} value={trubbish()} onSelect={setTrubbish} />
+        <ComposerChip icon={<ShieldIcon />} label={`Permissions: ${full() === "full" ? "Full" : "Ask"}`} items={FULL_OR_ASK} value={full()} onSelect={setFull} />
+      </div>
+    </Section>
+  );
+}
 
 /**
  * AgentChat as a side panel's agent chat, 320 pixels wide: a header with the title, ChatHistory, and
  * NewChatButton; the composer's box with ComposerChips on its left (＋, and the permission level,
- * which a click switches between Auto and Ask), and on its right the ContextRing AgentChat draws
- * from the chat's context, then the compact AgentPicker's model, with its "Compacts at" sizes, beside
+ * whose menu offers Auto and Ask), and on its right the ContextRing AgentChat draws from the chat's
+ * context, whose popover offers the "Compacts at" sizes, then the compact AgentPicker's model beside
  * the send button, Stop while a turn runs. The history's "Load more" adds an older page after
  * a moment.
  */
@@ -372,7 +392,7 @@ function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
   const [chats, setChats] = createSignal(CHAT_SUMMARIES[0]!);
   const [loading, setLoading] = createSignal(false);
   const [current, setCurrent] = createSignal("h1");
-  const [permission, setPermission] = createSignal<keyof typeof PERMISSIONS>("auto");
+  const [permission, setPermission] = createSignal("auto");
   const log =
     (name: string) =>
     (...args: unknown[]) =>
@@ -426,23 +446,28 @@ function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
               <ComposerChip icon={<PlusIcon />} label="Add context" onClick={() => setCalled("Add context")} />
               <ComposerChip
                 icon={<ShieldIcon />}
-                label={`Permissions: ${PERMISSIONS[permission()].word}`}
-                title={PERMISSIONS[permission()].says}
-                onClick={() => {
-                  const next = permission() === "auto" ? "ask" : "auto";
+                label={`Permissions: ${permission() === "auto" ? "Auto" : "Ask"}`}
+                items={PERMISSIONS}
+                value={permission()}
+                onSelect={(next) => {
                   setPermission(next);
                   setCalled(`permission ${next}`);
                 }}
-              >
-                {PERMISSIONS[permission()].word}
-              </ComposerChip>
+              />
             </>
           }
+          contextBudgets={CONTEXT_BUDGETS[choice().ai]}
+          contextBudget={choice().context_budget}
+          onContextBudget={(size) => {
+            const { context_budget: _, ...rest } = choice();
+            const next = size === undefined ? rest : { ...rest, context_budget: size };
+            setChoice(next);
+            setCalled(`onChoose(${JSON.stringify(next)})`);
+          }}
           composerToolbarEnd={
             <AgentPicker
               variant="compact"
               ais={PICKER_AIS}
-              budgets={CONTEXT_BUDGETS[choice().ai]}
               choice={choice()}
               choices={PICKER_CHOICES[choice().ai]}
               onChoose={(next) => {
@@ -622,6 +647,7 @@ function Theme(props: { mode: "light" | "dark" }) {
         <CodexChat mode={props.mode} />
       </Section>
       <SidePanes />
+      <ChipMenus />
       <AgentChats />
       <AgentPickers />
       <SplitPanes mode={props.mode} />

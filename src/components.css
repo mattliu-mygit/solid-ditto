@@ -412,6 +412,18 @@
   block-size: 100%;
 }
 
+/* An item's icon, before its label. */
+.pt-menu-item-icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--s-space-8);
+}
+
+.pt-menu-item-icon svg {
+  inline-size: var(--s-space-16);
+  block-size: var(--s-space-16);
+}
+
 /* An item with a description: the label, then one muted line under it. */
 .pt-menu-item-text {
   display: grid;

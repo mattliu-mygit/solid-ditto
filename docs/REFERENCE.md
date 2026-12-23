@@ -131,18 +131,22 @@ wraps; put it on its own row under the title.
 conversation, whose first child (the title) takes the room left; a `placeholder`; a
 `composerToolbar` for the left of the composer's bottom row, such as `ComposerChip`s for how the
 agent runs; and a `composerToolbarEnd` for its right, just before the send button, such as the
-compact `AgentPicker`. Before `composerToolbarEnd` it draws a `ContextRing` from `state.context`.
-Its composer is the box layout below.
+compact `AgentPicker`. Before `composerToolbarEnd` it draws a `ContextRing` from `state.context`;
+pass `contextBudgets`, `contextBudget` (the choice's `context_budget`), and `onContextBudget` for
+the ring's popover to offer the sizes the agent compacts at, rather than the picker's `budgets`, so
+the size sits with the context it limits. Its composer is the box layout below.
 
 ```tsx
 <AgentChat state={chat} actions={actions} placeholder="Ask about your disk or memory…"
   header={<><h2>Ask Trubbish</h2>
     <ChatHistory chats={chats()} current={chat.id} onOpen={openChat} onMore={more() ? loadMore : undefined} loading={loading()} ais={AIS} />
     <NewChatButton onClick={startChat} /></>}
-  composerToolbar={<ComposerChip icon={<ShieldIcon />} label={`Permissions: ${level().word}`} title={level().says}
-    onClick={switchLevel}>{level().word}</ComposerChip>}
+  composerToolbar={<ComposerChip icon={<ShieldIcon />} label={`Permissions: ${level().label}`}
+    items={LEVELS} value={level().value} onSelect={setLevel} />}
+  contextBudgets={CONTEXT_BUDGETS[chat.choice.ai]} contextBudget={chat.choice.context_budget}
+  onContextBudget={(size) => setChoice({ ...chat.choice, context_budget: size })}
   composerToolbarEnd={<AgentPicker variant="compact" ais={AIS} choice={chat.choice} choices={chat.choices}
-    budgets={CONTEXT_BUDGETS[chat.choice.ai]} loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
+    loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
 ```
 
 `Composer`'s `layout="box"` (`ChatView` passes it through) puts the text box and a row under it in
@@ -159,13 +163,21 @@ deprecated, and a later breaking release makes `"box"` the default.
 `toolbarEnd`, without a leading maker's name its family repeats: Claude Opus 5.5 Medium Fast reads
 "Opus 5.5 Medium Fast", and "GPT-6 Sol High" stays. The whole name and the AI show in its tooltip
 and accessible name, and the AI in the menu's first group, or before the label with `showAi`
-("Devin · Opus 5.5 Medium Fast"). It opens a menu upward, its end on the text's, listing the AIs
-and the models, then the efforts on one line, least to most, with Fast at its end, then Refresh
-models; the props and callbacks are the row's. With `budgets`, sizes in tokens, the menu adds a
-"Compacts at" line: Default, then each size ("200k", "1M"). The menu is no taller than the room
-above the text: the models scroll under the lines and Refresh models, which stay at its bottom,
-and it opens with the chosen model in view. ↑ and ↓ stop once on each line, at its chosen one,
-and ← and → move along it; Enter or Space chooses. Choosing a size calls `onChoose` with the choice and its `context_budget`, or without
+("Devin · Opus 5.5 Medium Fast"). It opens a menu upward, its end on the text's: a search box,
+the AIs and the models, then the efforts on one line, least to most, with Fast at its end, then
+Refresh models; the props and callbacks are the row's. When the models come from several makers
+they are grouped under the makers' names, in this order: Anthropic (ids or labels starting
+claude, opus, sonnet, or haiku), OpenAI (gpt, codex, or o and a number), Google (gemini),
+Cognition (swe), xAI (grok), and Other. With `budgets`, sizes in tokens, the menu adds a
+"Compacts at" line: Default, then each size ("200k", "1M"); in AgentChat, pass them as its
+`contextBudgets` instead. The menu is no taller than the room above the text: the search stays at
+its top, and the models scroll under the lines and Refresh models, which stay at its bottom; it
+opens with the chosen model in view. The focus starts in the search box: typing keeps the models
+whose family or option label holds the words ("fast" keeps the families with a Fast option),
+hides the AIs and any maker left empty, and says when nothing matches; Enter chooses the first
+model left, ↓ goes into the list, and Esc empties the box, then closes the menu. In the list ↑
+and ↓ stop once on each line, at its chosen one, ↑ from the top goes back to the search, and ← and
+→ move along a line; Enter or Space chooses. Choosing a size calls `onChoose` with the choice and its `context_budget`, or without
 it for Default, and a model or effort change keeps the choice's `context_budget`.
 `CONTEXT_BUDGETS[ai]` holds the sizes eevee-chat takes: 200k, 300k, 400k, and 500k for Claude Code
 and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat` and
@@ -174,15 +186,31 @@ Until `choices` loads, both variants show the choice's model id in words ("GPT-6
 
 **`ContextRing`** is a 16-pixel circle that fills as the agent's context nears the size it compacts
 at (`context.compacts_at`), or the model's window without one: muted under 70%, the text color from
-70%, and the warning color from 90%. Its tooltip and accessible name say "312k of 500k tokens before
-it compacts", or "312k of 1M tokens" without a budget. It hides while `context` is null or `used` is
-0, as right after a compaction. AgentChat draws it; use it alone with `<ContextRing context={…} />`.
+70%, and the warning color from 90%. It is a button named "Context: 312k of 500k tokens before it
+compacts" ("Context: 312k of 1M tokens" without a budget, "Context: 312k tokens" with neither
+limit), whose tooltip says the same without "Context:". It hides only while `context` is null;
+right after a compaction, `used` 0, it is an empty ring. A click opens a popover upward, kept in
+the window, titled "Context": "312k of 500k before it compacts · window 1M" ("312k of the 1M
+window" without a budget, "312k used" with neither); a bar of the context used, the room left
+before it compacts, and the rest of the window; "Last turn: 290k read from cache · 18k new · 4k
+written to cache · 2k output" from `context.last_turn`, and "This chat: …" from
+`context.turns_total`, each when present (or from the `breakdown` prop, which takes the same two
+fields); and, with `budgets` and `onBudget`, a "Compacts at" choice of Default and each size, the
+`budget` given checked, which calls `onBudget` with the size, or undefined for Default. Esc or a
+click outside closes it and gives the focus back to the ring. `ContextUsage` is eevee-chat's
+`ContextTokens` with the optional `last_turn` and `turns_total` (`TurnTokens`: `input`, the tokens
+read fresh, `cache_read`, `cache_write`, and `output`), so it works with an eevee-chat that doesn't
+send them yet. AgentChat draws it; use it alone with `<ContextRing context={…} />`.
 
 **`ComposerChip`** is a small quiet button for the left of the composer's bottom row, saying how
 the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission level. A click calls
-`onClick`, as to switch between two levels, or, with `items` (Menu's), opens a menu upward and calls
-`onSelect`. Name it with `label`, starting with its words ("Permissions: Auto"), and say what the
-level does in `title`, its tooltip. An icon alone, such as ＋, needs `label`.
+`onClick`, as to switch between two levels, or, with `items` (Menu's), opens a menu upward, puts a
+chevron after its words ("⛉ Auto ▾"), and calls `onSelect`. With `value` too, the menu is one
+choice: each item is checked when its `value` matches, says what it does in its `description`
+("Auto: runs what its mode judges safe without asking"), and may carry an `icon`, a function such as
+`ShieldIcon`; the chip shows the chosen item's icon and label unless you pass its own. Name it with
+`label`, starting with its words ("Permissions: Auto"), and say what the level does in `title`, its
+tooltip. An icon alone, such as ＋, needs `label`.
 
 **`ChatHistory`** is a clock button for the header that opens the past chats over the page: a
 search box over a list, newest first by `last_at`, each with its title ("New chat" while it has none), how

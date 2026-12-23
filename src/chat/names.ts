@@ -45,3 +45,32 @@ export function formatTokens(tokens: number): string {
   if (tokens < 999_500) return `${Math.round(tokens / 1000)}k`;
   return `${Number((tokens / 1_000_000).toFixed(1))}M`;
 }
+
+/**
+ * The sizes a "Compacts at" choice offers, in tokens, least first: `budgets`, and the chosen one
+ * among them when they lack it, so a size set elsewhere still shows as chosen.
+ */
+export function budgetSizes(budgets: readonly number[], chosen: number | undefined): readonly number[] {
+  return chosen === undefined || budgets.includes(chosen) ? budgets : [...budgets, chosen].sort((a, b) => a - b);
+}
+
+/** The model makers the compact picker groups models under, in the order it lists them. */
+export const MAKERS = ["Anthropic", "OpenAI", "Google", "Cognition", "xAI", "Other"] as const;
+export type Maker = (typeof MAKERS)[number];
+
+/**
+ * Whose model a family is, from the start of its id or label: claude, opus, sonnet, and haiku are
+ * Anthropic's; gpt, codex, and o with a number (o3) OpenAI's; gemini Google's; swe Cognition's; grok
+ * xAI's; anything else, such as a router like Fusion, Other. Add a prefix here when a CLI lists a
+ * maker's model under a name these miss.
+ */
+export function makerOf(family: { id: string; label: string }): Maker {
+  for (const name of [family.id, family.label].map((text) => text.toLowerCase())) {
+    if (/^(claude|opus|sonnet|haiku)\b/.test(name)) return "Anthropic";
+    if (/^(gpt|codex)|^o\d/.test(name)) return "OpenAI";
+    if (name.startsWith("gemini")) return "Google";
+    if (name.startsWith("swe")) return "Cognition";
+    if (name.startsWith("grok")) return "xAI";
+  }
+  return "Other";
+}

@@ -18,6 +18,11 @@ export interface MenuItem {
   checked?: boolean;
   /** One line under the label that says what the item does, such as what a view shows. */
   description?: string;
+  /**
+   * Draws an icon before the label, such as `ShieldIcon`: a function rather than an element, so a
+   * ComposerChip can draw the chosen item's icon on its button too.
+   */
+  icon?: () => JSX.Element;
 }
 
 interface MenuBase {
@@ -128,6 +133,7 @@ export function MenuList(props: { api: Accessor<menu.Api>; items: readonly MenuI
                   </Show>
                 </span>
               </Show>
+              <Show when={item().icon}>{(icon) => <span class="pt-menu-item-icon">{icon()()}</span>}</Show>
               <Show when={item().description} fallback={item().label}>
                 <span class="pt-menu-item-text">
                   <span>{item().label}</span>

@@ -206,8 +206,10 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if (stuck.splitTop > -100 || Math.abs(stuck.paneTop) > 1 || Math.abs(stuck.borderTop) > 1 || Math.abs(stuck.paneHeight - stuck.view) > 1 || Math.abs(stuck.borderHeight - stuck.view) > 1 || stuck.composerBottom > stuck.view + 1)
     fail(`${name}: scrolled, SplitPane's chat and border don't stay at the top of the view, as tall as it, with the composer in view (${JSON.stringify(stuck)})`);
   // The side-panel chat, in each theme: the chips on the left, and the compact picker's model text
-  // right beside the send button, fit the composer's row at 320 pixels; the permission chip switches
-  // between Auto and Ask; the picker's menu opens upward, its end on the text's, and chooses; the history searches, opens with Enter, and closes with Esc; the running
+  // right beside the send button, fit the composer's row at 320 pixels; the permission chip's menu
+  // says what Auto and Ask do and switches between them; the context ring's popover breaks the
+  // context down and chooses a size it compacts at; the picker's menu opens upward, its end on the
+  // text's, with the focus in its search, and chooses; the history searches, opens with Enter, and closes with Esc; the running
   // chat's send button is Stop, with Steer beside it once the box holds text. Each open menu passes
   // axe and is saved as a screenshot of the pane with it.
   const paneShot = async (pane, popup, file) => {
@@ -237,7 +239,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     });
     if (row.height > 40 || row.cut || row.chipsLeft > 1 || row.modelToSend > 12)
       fail(`${name} ${mode}: the chips, the picker's text right beside the send button, and the send button don't fit one row of the 320-pixel composer (${JSON.stringify(row)})`);
-    // The context ring sits just left of the model text, muted at 60%.
+    // The context ring's button sits just left of the model text, muted at 60%.
     const ring = await idle.locator(".sc-composer-bar").evaluate((bar) => {
       const ring = bar.querySelector(".sc-context-ring");
       const model = bar.querySelector(".sc-agent-picker-compact button");
@@ -245,14 +247,38 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       const [r, m] = [ring.getBoundingClientRect(), model.getBoundingClientRect()];
       return { name: ring.getAttribute("aria-label"), level: ring.getAttribute("data-level"), width: r.width, gap: m.left - r.right };
     });
-    if (ring.name !== "300k of 500k tokens before it compacts" || ring.level !== null || ring.width !== 16 || ring.gap < 0 || ring.gap > 12)
-      fail(`${name} ${mode}: the idle side-panel chat's context ring isn't a muted 16-pixel ring just left of the model text (${JSON.stringify(ring)})`);
+    if (ring.name !== "Context: 300k of 500k tokens before it compacts" || ring.level !== null || ring.width !== 24 || ring.gap < 0 || ring.gap > 12)
+      fail(`${name} ${mode}: the idle side-panel chat's context ring isn't a muted 24-pixel button just left of the model text (${JSON.stringify(ring)})`);
     await paneShot(idle, null, `ditto-side-pane-${name}-${mode}-idle.png`);
+    // The permission chip: a menu of Auto and Ask, each with what it does, Auto checked; Ask switches it.
     const permission = idle.getByRole("button", { name: "Permissions: Auto" });
-    if (!(await permission.getAttribute("title"))?.startsWith("Auto:")) fail(`${name} ${mode}: the permission chip's tooltip doesn't explain Auto`);
     await permission.click();
-    if ((await idle.getByRole("button", { name: "Permissions: Ask" }).count()) !== 1 || (await note.textContent()) !== "Called permission ask") fail(`${name} ${mode}: a click on the permission chip didn't switch it to Ask`);
-    await idle.getByRole("button", { name: "Permissions: Ask" }).click();
+    const permissionMenu = idle.locator(".sc-composer-chip-menu .pt-menu");
+    const ask = permissionMenu.getByRole("menuitemradio", { name: /^Ask/ });
+    await ask.waitFor();
+    if ((await permissionMenu.getByRole("menuitemradio", { name: /^Auto/ }).getAttribute("aria-checked")) !== "true" || !(await ask.textContent())?.includes("Asks before anything but reads"))
+      fail(`${name} ${mode}: the permission chip's menu doesn't check Auto and say what Ask does`);
+    const chipViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
+    if (chipViolations.length) fail(`${name} ${mode} axe, the permission menu open: ${chipViolations.join("; ")}`);
+    await paneShot(idle, permissionMenu, `ditto-side-pane-${name}-${mode}-chip.png`);
+    await ask.click();
+    await note.filter({ hasText: "Called permission ask" }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing Ask in the permission chip's menu didn't call onSelect`));
+    if ((await idle.getByRole("button", { name: "Permissions: Ask" }).textContent()) !== "Ask") fail(`${name} ${mode}: the permission chip doesn't show Ask once chosen`);
+    // The context ring's popover: the line in words, the bar, the turns, and Compacts at, whose 200k it chooses.
+    await idle.getByRole("button", { name: /^Context: / }).click();
+    const contextPopover = idle.getByRole("dialog", { name: "Context" });
+    await contextPopover.waitFor();
+    const contextText = await contextPopover.textContent();
+    if (!contextText.includes("300k of 500k before it compacts · window 1M") || !contextText.includes("Last turn: 278k read from cache · 18k new · 4k written to cache · 2k output"))
+      fail(`${name} ${mode}: the context popover doesn't say the context and the last turn's tokens (${contextText})`);
+    if ((await contextPopover.getByRole("radio").count()) !== 6) fail(`${name} ${mode}: the context popover doesn't offer Default and Devin's 5 sizes under Compacts at`);
+    const contextViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
+    if (contextViolations.length) fail(`${name} ${mode} axe, the context popover open: ${contextViolations.join("; ")}`);
+    await paneShot(idle, contextPopover, `ditto-side-pane-${name}-${mode}-context.png`);
+    await contextPopover.getByText("200k", { exact: true }).click();
+    await note.filter({ hasText: '"context_budget":200000' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing 200k in the context popover didn't set the choice's context_budget`));
+    await page.keyboard.press("Escape");
+    await contextPopover.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${name} ${mode}: Esc didn't close the context popover`));
     const trigger = idle.getByRole("button", { name: "Agent: Claude Opus 5.5 Medium Fast" });
     if ((await trigger.textContent()) !== "Opus 5.5 Medium Fast") fail(`${name} ${mode}: the compact picker's text isn't the short model name (${await trigger.textContent()})`);
     await trigger.click();
@@ -269,12 +295,13 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     const endOnText = Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)) <= 1 || (menuBox.x >= 0 && menuBox.x + menuBox.width > triggerBox.x + triggerBox.width);
     if (menuBox.y + menuBox.height > triggerBox.y + 1 || !endOnText)
       fail(`${name} ${mode}: the picker's menu doesn't open upward with its end on the text's, or as near as the window allows (${JSON.stringify({ menuBox, triggerBox })})`);
-    if ((await menu.getByRole("group", { name: "Compacts at" }).getByRole("menuitemradio").count()) !== 6) fail(`${name} ${mode}: the picker's menu doesn't offer Default and Devin's 5 sizes under Compacts at`);
+    if ((await menu.getByRole("group", { name: "Compacts at" }).count()) !== 0) fail(`${name} ${mode}: the picker's menu still offers Compacts at, which the context popover has`);
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search models", null, { timeout: 2000 }).catch(() => fail(`${name} ${mode}: the picker's search box didn't take the focus`));
     const menuViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
     if (menuViolations.length) fail(`${name} ${mode} axe, the compact picker open: ${menuViolations.join("; ")}`);
     await paneShot(idle, menu, `ditto-side-pane-${name}-${mode}-picker.png`);
     await menu.getByRole("menuitemradio", { name: "SWE-2" }).click();
-    await note.filter({ hasText: 'Called onChoose({"ai":"devin","model":"swe-2-medium"})' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing SWE-2 in the compact picker didn't call onChoose`));
+    await note.filter({ hasText: '"model":"swe-2-medium"' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing SWE-2 in the compact picker didn't call onChoose`));
     await page.keyboard.press("Escape");
     if ((await focusedName()) !== "Agent: SWE-2 Medium") fail(`${name} ${mode}: Esc in the compact picker didn't give the focus back to its button (focus on ${await focusedName()})`);
     // The history: open, search, Enter; then open again for axe and the screenshot, and Esc.
@@ -314,9 +341,11 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
 
   // The side-panel chat alone in a 1020×620 window, 610 pixels wide and the window's height, as
   // Trubbish draws it, with Devin's whole model list. In each theme: the compact picker's menu opens
-  // upward and stays in the window, scrolling with the chosen model in view and the Effort and
-  // Compacts at lines whole at its bottom, the arrows reach a size and Space chooses it, and the
-  // history's panel fits under its button. Each passes axe; the dark menu is saved.
+  // upward and stays in the window, its search at the top, its models under their makers' names
+  // scrolling with the chosen one in view and the Effort line whole at its bottom; a search keeps
+  // one maker, ↓ goes into the list, and Esc empties the search; the context popover and the
+  // permission menu fit the window; and the history's panel fits under its button. Each passes
+  // axe; the dark ones are saved.
   await page.setViewportSize({ width: 1020, height: 620 });
   for (const mode of ["light", "dark"]) {
     errors.length = 0;
@@ -328,16 +357,19 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.getByRole("menuitemradio", { name: "SWE-2" }).waitFor();
     // Placed once Floating UI has measured, and the chosen model scrolled to then.
     await page.waitForTimeout(200);
-    const fit = await menu.evaluate((list) => {
+    const fit = await menu.evaluate((panel) => {
       const box = (el) => el.getBoundingClientRect();
+      const list = panel.querySelector(".sc-agent-menu-list");
       const footer = list.querySelector(".sc-agent-menu-footer");
       const chosen = list.querySelector('.sc-agent-menu-models [aria-checked="true"]');
       const lines = [...list.querySelectorAll(".sc-agent-menu-line")];
-      const trigger = list.closest(".sc-agent-picker-compact").querySelector("button");
+      const trigger = panel.closest(".sc-agent-picker-compact").querySelector("button");
       return {
-        top: box(list).top,
-        bottom: box(list).bottom,
-        overTrigger: box(list).bottom <= box(trigger).top,
+        top: box(panel).top,
+        bottom: box(panel).bottom,
+        overTrigger: box(panel).bottom <= box(trigger).top,
+        searchOnTop: box(panel.querySelector(".sc-agent-menu-search")).bottom <= box(list).top + 0.5,
+        makers: [...list.querySelectorAll(".sc-agent-menu-models > .sc-agent-menu-label")].map((label) => label.textContent),
         scrolls: list.scrollHeight > list.clientHeight + 1,
         chosen: chosen?.textContent,
         chosenInView: !!chosen && box(chosen).top >= box(list).top && box(chosen).bottom <= box(footer).top,
@@ -345,20 +377,41 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         linesWhole: box(footer).bottom <= box(list).bottom + 0.5 && lines.every((line) => box(line).height < 40),
       };
     });
-    if (fit.top < 8 - 0.5 || fit.bottom > 620 || !fit.overTrigger) fail(`${name} pane ${mode}: the picker's menu isn't over its button, 8 pixels inside the 620-pixel window (${JSON.stringify(fit)})`);
+    if (fit.top < 8 - 0.5 || fit.bottom > 620 || !fit.overTrigger || !fit.searchOnTop) fail(`${name} pane ${mode}: the picker's menu isn't over its button, 8 pixels inside the 620-pixel window, with its search at the top (${JSON.stringify(fit)})`);
+    if (fit.makers.join() !== "Anthropic,OpenAI,Google,Cognition,xAI,Other") fail(`${name} pane ${mode}: Devin's models aren't under their makers' names (${fit.makers})`);
     if (!fit.scrolls || fit.chosen !== "Claude Opus 5.5" || !fit.chosenInView) fail(`${name} pane ${mode}: the menu of Devin's models doesn't scroll with the chosen one in view (${JSON.stringify(fit)})`);
-    if (fit.lines.join() !== "Effort: 6,Compacts at: 6" || !fit.linesWhole) fail(`${name} pane ${mode}: Effort (5 efforts and Fast) and Compacts at (6 sizes) aren't one whole line each at the menu's bottom (${JSON.stringify(fit)})`);
+    if (fit.lines.join() !== "Effort: 6" || !fit.linesWhole) fail(`${name} pane ${mode}: Effort (5 efforts and Fast) isn't one whole line at the menu's bottom (${JSON.stringify(fit)})`);
     const paneViolations = await paneAxe(`[data-theme="${mode}"]`);
     if (paneViolations.length) fail(`${name} pane ${mode} axe, the compact picker open: ${paneViolations.join("; ")}`);
     if (mode === "dark") await page.screenshot({ path: `${out}/ditto-pane-${name}-dark-picker-620.png` });
-    // From the end, ↑ lands on Compacts at's chosen Default, → on 200k, and Space chooses it.
-    await page.keyboard.press("End");
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowRight");
-    const highlighted = await menu.evaluate((list) => list.querySelector("[data-highlighted]")?.textContent);
-    if (highlighted !== "200k") fail(`${name} pane ${mode}: End, ↑, → didn't reach Compacts at's 200k (on ${highlighted})`);
-    await page.keyboard.press(" ");
-    await page.locator(".g-note").filter({ hasText: '"context_budget":200000' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} pane ${mode}: Space on 200k didn't choose it`));
+    // "gemini" keeps Google's models alone; ↓ goes to the first, Esc empties the search, and Esc again closes.
+    await page.keyboard.type("gemini");
+    const searched = await menu.evaluate((panel) => [...panel.querySelectorAll(".sc-agent-menu-group > .sc-agent-menu-label")].map((label) => label.textContent));
+    if (searched.join() !== "Google") fail(`${name} pane ${mode}: searching "gemini" didn't keep Google's group alone (${searched})`);
+    await page.keyboard.press("ArrowDown");
+    const highlighted = await menu.evaluate((panel) => panel.querySelector("[data-highlighted]")?.textContent);
+    if (highlighted !== "Gemini 3.8 Flash") fail(`${name} pane ${mode}: ↓ from the search didn't reach the first Gemini (on ${highlighted})`);
+    await page.keyboard.press("Escape");
+    if ((await page.getByRole("searchbox", { name: "Search models" }).inputValue()) !== "" || !(await menu.isVisible())) fail(`${name} pane ${mode}: the first Esc didn't empty the search and keep the menu open`);
+    await page.keyboard.press("Escape");
+    if (await menu.isVisible()) fail(`${name} pane ${mode}: the second Esc didn't close the picker's menu`);
+    // The context popover and the permission menu, inside the window.
+    await page.getByRole("button", { name: /^Context: / }).click();
+    const contextPopover = page.getByRole("dialog", { name: "Context" });
+    await contextPopover.waitFor();
+    await page.waitForTimeout(100);
+    const contextBox = await contextPopover.boundingBox();
+    if (contextBox.y < 8 - 0.5 || contextBox.x + contextBox.width > 1020 - 8 + 0.5) fail(`${name} pane ${mode}: the context popover reaches past the window (${JSON.stringify(contextBox)})`);
+    const contextViolations = await paneAxe(`[data-theme="${mode}"]`);
+    if (contextViolations.length) fail(`${name} pane ${mode} axe, the context popover open: ${contextViolations.join("; ")}`);
+    if (mode === "dark") await page.screenshot({ path: `${out}/ditto-pane-${name}-dark-context-620.png` });
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Permissions: Auto" }).click();
+    await page.getByRole("menuitemradio", { name: /^Ask/ }).waitFor();
+    await page.waitForTimeout(100);
+    const chipViolations = await paneAxe(`[data-theme="${mode}"]`);
+    if (chipViolations.length) fail(`${name} pane ${mode} axe, the permission menu open: ${chipViolations.join("; ")}`);
+    if (mode === "dark") await page.screenshot({ path: `${out}/ditto-pane-${name}-dark-chip-620.png` });
     await page.keyboard.press("Escape");
     // The history: under its button, inside the window, its list scrolling.
     await page.getByRole("button", { name: "Chat history" }).click();
@@ -368,7 +421,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     if (panel.y < 0 || panel.y + panel.height > 620 - 8 + 0.5) fail(`${name} pane ${mode}: the history's panel reaches past the window (${JSON.stringify(panel)})`);
     await page.keyboard.press("Escape");
     if (errors.length) fail(`${name} pane ${mode} page errors: ${errors.join("; ")}`);
-    else console.log(`ok ${name} pane ${mode}: at 1020×620 the picker's menu and the history fit the window, Devin's models scroll over Effort and Compacts at, keys reach a size`);
+    else console.log(`ok ${name} pane ${mode}: at 1020×620 the picker's menu, the context popover, the permission menu, and the history fit the window; Devin's models scroll under their makers over Effort; the search filters and Esc empties it`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 

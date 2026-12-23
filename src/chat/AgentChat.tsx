@@ -75,6 +75,16 @@ export interface AgentChatProps {
   composerToolbar?: JSX.Element;
   /** Controls on the right of the composer's bottom row, just before the send button, such as `<AgentPicker variant="compact" …/>`. AgentChat puts a ContextRing from `state.context` before them. */
   composerToolbarEnd?: JSX.Element;
+  /**
+   * The sizes, in tokens, the ContextRing's popover offers under "Compacts at", such as
+   * `CONTEXT_BUDGETS[choice.ai]`; shown with `onContextBudget`. Pass these here rather than
+   * AgentPicker's `budgets`, so the size sits with the context it limits.
+   */
+  contextBudgets?: readonly number[];
+  /** The size chosen, the chat's choice's `context_budget`; undefined is Default. */
+  contextBudget?: number;
+  /** The user chose a size in the ring's popover, or Default (undefined): set the choice's `context_budget`. */
+  onContextBudget?(size: number | undefined): void;
   /** A row above the conversation, such as the chat's title, ChatHistory, and NewChatButton. */
   header?: JSX.Element;
   /** The queue's accessible name. Default "Queued messages". */
@@ -101,7 +111,8 @@ const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", r
  * ApprovalCard, or ErrorNotice, and the agent's consecutive tool steps as one Steps list. It keeps only the draft and the queue editor; the actions it calls
  * change the chat, and the page passes the chat it reads back. While a turn runs or waits, Enter
  * steers, ⌘↵ queues, and Esc stops. Its composer is the box layout, whose send button turns into
- * Stop while a turn runs, with a ContextRing showing how full the agent's context is.
+ * Stop while a turn runs, with a ContextRing showing how full the agent's context is, whose popover
+ * breaks it down and offers the sizes it compacts at (`contextBudgets`).
  */
 export function AgentChat(props: AgentChatProps) {
   return (
@@ -287,9 +298,9 @@ function Conversation(props: AgentChatProps) {
       placeholder={props.placeholder}
       toolbar={props.composerToolbar}
       toolbarEnd={
-        props.state.context?.used || props.composerToolbarEnd ? (
+        props.state.context || props.composerToolbarEnd ? (
           <>
-            <ContextRing context={props.state.context} />
+            <ContextRing context={props.state.context} budgets={props.contextBudgets} budget={props.contextBudget} onBudget={props.onContextBudget} />
             {props.composerToolbarEnd}
           </>
         ) : undefined
