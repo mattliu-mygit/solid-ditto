@@ -91,17 +91,28 @@ describe("AgentChat", () => {
     expect(items[1].querySelector(".sc-step-meta")).toBeNull();
   });
 
-  it("stops counting a step left running once the chat is idle, keeping its status word", () => {
-    const { setState } = setup(chat([USER, step("s1", "Run du -sh ~/.cache", "running")], { status: "running" }));
+  it("stops counting a step left running once its turn ends, keeping its status word, also while a later turn runs", () => {
+    const left = step("s1", "Run du -sh ~/.cache", "running");
+    const ended: ChatItem = { kind: "ended", id: "e1", reason: "interrupted", error: null };
+    const { setState } = setup(chat([USER, left], { status: "running" }));
     const item = screen.getByRole("listitem");
     expect(item).toHaveAttribute("data-tone", "running");
     expect(item.querySelector(".sc-step-meta")).toHaveTextContent(/\d s/);
     // The turn ended before the agent reported the step's end, so eevee-chat keeps its last status.
-    setState(chat([USER, step("s1", "Run du -sh ~/.cache", "running"), { kind: "ended", id: "e1", reason: "interrupted", error: null }]));
+    setState(chat([USER, left, ended]));
     flush();
     expect(item).toHaveTextContent("Running");
     expect(item).toHaveAttribute("data-tone", "neutral");
     expect(item.querySelector(".sc-step-meta")).toBeNull();
+    // The next message starts a turn: the chat is busy again, but only that turn's step counts.
+    setState(chat([USER, left, ended, { ...USER, id: "u2" }, step("s2", "Run du -sh ~/.npm", "running")], { status: "running" }));
+    flush();
+    const [old, now] = screen.getAllByRole("listitem");
+    expect(old).toBe(item);
+    expect(old).toHaveAttribute("data-tone", "neutral");
+    expect(old.querySelector(".sc-step-meta")).toBeNull();
+    expect(now).toHaveAttribute("data-tone", "running");
+    expect(now.querySelector(".sc-step-meta")).toHaveTextContent(/\d s/);
   });
 
   it("says nothing for a completed turn, 'Stopped.' for an interrupted one, and the error for a failed one", () => {

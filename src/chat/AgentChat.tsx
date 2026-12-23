@@ -123,6 +123,17 @@ function Conversation(props: AgentChatProps) {
     }
     return rows;
   });
+  // The steps of the turn still going, those after the last ended item. A step can be left running
+  // when its turn ended before the agent reported its end; nothing will finish it, so it keeps its
+  // word but stops counting, also while a later turn runs.
+  const current = createMemo(() => {
+    const ids = new Set<string>();
+    for (const item of props.state.items) {
+      if (item.kind === "ended") ids.clear();
+      else if (item.kind === "step") ids.add(item.id);
+    }
+    return ids;
+  });
   const answer = (request: string, reply: ChatReply) => props.actions.answer(request, reply);
   const jump = () => {
     const card = document.getElementById(id)?.querySelector<HTMLElement>("[data-waiting]");
@@ -142,9 +153,7 @@ function Conversation(props: AgentChatProps) {
               <Step
                 title={step().title}
                 status={STEP_WORDS[step().status] ?? step().status}
-                // A step can be left running when its turn ended before the agent reported its end. Once
-                // the chat is idle nothing will finish it, so it keeps its word but stops counting.
-                tone={step().status === "running" && !busy() ? "neutral" : (STEP_TONES[step().status] ?? "neutral")}
+                tone={step().status === "running" && !current().has(step().id) ? "neutral" : (STEP_TONES[step().status] ?? "neutral")}
                 startedAt={step().started_at}
                 note={step().detail ?? undefined}
               />
