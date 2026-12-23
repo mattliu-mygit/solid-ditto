@@ -2,8 +2,9 @@ import * as menu from "@zag-js/menu";
 import { createEffect, createMemo, createUniqueId, For, Show, untrack } from "solid-js";
 import { IconButton } from "../Button";
 import { Checkbox } from "../Checkbox";
-import { CheckIcon, ChevronDownIcon, RefreshIcon } from "../icons";
+import { CheckIcon, RefreshIcon } from "../icons";
 import { spread, useMachine } from "../zag";
+import { readableModel } from "./names";
 
 /**
  * The models an AI offers, as eevee-chat lists them: families, such as Claude Opus 5.5, each with
@@ -38,11 +39,14 @@ export interface AgentPickerProps {
   /** The group's accessible name, or the compact button's first word. Default "Agent". */
   label?: string;
   /**
-   * row: a select for each, in a row that wraps, for the chat's header. compact: one button that
-   * reads "Devin · Opus 5.5 · Medium · Fast" and opens a menu of the same choices and Refresh
-   * models, for a composer's toolbar. Read once. Default "row".
+   * row: a select for each, in a row that wraps, for the chat's header. compact: the chosen option's
+   * label as plain text, such as "Claude Opus 5.5 Medium Fast", which opens a menu of the same
+   * choices and Refresh models, for the right end of a composer's bottom row (Composer's
+   * toolbarEnd). Read once. Default "row".
    */
   variant?: "row" | "compact";
+  /** compact: put the AI before the option, "Devin · Claude Opus 5.5 Medium Fast". Default: the AI shows only in the menu and the tooltip. */
+  showAi?: boolean;
   class?: string;
 }
 
@@ -60,11 +64,11 @@ const NEW_CHAT = "Changing the AI starts a new chat: a conversation can't move f
  */
 export function AgentPicker(props: AgentPickerProps) {
   if (untrack(() => props.variant) === "compact") return <CompactPicker {...props} />;
-  const { families, current, efforts, choose, effort, fast } = picking(props);
+  const { families, current, efforts, choose, effort, fast, unlisted } = picking(props);
   const familyOptions = createMemo<SelectOption[]>(() => {
     const listed = (families() ?? []).map((family) => ({ value: family.id, label: family.label }));
-    // A model the list doesn't have, or none (the AI's default), shows as itself before the families.
-    return current() ? listed : [{ value: "", label: props.choice.model ?? "Default model" }, ...listed];
+    // A model the list doesn't have, in words, or none (the AI's default), shows before the families.
+    return current() ? listed : [{ value: "", label: unlisted() }, ...listed];
   });
 
   return (
@@ -159,33 +163,37 @@ function picking(props: AgentPickerProps) {
   };
   const effort = () => current()?.option.effort;
   const fast = () => current()?.option.fast ?? false;
-  return { families, current, efforts, choose, effort, fast };
+  // The choice's model when the list doesn't have it, in words, or the AI's default.
+  const unlisted = () => (props.choice.model ? readableModel(props.choice.model) : "Default model");
+  return { families, current, efforts, choose, effort, fast, unlisted };
 }
 
 /** One row of the compact picker's menu. */
 type MenuRow = { value: string; label: string; checked: boolean; disabled?: boolean };
 
 /**
- * The compact variant: a button with the choice in words, opening a menu with a group each for the
- * AI, the model, and the effort, then Fast and Refresh models. Choosing an AI closes the menu, as
+ * The compact variant: the chosen option's label as plain text, opening a menu upward, aligned to
+ * its end, with a group each for the AI, the model, and the effort, then Fast and Refresh models. Choosing an AI closes the menu, as
  * it starts a new chat; the other choices leave it open, so the effort and Fast can follow the model.
  */
 function CompactPicker(props: AgentPickerProps) {
   const id = createUniqueId();
-  const { families, current, efforts, choose, effort, fast } = picking(props);
+  const { families, current, efforts, choose, effort, fast, unlisted } = picking(props);
   const aiLabel = () => props.ais.find((ai) => ai.id === props.choice.ai)?.label ?? props.choice.ai;
-  const modelLabel = () => current()?.family.label ?? props.choice.model ?? "Default model";
-  const effortLabel = () => {
-    const shown = effort() ?? (families() ? undefined : props.choice.effort);
-    return shown === undefined ? undefined : capitalize(shown);
+  // Until the list loads, the model and the effort the choice names.
+  const optionLabel = () => {
+    const now = current();
+    if (now) return now.option.label;
+    const shown = !families() && props.choice.effort;
+    return shown ? `${unlisted()} · ${capitalize(shown)}` : unlisted();
   };
-  const summary = () => [aiLabel(), modelLabel(), effortLabel(), fast() && "Fast"].filter(Boolean).join(" · ");
+  const summary = () => (props.showAi ? `${aiLabel()} · ${optionLabel()}` : optionLabel());
   const hasFast = () => !!current()?.family.options.some((o) => o.fast);
 
   const models = createMemo<MenuRow[]>(() => {
     const listed = (families() ?? []).map((family) => ({ value: `model:${family.id}`, label: family.label, checked: family.id === current()?.family.id }));
-    // As in the row: a model the list doesn't have, or none, shows as itself, checked and not choosable.
-    return current() ? listed : [{ value: "model:", label: props.choice.model ?? "Default model", checked: true, disabled: true }, ...listed];
+    // As in the row: a model the list doesn't have, or none, shows first, checked and not choosable.
+    return current() ? listed : [{ value: "model:", label: unlisted(), checked: true, disabled: true }, ...listed];
   });
   const effortRows = createMemo<MenuRow[]>(() => {
     if (current()) return efforts().map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: e === effort() }));
@@ -218,7 +226,7 @@ function CompactPicker(props: AgentPickerProps) {
   };
   const api = useMachine(
     menu.machine,
-    () => ({ id, closeOnSelect: false, positioning: { placement: "top-start" as const, strategy: "fixed" as const }, onSelect: (details) => select(details.value) }),
+    () => ({ id, closeOnSelect: false, positioning: { placement: "top-end" as const, strategy: "fixed" as const }, onSelect: (details) => select(details.value) }),
     menu.connect,
   );
   const row = (item: MenuRow, type: "radio" | "checkbox", closeOnSelect = false) =>
@@ -226,11 +234,14 @@ function CompactPicker(props: AgentPickerProps) {
 
   return (
     <span class={["sc-agent-picker", "sc-agent-picker-compact", props.class]}>
-      <button ref={spread(() => api().getTriggerProps())} type="button" class="pt-button pt-menu-text-trigger sc-agent-picker-trigger"
+      <button
+        ref={spread(() => api().getTriggerProps())}
+        type="button"
+        class="sc-composer-chip"
         aria-label={`${props.label ?? "Agent"}: ${summary()}`}
+        title={props.showAi ? undefined : `${aiLabel()} · ${optionLabel()}`}
       >
-        <span class="pt-menu-text">{summary()}</span>
-        <ChevronDownIcon />
+        <span class="sc-composer-chip-text">{summary()}</span>
       </button>
       {/* On the page while empty, so the words it gets are announced. */}
       <span role="status" class="sc-agent-picker-hint">

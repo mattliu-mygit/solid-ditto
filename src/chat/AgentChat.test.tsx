@@ -255,19 +255,20 @@ describe("AgentChat", () => {
     expect(box).toHaveValue("");
   });
 
-  it("draws its header, the composer's placeholder and toolbar, and one send button that turns into Stop while a turn runs", async () => {
+  it("draws its header, the composer's placeholder and both toolbars, and one send button that turns into Stop while a turn runs", async () => {
     const { box, setState } = setup(chat([USER]), {
       header: <h2>Ask Trubbish</h2>,
       placeholder: "Ask about your disk or memory…",
-      composerToolbar: <button type="button">Devin · Opus 5.5</button>,
+      composerToolbar: <button type="button">Auto</button>,
+      composerToolbarEnd: <button type="button">Opus 5.5</button>,
     });
     expect(screen.getByRole("heading", { name: "Ask Trubbish" }).closest(".sc-chat-header")).not.toBeNull();
     expect(box).toHaveAttribute("placeholder", "Ask about your disk or memory…");
     const bar = document.querySelector(".sc-composer-bar")!;
-    expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Devin · Opus 5.5", "Send"]);
+    expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Auto", "Opus 5.5", "Send"]);
     setState(chat([USER], { status: "running" }));
     flush();
-    expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Devin · Opus 5.5", "Stop"]);
+    expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Auto", "Opus 5.5", "Stop"]);
     expect(await axeViolations()).toEqual([]);
   });
 

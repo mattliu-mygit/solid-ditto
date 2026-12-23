@@ -123,7 +123,7 @@ describe("AgentPicker", () => {
 
   it("before the models load, or with another AI's, shows the choice alone and disabled", () => {
     const { select, shown } = setup({ ai: "claude", model: "opus", effort: "high" }, DEVIN);
-    expect(shown("Model")).toEqual(["opus"]);
+    expect(shown("Model")).toEqual(["Opus"]);
     expect(select("Model")).toBeDisabled();
     expect(shown("Effort")).toEqual(["High"]);
     expect(select("Effort")).toBeDisabled();
@@ -132,9 +132,9 @@ describe("AgentPicker", () => {
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 
-  it("shows a model the list doesn't have as itself, before the families", () => {
-    const { select, shown } = setup({ ai: "devin", model: "gone-1" }, DEVIN);
-    expect(shown("Model")).toEqual(["gone-1", "Claude Opus 5.5", "SWE-2"]);
+  it("shows a model the list doesn't have in words, before the families", () => {
+    const { select, shown } = setup({ ai: "devin", model: "gone-model-1" }, DEVIN);
+    expect(shown("Model")).toEqual(["Gone Model 1", "Claude Opus 5.5", "SWE-2"]);
     expect(select("Model").value).toBe("");
     expect(screen.queryByRole("combobox", { name: "Effort" })).toBeNull();
   });
@@ -159,12 +159,21 @@ describe("AgentPicker", () => {
       return { ...result, trigger, open, group };
     };
 
-    it("is one button that says the AI, model, effort, and Fast", () => {
+    it("is the chosen option's label as plain text, the AI only in its tooltip and menu", () => {
       const { trigger, choose } = compact({ ai: "devin", model: "opus-medium-fast" }, DEVIN);
-      expect(trigger).toHaveAccessibleName("Agent: Devin · Claude Opus 5.5 · Medium · Fast");
+      expect(trigger).toHaveTextContent(/^Claude Opus 5\.5 medium fast$/);
+      expect(trigger).toHaveAccessibleName("Agent: Claude Opus 5.5 medium fast");
+      expect(trigger).toHaveAttribute("title", "Devin · Claude Opus 5.5 medium fast");
       expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+      expect(trigger.querySelector("svg")).toBeNull();
       choose({ ai: "devin", model: "swe-2" });
-      expect(trigger).toHaveAccessibleName("Agent: Devin · SWE-2");
+      expect(trigger).toHaveAccessibleName("Agent: SWE-2");
+    });
+
+    it("puts the AI before the option with showAi", () => {
+      const { trigger } = compact({ ai: "claude", model: "opus", effort: "high" }, CLAUDE, { showAi: true });
+      expect(trigger).toHaveTextContent(/^Claude Code · Opus 5\.5 high$/);
+      expect(trigger).not.toHaveAttribute("title");
     });
 
     it("opens a menu of the AIs, models, efforts, Fast, and Refresh models, the choice checked", async () => {
@@ -210,9 +219,9 @@ describe("AgentPicker", () => {
 
     it("refreshes unless loading, and shows the choice alone before the models load", async () => {
       const { open, group, onRefresh, trigger } = compact({ ai: "codex", model: "gpt-6-sol", effort: "high" }, undefined, { loading: true });
-      expect(trigger).toHaveAccessibleName("Agent: Codex · gpt-6-sol · High");
+      expect(trigger).toHaveAccessibleName("Agent: GPT-6 Sol · High");
       await open();
-      expect(group("Model").getByRole("menuitemradio", { name: "gpt-6-sol" })).toHaveAttribute("aria-disabled", "true");
+      expect(group("Model").getByRole("menuitemradio", { name: "GPT-6 Sol" })).toHaveAttribute("aria-disabled", "true");
       const refresh = screen.getByRole("menuitem", { name: "Refreshing models…" });
       expect(refresh).toHaveAttribute("aria-busy", "true");
       fireEvent.click(refresh);

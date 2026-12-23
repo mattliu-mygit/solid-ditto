@@ -4,6 +4,7 @@ import { HistoryIcon, PlusIcon } from "../icons";
 import { StatusDot } from "../StatusDot";
 import { formatAgo, toMillis } from "../time";
 import type { ChatStatus } from "./AgentChat";
+import { readableModel } from "./names";
 
 /**
  * One past chat, as eevee-chat's chat list will return it. Defined here until eevee-chat's
@@ -39,8 +40,10 @@ export interface ChatHistoryProps {
   onMore?(): void;
   /** A search or a page is loading: the list says so and "Load more" waits. */
   loading?: boolean;
-  /** The AIs' names, as AgentPicker takes them, so "devin" reads "Devin". Default: the ids. */
+  /** The AIs' names, as AgentPicker takes them. Default: "Claude Code", "Codex", and "Devin" for claude, codex, and devin, and the id for another. */
   ais?: readonly { id: string; label: string }[];
+  /** A chat's model in words, such as from the AI's model list. Default: the id in words, so claude-opus-5-5-medium reads "Claude Opus 5.5 Medium". */
+  modelLabel?(ai: string, model: string): string;
   /** The button's and the list's accessible name. Default "Chat history". */
   label?: string;
   class?: string;
@@ -53,6 +56,9 @@ const ACTIVE: Partial<Record<ChatStatus, { dot: "running" | "attention"; words: 
   stopping: { dot: "running", words: "Stopping" },
   needs_you: { dot: "attention", words: "Waiting for you" },
 };
+
+/** The AIs eevee-chat runs, by name, for when the caller passes no `ais`. */
+const AI_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex", devin: "Devin" };
 
 /** Room left between the panel and the window's edges, in pixels. */
 const EDGE = 8;
@@ -83,7 +89,8 @@ export function ChatHistory(props: ChatHistoryProps) {
     return [...matching].sort((a, b) => (toMillis(b.last_at) ?? 0) - (toMillis(a.last_at) ?? 0));
   });
   const optionId = (index: number) => `${listId}-${index}`;
-  const aiLabel = (ai: string) => props.ais?.find((known) => known.id === ai)?.label ?? ai;
+  const aiLabel = (ai: string) => props.ais?.find((known) => known.id === ai)?.label ?? AI_NAMES[ai] ?? ai;
+  const modelLabel = (chat: ChatSummary) => (chat.model ? ` · ${props.modelLabel?.(chat.ai, chat.model) ?? readableModel(chat.model)}` : "");
 
   // Under the button, its end edge on the button's, kept inside the window.
   const measure = () => {
@@ -230,7 +237,7 @@ export function ChatHistory(props: ChatHistoryProps) {
                     </span>
                     <span class="sc-history-meta">
                       <time datetime={chat().last_at}>{formatAgo(toMillis(chat().last_at) ?? now(), now())}</time>
-                      {` · ${aiLabel(chat().ai)}${chat().model ? ` · ${chat().model}` : ""}`}
+                      {` · ${aiLabel(chat().ai)}${modelLabel(chat())}`}
                     </span>
                   </li>
                 );

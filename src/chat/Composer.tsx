@@ -8,8 +8,8 @@ export type SendKey = "enter" | "mod-enter";
 
 /**
  * box: the text box and a row under it share one rounded box, as in a side panel's agent chat: the
- * toolbar on the left, and on the right one icon button that sends and, while `running` with
- * onStop, stops. buttons (deprecated; a later breaking release makes box the default): the text box
+ * toolbar on the left, and on the right toolbarEnd, then one icon button that sends and, while
+ * `running` with onStop, stops. buttons (deprecated; a later breaking release makes box the default): the text box
  * alone, and a row of text buttons under it.
  */
 export type ComposerLayout = "box" | "buttons";
@@ -77,8 +77,10 @@ export interface ComposerProps {
   top?: JSX.Element;
   /** Under the box: errors and explanations. */
   notice?: JSX.Element;
-  /** Controls before Stop and Send, such as selects; in the box layout, on the left of the box's bottom row, such as an AgentPicker with variant="compact". */
+  /** Controls before Stop and Send, such as selects; in the box layout, on the left of the box's bottom row, such as ComposerChips for how the agent runs. */
   toolbar?: JSX.Element;
+  /** Controls just before Stop and Send, at the row's end, such as an AgentPicker with variant="compact"; in the box layout they shrink before the toolbar does. */
+  toolbarEnd?: JSX.Element;
   /** Under everything, such as help text. */
   footer?: JSX.Element;
   /** Hide the text box, as while a preview shows in `top`. */
@@ -254,6 +256,7 @@ export function Composer(props: ComposerProps) {
   // In the box layout, while running with onStop the send button is Stop; the button that steers or
   // queues comes back beside it once the box holds text, so a mouse can still do either.
   const stopping = () => !!props.running && !!props.onStop;
+  const end = () => <Show when={props.toolbarEnd}>{(controls) => <div class="sc-composer-toolbar-end">{controls()}</div>}</Show>;
   const sends = () => !stopping() || ((steers() || queues()) && hasText());
 
   return (
@@ -281,6 +284,7 @@ export function Composer(props: ComposerProps) {
               {notes()}
               <div class="sc-composer-actions">
                 <Show when={props.toolbar}>{(toolbar) => <div class="sc-composer-toolbar">{toolbar()}</div>}</Show>
+                {end()}
                 <div class="sc-composer-send">
                   <Show when={props.onStop}>{stop(props.stopLabel ?? "Stop")}</Show>
                   <Show when={both()}>
@@ -322,6 +326,7 @@ export function Composer(props: ComposerProps) {
             {textBox()}
             <div class="sc-composer-bar">
               <Show when={props.toolbar}>{(toolbar) => <div class="sc-composer-toolbar">{toolbar()}</div>}</Show>
+              {end()}
               <div class="sc-composer-send">
                 <Show when={sends()}>
                   <button type="submit" class="sc-button sc-composer-icon" data-variant="primary" disabled={!allowed(primary())}>

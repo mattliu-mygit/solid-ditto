@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary } from "./ChatHistory";
-import { axeViolations, render } from "../test/render";
+import { axeViolations, cleanup, render } from "../test/render";
 
 const NOW = Date.now();
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -55,9 +55,9 @@ describe("ChatHistory", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("dialog", { name: "Chat history" })).toBeInTheDocument();
     expect(options().map((option) => option.textContent)).toEqual([
-      "Clean the cargo targets5 min · Devin · opus-medium",
+      "Clean the cargo targets5 min · Devin · Opus Medium",
       "What fills ~/Library?Open3 h · Claude Code",
-      "New chat3 d · Devin · opus-medium",
+      "New chat3 d · Devin · Opus Medium",
     ]);
     expect(within(options()[0]).getByRole("img", { name: "Running" })).toBeInTheDocument();
     expect(within(options()[1]).queryByRole("img")).toBeNull();
@@ -139,7 +139,7 @@ describe("ChatHistory", () => {
     flush();
     expect(onSearch).toHaveBeenCalledExactlyOnceWith("cargo");
     // The caller's list stands, even where its titles don't hold the words.
-    expect(options().map((option) => option.textContent)).toEqual(["New chat3 d · Devin · opus-medium"]);
+    expect(options().map((option) => option.textContent)).toEqual(["New chat3 d · Devin · Opus Medium"]);
     expect(screen.getByRole("status")).toHaveTextContent("Loading chats…");
     const more = screen.getByRole("button", { name: "Load more" });
     expect(more).toBeDisabled();
@@ -147,6 +147,22 @@ describe("ChatHistory", () => {
     flush();
     fireEvent.click(more);
     expect(onMore).toHaveBeenCalledOnce();
+  });
+
+  it("names the AIs and models in words: eevee-chat's AIs and the model ids by default, or modelLabel's words", async () => {
+    const chats = [
+      summary("m1", "One", 1, { ai: "codex", model: "gpt-6-sol-high-priority" }),
+      summary("m2", "Two", 2, { ai: "claude", model: "claude-opus-5-5-medium-fast" }),
+      summary("m3", "Three", 3, { ai: "goose", model: "o3" }),
+    ];
+    const { open, options } = setup({ chats, ais: undefined });
+    await open();
+    expect(options().map((option) => option.textContent)).toEqual(["One1 min · Codex · GPT-6 Sol High Priority", "Two2 min · Claude Code · Claude Opus 5.5 Medium Fast", "Three3 min · goose · O3"]);
+    cleanup();
+    const modelLabel = vi.fn((ai: string, model: string) => `${model} on ${ai}`);
+    const again = setup({ chats: chats.slice(0, 1), modelLabel });
+    await again.open();
+    expect(again.options()[0]).toHaveTextContent("One1 min · Codex · gpt-6-sol-high-priority on codex");
   });
 
   it("NewChatButton is a plus button named New chat", async () => {

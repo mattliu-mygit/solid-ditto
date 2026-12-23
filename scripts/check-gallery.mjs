@@ -205,8 +205,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   });
   if (stuck.splitTop > -100 || Math.abs(stuck.paneTop) > 1 || Math.abs(stuck.borderTop) > 1 || Math.abs(stuck.paneHeight - stuck.view) > 1 || Math.abs(stuck.borderHeight - stuck.view) > 1 || stuck.composerBottom > stuck.view + 1)
     fail(`${name}: scrolled, SplitPane's chat and border don't stay at the top of the view, as tall as it, with the composer in view (${JSON.stringify(stuck)})`);
-  // The side-panel chat, in each theme: the compact picker fits the composer's row at 320 pixels and
-  // chooses from its menu; the history searches, opens with Enter, and closes with Esc; the running
+  // The side-panel chat, in each theme: the chips on the left, and the compact picker's model text
+  // right beside the send button, fit the composer's row at 320 pixels; the permission chip switches
+  // between Auto and Ask; the picker's menu opens upward, its end on the text's, and chooses; the history searches, opens with Enter, and closes with Esc; the running
   // chat's send button is Stop, with Steer beside it once the box holds text. Each open menu passes
   // axe and is saved as a screenshot of the pane with it.
   const paneShot = async (pane, popup, file) => {
@@ -225,19 +226,43 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     const idle = theme.locator('[data-side-pane="idle"]');
     const note = theme.locator("section.g-section", { has: page.locator(`[data-side-pane="idle"]`) }).locator(".g-note");
     await idle.scrollIntoViewIfNeeded();
-    const row = await idle.locator(".sc-composer-bar").evaluate((bar) => ({ height: bar.getBoundingClientRect().height, cut: [...bar.querySelectorAll("button")].some((b) => b.getBoundingClientRect().right > bar.getBoundingClientRect().right + 1) }));
-    if (row.height > 40 || row.cut) fail(`${name} ${mode}: the compact picker and the send button don't fit one row of the 320-pixel composer (${JSON.stringify(row)})`);
-    const trigger = idle.getByRole("button", { name: /^Agent: Devin · Claude Opus 5\.5 · Medium · Fast$/ });
+    const row = await idle.locator(".sc-composer-bar").evaluate((bar) => {
+      const box = (selector) => bar.querySelector(selector).getBoundingClientRect();
+      return {
+        height: bar.getBoundingClientRect().height,
+        cut: [...bar.querySelectorAll("button")].some((b) => b.getBoundingClientRect().right > bar.getBoundingClientRect().right + 1),
+        chipsLeft: box(".sc-composer-toolbar").left - bar.getBoundingClientRect().left,
+        modelToSend: box(".sc-composer-send").left - box(".sc-agent-picker-compact button").right,
+      };
+    });
+    if (row.height > 40 || row.cut || row.chipsLeft > 1 || row.modelToSend > 12)
+      fail(`${name} ${mode}: the chips, the picker's text right beside the send button, and the send button don't fit one row of the 320-pixel composer (${JSON.stringify(row)})`);
+    await paneShot(idle, null, `ditto-side-pane-${name}-${mode}-idle.png`);
+    const permission = idle.getByRole("button", { name: "Permissions: Auto" });
+    if (!(await permission.getAttribute("title"))?.startsWith("Auto:")) fail(`${name} ${mode}: the permission chip's tooltip doesn't explain Auto`);
+    await permission.click();
+    if ((await idle.getByRole("button", { name: "Permissions: Ask" }).count()) !== 1 || (await note.textContent()) !== "Called permission ask") fail(`${name} ${mode}: a click on the permission chip didn't switch it to Ask`);
+    await idle.getByRole("button", { name: "Permissions: Ask" }).click();
+    const trigger = idle.getByRole("button", { name: "Agent: Claude Opus 5.5 Medium Fast" });
     await trigger.click();
     const menu = page.locator(`[data-theme="${mode}"] .sc-agent-menu`).first();
     await page.getByRole("menuitemradio", { name: "SWE-2" }).first().waitFor();
+    // The positioner starts off the window and moves once Floating UI has measured.
+    const triggerBox = await trigger.boundingBox();
+    let menuBox = await menu.boundingBox();
+    for (let tries = 0; tries < 40 && menuBox.y < 0; tries++) {
+      await page.waitForTimeout(25);
+      menuBox = await menu.boundingBox();
+    }
+    if (menuBox.y + menuBox.height > triggerBox.y + 1 || Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)) > 1)
+      fail(`${name} ${mode}: the picker's menu doesn't open upward with its end on the text's (${JSON.stringify({ menuBox, triggerBox })})`);
     const menuViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
     if (menuViolations.length) fail(`${name} ${mode} axe, the compact picker open: ${menuViolations.join("; ")}`);
     await paneShot(idle, menu, `ditto-side-pane-${name}-${mode}-picker.png`);
     await menu.getByRole("menuitemradio", { name: "SWE-2" }).click();
     await note.filter({ hasText: 'Called onChoose({"ai":"devin","model":"swe-2"})' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing SWE-2 in the compact picker didn't call onChoose`));
     await page.keyboard.press("Escape");
-    if ((await focusedName()) !== "Agent: Devin · SWE-2") fail(`${name} ${mode}: Esc in the compact picker didn't give the focus back to its button (focus on ${await focusedName()})`);
+    if ((await focusedName()) !== "Agent: SWE-2") fail(`${name} ${mode}: Esc in the compact picker didn't give the focus back to its button (focus on ${await focusedName()})`);
     // The history: open, search, Enter; then open again for axe and the screenshot, and Esc.
     const history = idle.getByRole("button", { name: "Chat history" });
     await history.click();

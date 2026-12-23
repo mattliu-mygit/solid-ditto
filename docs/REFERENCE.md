@@ -128,35 +128,51 @@ wraps; put it on its own row under the title.
 ```
 
 **A side panel's chat**, as in an editor's agent panel: `AgentChat` takes a `header` row above the
-conversation, whose first child (the title) takes the room left; a `placeholder`; and a
-`composerToolbar` for the left of the composer's bottom row. Its composer is the box layout below.
+conversation, whose first child (the title) takes the room left; a `placeholder`; a
+`composerToolbar` for the left of the composer's bottom row, such as `ComposerChip`s for how the
+agent runs; and a `composerToolbarEnd` for its right, just before the send button, such as the
+compact `AgentPicker`. Its composer is the box layout below.
 
 ```tsx
 <AgentChat state={chat} actions={actions} placeholder="Ask about your disk or memory…"
   header={<><h2>Ask Trubbish</h2>
     <ChatHistory chats={chats()} current={chat.id} onOpen={openChat} onMore={more() ? loadMore : undefined} loading={loading()} ais={AIS} />
     <NewChatButton onClick={startChat} /></>}
-  composerToolbar={<AgentPicker variant="compact" ais={AIS} choice={chat.choice} choices={chat.choices}
+  composerToolbar={<ComposerChip icon={<ShieldIcon />} label={`Permissions: ${level().word}`} title={level().says}
+    onClick={switchLevel}>{level().word}</ComposerChip>}
+  composerToolbarEnd={<AgentPicker variant="compact" ais={AIS} choice={chat.choice} choices={chat.choices}
     loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
 ```
 
 `Composer`'s `layout="box"` (`ChatView` passes it through) puts the text box and a row under it in
-one rounded box: `toolbar` on the left, and on the right one icon button named by `submitLabel`
-("Send"). While `running` with `onStop` that button is Stop; once the box holds text, the button
+one rounded box: `toolbar` on the left, and on the right `toolbarEnd`, then one icon button named
+by `submitLabel` ("Send"). The toolbar keeps its width and `toolbarEnd` takes the room left, so in a
+narrow row the picker's words end in "…" first. In the buttons layout `toolbarEnd` sits just before
+Stop and Send. While `running` with `onStop` that button is Stop; once the box holds text, the button
 that steers or queues (by the table under Keys) comes back beside it, so a mouse can still do
 either; the other of the two is only its key. The box starts one line tall and grows like the
 other layout. `layout="buttons"`, the default, is the separate row of text buttons; it is
 deprecated, and a later breaking release makes `"box"` the default.
 
-**`AgentPicker variant="compact"`** is one button, "Devin · Claude Opus 5.5 · Medium · Fast", for
-the composer's toolbar. It opens a menu, upward, with a group each for the AI, the model, and the
-effort, then Fast and Refresh models; the props and callbacks are the row's. Choosing an AI calls
-`onNewChat` and closes the menu; the other choices leave it open, so the effort and Fast can follow
-the model. The button's words end in "…" before the toolbar wraps.
+**`AgentPicker variant="compact"`** is the chosen option's label as plain text, "Claude Opus 5.5
+Medium Fast", for the composer's `toolbarEnd`. The AI shows in its tooltip and in the menu's first
+group, or before the label with `showAi` ("Devin · Claude Opus 5.5 Medium Fast"). It opens a menu
+upward, its end on the text's, with a group each for the AI, the model, and the effort, then Fast
+and Refresh models; the props and callbacks are the row's. Choosing an AI calls `onNewChat` and
+closes the menu; the other choices leave it open, so the effort and Fast can follow the model.
+Until `choices` loads, both variants show the choice's model id in words ("GPT-6 Sol · High").
+
+**`ComposerChip`** is a small quiet button for the left of the composer's bottom row, saying how
+the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission level. A click calls
+`onClick`, as to switch between two levels, or, with `items` (Menu's), opens a menu upward and calls
+`onSelect`. Name it with `label`, starting with its words ("Permissions: Auto"), and say what the
+level does in `title`, its tooltip. An icon alone, such as ＋, needs `label`.
 
 **`ChatHistory`** is a clock button for the header that opens the past chats over the page: a
 search box over a list, newest first by `last_at`, each with its title ("New chat" while empty), how
-long ago it last spoke, its AI and model, and a dot while a turn runs. The focus stays in the search
+long ago it last spoke, its AI and model, and a dot while a turn runs. The AI reads as `ais` names
+it, or "Claude Code", "Codex", or "Devin"; the model as `modelLabel(ai, model)` returns, or its id
+in words ("claude-opus-5-5-medium" reads "Claude Opus 5.5 Medium"). The focus stays in the search
 box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each opening starts with the
 search cleared. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
 for the query. Pass `onMore` only while older chats remain. `ChatSummary` is defined here until

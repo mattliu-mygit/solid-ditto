@@ -70,8 +70,10 @@ export interface AgentChatProps {
   label?: string;
   /** The text box's placeholder, such as "Ask about your disk or memory…". */
   placeholder?: string;
-  /** Controls in the composer's bottom row, left of the send button, such as `<AgentPicker variant="compact" …/>`. */
+  /** Controls on the left of the composer's bottom row, such as ComposerChips for how the agent runs. */
   composerToolbar?: JSX.Element;
+  /** Controls on the right of the composer's bottom row, just before the send button, such as `<AgentPicker variant="compact" …/>`. */
+  composerToolbarEnd?: JSX.Element;
   /** A row above the conversation, such as the chat's title, ChatHistory, and NewChatButton. */
   header?: JSX.Element;
   /** The queue's accessible name. Default "Queued messages". */
@@ -283,6 +285,7 @@ function Conversation(props: AgentChatProps) {
       layout="box"
       placeholder={props.placeholder}
       toolbar={props.composerToolbar}
+      toolbarEnd={props.composerToolbarEnd}
       header={props.header}
     >
       <For each={rows()} keyed={(row) => row.id} fallback={props.empty}>

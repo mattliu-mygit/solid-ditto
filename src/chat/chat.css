@@ -470,6 +470,20 @@
   margin-inline-start: auto;
 }
 
+/* toolbarEnd: at the row's end, just before Stop and Send. */
+.sc-composer-toolbar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-space-4);
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+
+.sc-composer-toolbar-end + .sc-composer-send {
+  margin-inline-start: 0;
+}
+
 /* The box layout: the text box and a row of controls under it in one rounded box, as in a side
    panel's agent chat. The ring shows on the box while the text box has the keyboard. */
 .sc-composer-box {
@@ -507,14 +521,19 @@
   cursor: default;
 }
 
-/* The toolbar takes the room the send button leaves, and its controls shrink before they wrap. */
+/* The toolbar keeps its width and toolbarEnd takes the room left, so toolbarEnd's words end in "…"
+   first; a toolbar wider than the row wraps its controls. */
 .sc-composer-bar .sc-composer-toolbar {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-space-4);
   min-inline-size: 0;
+}
+
+.sc-composer-bar .sc-composer-toolbar-end {
+  flex: 1 1 0;
 }
 
 .sc-composer-bar .sc-composer-send {
@@ -534,6 +553,59 @@
 .sc-composer-icon svg {
   inline-size: 16px;
   block-size: 16px;
+}
+
+/* ComposerChip, and the compact AgentPicker's text: quiet words that light up under the pointer. */
+.sc-composer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-space-4);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 28px;
+  padding: 0 var(--s-space-8);
+  border: 0;
+  border-radius: var(--s-radius-sm);
+  background: transparent;
+  color: var(--s-text-muted);
+  font: inherit;
+  font-size: var(--s-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sc-composer-chip:hover,
+.sc-composer-chip[aria-expanded="true"] {
+  background: var(--s-secondary-hover);
+  color: var(--s-text);
+}
+
+.sc-composer-chip:focus-visible {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 0;
+}
+
+.sc-composer-chip svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* An icon alone is a square. */
+.sc-composer-chip:not(:has(.sc-composer-chip-text)) {
+  justify-content: center;
+  inline-size: 28px;
+  padding: 0;
+}
+
+.sc-composer-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-composer-chip-menu {
+  display: inline-flex;
+  min-inline-size: 0;
 }
 
 /* Queue: quieter than the conversation above it. */
@@ -912,25 +984,16 @@
   }
 }
 
-/* The compact variant: one button whose words shrink to an ellipsis before the toolbar wraps. */
+/* The compact variant: the option's label as a ComposerChip, whose words end in "…" in a narrow row. */
 .sc-agent-picker-compact {
   flex-wrap: nowrap;
+  gap: 0;
   max-inline-size: 100%;
 }
 
-.sc-agent-picker-trigger {
-  min-inline-size: 0;
-  min-block-size: 28px;
-  padding-inline: var(--s-space-8);
-  border-color: transparent;
-  background: transparent;
-  color: var(--s-text-muted);
-  font-size: var(--s-size-sm);
-}
-
-.sc-agent-picker-trigger:hover,
-.sc-agent-picker-trigger[aria-expanded="true"] {
-  color: var(--s-text);
+/* The empty status takes no room, so the label sits right beside the send button. */
+.sc-agent-picker-compact .sc-agent-picker-hint:not(:empty) {
+  margin-inline-start: var(--s-space-4);
 }
 
 .sc-agent-menu {

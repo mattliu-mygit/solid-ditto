@@ -417,5 +417,19 @@ describe("Composer", () => {
       fireEvent.click(picker);
       expect(picker).toHaveFocus();
     });
+
+    it("puts toolbarEnd at the row's end, just before the send button, after the toolbar", async () => {
+      setup({ layout: "box", toolbar: <button type="button">Auto</button>, toolbarEnd: <button type="button">Claude Opus 5.5 Medium</button> });
+      const bar = document.querySelector(".sc-composer-box .sc-composer-bar")!;
+      expect([...bar.children].map((part) => part.className)).toEqual(["sc-composer-toolbar", "sc-composer-toolbar-end", "sc-composer-send"]);
+      expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Auto", "Claude Opus 5.5 Medium", "Send"]);
+      expect(await axeViolations()).toEqual([]);
+    });
+  });
+
+  it("puts toolbarEnd before Stop and Send in the buttons layout too", () => {
+    setup({ toolbarEnd: <button type="button">Opus 5.5</button>, onStop: () => {} });
+    const row = document.querySelector(".sc-composer-actions")!;
+    expect([...row.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Opus 5.5", "Stop", "Send"]);
   });
 });

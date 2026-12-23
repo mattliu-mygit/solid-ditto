@@ -1,5 +1,5 @@
 import * as menu from "@zag-js/menu";
-import { createUniqueId, For, Show } from "solid-js";
+import { createUniqueId, For, Show, type Accessor } from "solid-js";
 import { Portal, type JSX } from "@solidjs/web";
 import { IconButton } from "./Button";
 import { CheckIcon, ChevronDownIcon } from "./icons";
@@ -53,10 +53,6 @@ export type MenuProps = MenuBase &
 export function Menu(props: MenuProps) {
   const id = createUniqueId();
   const api = useMachine(menu.machine, () => ({ id, closeOnSelect: props.closeOnSelect ?? true, onSelect: (details) => props.onSelect(details.value) }), menu.connect);
-  const itemProps = (item: MenuItem) =>
-    item.type
-      ? api().getOptionItemProps({ type: item.type, value: item.value, checked: item.checked ?? false, disabled: item.disabled })
-      : api().getItemProps({ value: item.value, disabled: item.disabled });
   return (
     <>
       <Show
@@ -73,31 +69,46 @@ export function Menu(props: MenuProps) {
         </button>
       </Show>
       <Portal>
-        <div ref={spread(() => api().getPositionerProps())} class="pt-menu-positioner">
-          <ul ref={spread(() => api().getContentProps())} class="pt-menu">
-            {/* Keyed by value, so a caller that rebuilds its items keeps the same rows. */}
-            <For each={props.items} keyed={(item) => item.value}>
-              {(item) => (
-                <li ref={spread(() => itemProps(item()))} class="pt-menu-item">
-                  <Show when={item().type}>
-                    <span class="pt-menu-item-check" aria-hidden="true">
-                      <Show when={item().checked}>
-                        <CheckIcon />
-                      </Show>
-                    </span>
-                  </Show>
-                  <Show when={item().description} fallback={item().label}>
-                    <span class="pt-menu-item-text">
-                      <span>{item().label}</span>
-                      <span class="pt-menu-item-description">{item().description}</span>
-                    </span>
-                  </Show>
-                </li>
-              )}
-            </For>
-          </ul>
-        </div>
+        <MenuList api={api} items={props.items} />
       </Portal>
     </>
+  );
+}
+
+/**
+ * A menu's positioner and list of `items`, for a menu machine's `api`: Menu draws it in a portal, and
+ * ComposerChip beside its button, so it keeps the theme of the page part around it.
+ */
+export function MenuList(props: { api: Accessor<menu.Api>; items: readonly MenuItem[] }) {
+  const api = () => props.api();
+  const itemProps = (item: MenuItem) =>
+    item.type
+      ? api().getOptionItemProps({ type: item.type, value: item.value, checked: item.checked ?? false, disabled: item.disabled })
+      : api().getItemProps({ value: item.value, disabled: item.disabled });
+  return (
+    <div ref={spread(() => api().getPositionerProps())} class="pt-menu-positioner">
+      <ul ref={spread(() => api().getContentProps())} class="pt-menu">
+        {/* Keyed by value, so a caller that rebuilds its items keeps the same rows. */}
+        <For each={props.items} keyed={(item) => item.value}>
+          {(item) => (
+            <li ref={spread(() => itemProps(item()))} class="pt-menu-item">
+              <Show when={item().type}>
+                <span class="pt-menu-item-check" aria-hidden="true">
+                  <Show when={item().checked}>
+                    <CheckIcon />
+                  </Show>
+                </span>
+              </Show>
+              <Show when={item().description} fallback={item().label}>
+                <span class="pt-menu-item-text">
+                  <span>{item().label}</span>
+                  <span class="pt-menu-item-description">{item().description}</span>
+                </span>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+    </div>
   );
 }

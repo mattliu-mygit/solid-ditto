@@ -7,6 +7,7 @@ import {
   ChatHistory,
   ChatView,
   Composer,
+  ComposerChip,
   EmptyState,
   ErrorNotice,
   Message,
@@ -26,7 +27,7 @@ import {
   type QueueItem,
   type StepTone,
 } from "../src/chat";
-import { CopyButton, Markdown } from "../src";
+import { CopyButton, Markdown, PlusIcon, ShieldIcon } from "../src";
 import { Kbd } from "../src/Kbd";
 import "../src/styles.css";
 import "./gallery.css";
@@ -336,10 +337,18 @@ function AgentChats() {
   );
 }
 
+/** The permission levels the side-panel chat's chip switches between, with what each lets the agent do. */
+const PERMISSIONS = {
+  auto: { word: "Auto", says: "Auto: the agent runs commands without asking. Click to have it ask first." },
+  ask: { word: "Ask", says: "Ask: the agent asks before each command. Click to let it run them." },
+};
+
 /**
  * AgentChat as a side panel's agent chat, 320 pixels wide: a header with the title, ChatHistory, and
- * NewChatButton; the composer's box with the compact AgentPicker on its left and the send button,
- * Stop while a turn runs, on its right. The history's "Load more" adds an older page after a moment.
+ * NewChatButton; the composer's box with ComposerChips on its left (＋, and the permission level,
+ * which a click switches between Auto and Ask), and on its right the compact AgentPicker's model
+ * beside the send button, Stop while a turn runs. The history's "Load more" adds an older page after
+ * a moment.
  */
 function SidePanes() {
   return (
@@ -350,6 +359,7 @@ function SidePanes() {
         const [chats, setChats] = createSignal(CHAT_SUMMARIES[0]!);
         const [loading, setLoading] = createSignal(false);
         const [current, setCurrent] = createSignal("h1");
+        const [permission, setPermission] = createSignal<keyof typeof PERMISSIONS>("auto");
         const log =
           (name: string) =>
           (...args: unknown[]) =>
@@ -399,6 +409,23 @@ function SidePanes() {
                   </>
                 }
                 composerToolbar={
+                  <>
+                    <ComposerChip icon={<PlusIcon />} label="Add context" onClick={() => setCalled("Add context")} />
+                    <ComposerChip
+                      icon={<ShieldIcon />}
+                      label={`Permissions: ${PERMISSIONS[permission()].word}`}
+                      title={PERMISSIONS[permission()].says}
+                      onClick={() => {
+                        const next = permission() === "auto" ? "ask" : "auto";
+                        setPermission(next);
+                        setCalled(`permission ${next}`);
+                      }}
+                    >
+                      {PERMISSIONS[permission()].word}
+                    </ComposerChip>
+                  </>
+                }
+                composerToolbarEnd={
                   <AgentPicker
                     variant="compact"
                     ais={PICKER_AIS}
