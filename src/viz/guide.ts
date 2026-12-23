@@ -1,5 +1,6 @@
-// AGENT_GUIDE: the view format in a page of Markdown, for apps to put in an agent's prompt.
-// Keep it in step with spec.ts; src/viz/spec.test.ts checks that each example in it is valid.
+// AGENT_GUIDE: the view format in a page of Markdown, for apps to put in an agent's prompt, and the
+// one place the format is described; docs point here. Keep it in step with spec.ts's types;
+// src/viz/spec.test.ts checks that each example in it is valid.
 
 /** How to write a chart as a ditto-view block, for an agent's system prompt or a skill. */
 export const AGENT_GUIDE = `# Charts in your reply: ditto-view blocks

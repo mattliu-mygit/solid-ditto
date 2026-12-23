@@ -1,6 +1,6 @@
 // The view format: the JSON an app or an agent writes to describe one chart, its TypeScript types,
 // and validateView, which checks untrusted JSON against them. Plain TypeScript with no Solid import,
-// so Node tools and tests can call it. docs/viz-design.md explains the format.
+// so Node tools and tests can call it. guide.ts (AGENT_GUIDE) describes the format.
 
 /** A word's color: good is green, bad red, warn orange, neutral gray. The word is always written. */
 export type Tone = "good" | "bad" | "warn" | "neutral";

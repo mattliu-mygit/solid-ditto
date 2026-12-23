@@ -85,6 +85,11 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   one box deep; the hint on picking a mark shows only while the keyboard is in the view; rows
   without groups draw gray marks; and a row with a `count` ("4 of 6") shows it in place of its
   value.
+- 2026-12-23, `solid-ditto` 0.11.0: one theme. The chat and the charts read Sigil's `--s-*`
+  variables, as the core does, and the charts' palette moves into Sigil's `--s-chart-*` group; this
+  replaces the chat's `--sc-*` tokens and the charts' `--dt-*` ones above, which every app pointed
+  back at Sigil anyway. Exports no app uses are gone, `ChatView` takes its conversation as
+  children, and `solid-ditto/plugin-page` serves Prompting Time's host as well as the page.
 
 ## Follow the frontier agents
 
@@ -146,7 +151,7 @@ Each one is a requirement here:
 
 1. Code blocks keep Copy, Go highlighting, and the page's code theme: the library renders no
    markdown and no code highlighting. Apps pass their renderer as children (`StreamingText`,
-   `Message`). `CodeBlock` only adds a header and Copy around code the app highlighted.
+   `Message`). The core `Markdown` draws code blocks with Copy and the shared Shiki theme.
 2. ⌘↵ to send: `Composer`'s `sendKey` is `"enter"` or `"mod-enter"`.
 3. Live steps: `Steps` without a `summary` is always open. Folding is opt-in.
 4. Queue and Stop together: `Composer` shows Stop beside Send; neither disables the other.
@@ -162,7 +167,7 @@ Each one is a requirement here:
 Most components spread unknown props (`data-*`, `id`, `aria-*`) onto their root element and take
 `class`; [REFERENCE.md](REFERENCE.md) lists the exceptions (Thread, Composer, ChatView). Labels are props with English
 defaults, except the Queue's own buttons. Class names start with `sc-`. `CopyButton`, `Kbd`, and
-the time helpers are in the core (`src/`), which the chat imports.
+the time helpers are in the core (`src/`), which the chat imports; only `CopyButton` is exported.
 
 ### `Thread`
 
@@ -255,7 +260,7 @@ hidden from screen readers (it would be announced every second otherwise).
           textareaRef={(el) => (box = el)} />
 ```
 
-- The textarea grows with the text from `rows` lines to `--sc-composer-max-height`, then scrolls.
+- The textarea grows with the text from `rows` lines to 30% of the window's height, then scrolls.
 - `sendKey="enter"`: Enter sends, ⌘/Ctrl+Enter also sends. `"mod-enter"`: only ⌘/Ctrl+Enter.
   Shift+Enter (with or without ⌘) is always a newline; nothing sends while an IME is composing, and a
   held key doesn't send twice.
@@ -278,20 +283,20 @@ hidden from screen readers (it would be announced every second otherwise).
 ### `ChatView`
 
 ```tsx
-<ChatView items={items()} itemKey={(i) => i.seq} renderItem={(item, context) => …}
-          streaming={(i) => …} empty={<EmptyState …/>}
-          status={{ label: "Codex is working…", attention: { text: "2 requests waiting", onJump } }}
+<ChatView status={{ label: "Codex is working…", attention: { text: "2 requests waiting", onJump } }}
           queue={{ items, onSendNow, onRemove, editing, onEdit, onSaveEdit, onCancelEdit }}
           thread={{ label: "Conversation", autoFollow, ref }}
-          value={draft()} onInput={setDraft} onSubmit={send} running onSteer={…} onQueue={…} onStop={…} />
+          value={draft()} onInput={setDraft} onSubmit={send} running onSteer={…} onQueue={…} onStop={…}>
+  <For each={items()} keyed={(item) => item.id}>{(item) => …}</For>
+</ChatView>
 ```
 
-- Thread, items, then under the scroller a working line (with an optional attention button), the
-  Queue while it has items, and the Composer. The parts under the scroller stay in view while the
-  reader scrolls up, as in Monopole.
-- Items are drawn with `For` keyed by `itemKey`, so a refresh with new copies keeps each element.
-  `renderItem` gets an accessor, so a new copy under the same key (streamed text, a step's status)
-  updates the element in place instead of rebuilding it.
+- Thread, the app's conversation, then under the scroller a working line (with an optional
+  attention button), the Queue while it has items, and the Composer. The parts under the scroller
+  stay in view while the reader scrolls up, as in Monopole.
+- The conversation is children, drawn by the app with a keyed `For`, so a refresh with new copies
+  keeps each element, and the app's own item type needs no generic on ChatView. `queue` and
+  `thread` are the Queue's and the Thread's props, passed through whole.
 - The composer's props are flat on ChatView rather than one `composer` object: an object literal is
   rebuilt on every keystroke, and with it every element inside it, such as an alert notice.
 - No state of its own; the Composer and Queue keep only the transient UI state they kept before.
@@ -299,7 +304,7 @@ hidden from screen readers (it would be announced every second otherwise).
 ### `Queue`
 
 ```tsx
-<Queue items={[{ id: 1, text: "Why 18?" }]} paused={null | "" | "whooper ask refused"}
+<Queue items={[{ id: 1, text: "Why 18?" }]} paused={{ reason: "whooper ask refused" }}
        onResume={…} onClear={…} onSendNow={(id) => …} onRemove={(id) => …}
        editing={editingId()} onEdit={(id) => …} onSaveEdit={(id, text) => …} onCancelEdit={…}
        footer={<FeedbackLine …/>} />
@@ -323,32 +328,27 @@ panel-level Esc doesn't also stop the running answer.
 Layout only: heading, metadata list, body, a wrapping actions row, and a focusable status line the
 app moves the focus to after responding. The response logic stays in the app.
 
-### `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`, `CodeBlock`
+### `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice`
 
 ```tsx
 <Quote source="Selected in internal/cacheconfig/config.go:18">{text}</Quote>
 <EmptyState title="No activity yet.">Ask anything about this pull request…</EmptyState>
 <Suggestions label="Ask a follow-up" items={questions} onPick={(q) => ask(q)} render={(q) => <Inline text={q} />} />
 <ErrorNotice title="Failed:" onRetry={retry}>whooper ask gave no answer.</ErrorNotice>
-<CodeBlock code={source} language="go">{highlighted}</CodeBlock>
 ```
 
 - `ErrorNotice`: `role="alert"` on the words, Retry after them (not inside the alert).
-- `CodeBlock`: the language label, Copy, and the app's highlighted children, or plain code. Copy is
-  the core `CopyButton`; `chat.css` draws it with the `--sc-*` tokens inside `.sc-code`.
 
 ## Theming
 
-`chat/chat.css`, which `styles.css` imports after the core's CSS, defines every `--sc-*` token on `:root` with zero specificity (`:where`), light by
-default, dark under `[data-theme="dark"]` or the system's dark setting unless
-`[data-theme="light"]`. A host restyles by setting the tokens, usually to its own variables, so its
-light/dark switch carries over. `themes/prompting-time.css` maps every token to
-the core's `--s-*` variables; all three consumers import it.
+`chat/chat.css`, which `styles.css` imports after the core's CSS, reads Sigil's `--s-*` variables,
+as the core does, so the chat follows the page's one theme and its light and dark switch
+(REFERENCE.md's Theming section).
 
 Color has three meanings at most: danger (failed, beside the word "Failed"), accent (the primary
-button), and neutrals. Running work brightens the text instead of taking a color. The default
-themes keep text, muted text, and danger at 4.5:1 or more on the background and the surface
-(`src/chat/theme.test.ts`).
+button), and neutrals. Running work brightens the text instead of taking a color. The theme keeps
+text, muted text, and danger at 4.5:1 or more on the background and the surface
+(`src/theme.test.ts`).
 
 ## Behavior rules (from the designing-ux skill)
 
@@ -361,7 +361,7 @@ themes keep text, muted text, and danger at 4.5:1 or more on the background and 
 
 - Four ESM entries, `solid-ditto` (`dist/index.js`), `solid-ditto/chat` (`dist/chat.js`),
   `solid-ditto/viz` (`dist/viz.js`), and `solid-ditto/plugin-page` (`dist/plugin-page.js`, plain
-  TypeScript importing only `applyTheme`), with shared code in `dist/chunks`, `dist/types`, and `styles.css` / `themes/*.css` as files. Vite
+  TypeScript importing only `applyTheme`), with shared code in `dist/chunks`, `dist/types`, and `styles.css` as a file. Vite
   library mode compiles the JSX. No `solid` export condition: with one, an app's
   `@solidjs/vite-plugin` keeps the package out of Vite's dependency pre-bundling, and in the dev
   server micromark's development build then imports the CommonJS `debug` package raw and the page

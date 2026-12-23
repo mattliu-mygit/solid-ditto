@@ -9,7 +9,7 @@ them.
 
 The idea: an agent writes a small JSON description of a chart (a "view") into a chat message or an
 experiment result, and any app (Monopole, Prompting Time, Whooper) draws it with the same Solid
-components, themed by the app's `--sc-*` variables and Ditto's `--dt-*` palette. The library checks the JSON, draws it, and
+components, themed by Sigil's `--s-*` variables, the charts' palette among them (`--s-chart-*`). The library checks the JSON, draws it, and
 calls the app back on a click. It keeps no data and runs no agent code.
 
 ## Why: Monopole's judge-efficacy chat
@@ -107,145 +107,24 @@ run model code, and they need an isolated origin to do it.
 
 ## The view format
 
-### Envelope
+The format is written once, in `AGENT_GUIDE` (`src/viz/guide.ts`): every kind, its fields, and an
+example of each, which a test checks. `src/viz/spec.ts` has the matching types and `validateView`.
+The reasons behind its shape:
 
-Every view has the same outer fields:
-
-```json
-{
-  "ditto_view": 1,
-  "kind": "ranking",
-  "title": "Which judge separates partial from plausible drafts",
-  "summary": "opus-4-8-medium separates them most (2.2 points), swe-2-medium least (0.4). 5 items: gaps closer than about 0.6 may be noise.",
-  "metric": { "label": "partial − plausible gap", "unit": "points", "better": "higher", "min": 0, "max": 4 },
-  "data": { }
-}
-```
-
-| Field | Rule |
-| --- | --- |
-| `ditto_view` | format version, `1`. An app that doesn't know the version shows `summary` and the raw JSON |
-| `kind` | one of the seven kinds below, or `experiment` |
-| `title` | required, ≤ 200 characters |
-| `summary` | required, ≤ 1,000 characters: the finding in a sentence. Screen readers read it; it shows above the chart |
-| `metric` | what the numbers are: `label`, `unit`, `better` (`higher`, `lower`, or omitted), optional `min`/`max` for the axis, `decimals` |
-| `data` | the kind's data, inline |
-| `note` | optional: method and caveats, under the chart |
-
-Every row, line, or point that a click can pick has an `id`, and may carry a `ref`: an opaque
-string the app interprets, such as `"experiment:exp-2ed07b69"`. The library passes it to
-`onPick(ref)` and never treats it as a link.
-
-### Tones: color always with a word
-
-The agent never picks a color. It may give a row a `tone`, and the library writes a word beside the
-mark in that color:
-
-| `tone` | Color token | Default word | Use |
-| --- | --- | --- | --- |
-| `good` | `--dt-good` (green) | "better" | beats the reference, in order |
-| `bad` | `--dt-bad` (red) | "worse" | worse than the reference, failed |
-| `warn` | `--dt-warn` (orange) | "check" | out of order, partial data, within noise but suspicious |
-| `neutral` (default) | `--dt-neutral` (gray) | none | |
-
-A row's `words` replaces the default word: `"tone": "good", "words": "beats plausible"`. Series and
-groups get colors from a fixed 16-color list (`--dt-series-1` … `--dt-series-16`) in the order they
-appear, each with a marker shape and its number, and each line is numbered at its end, so color is
-never the only key.
-
-### The seven kinds
-
-**`ranking`** (leaderboard). Rows sorted by value, best first by `metric.better`, with rank numbers
-and optional ranges. Replaces "arm vs base" when many things are compared.
-
-```json
-"data": {
-  "rows": [
-    { "id": "j_opus48_med", "label": "claude-opus-4-8-medium", "value": 2.2, "n": 5 },
-    { "id": "j_sonnet55", "label": "claude-sonnet-5-5-medium", "value": 2.1, "n": 5 },
-    { "id": "j_swe2", "label": "swe-2-medium", "value": 0.4, "n": 5, "tone": "warn", "words": "squeezes the middle rungs" }
-  ]
-}
-```
-
-Optional per row: `lo`, `hi` (a range, such as a 95% range from resampling the items), `group`
-(groups get a series color and a legend), `extra` (≤ 3 secondary numbers, such as cost and seconds,
-shown as columns).
-
-**`intervals`** (dot with range against a reference). Rows in the given order, each a value with its
-range, and a reference line, such as zero for "same as the base". Today's `DiffChart` and Braintrust's
-baseline deltas. Same rows as `ranking`, plus:
-
-```json
-"data": { "reference": { "value": 0, "label": "same as plausible" }, "rows": [
-  { "id": "verbatim", "label": "verbatim", "value": 2.8, "lo": 2.33, "hi": 3.27, "tone": "good", "words": "beats plausible" } ] }
-```
-
-**`ladder`** (rank-order chart). A known order, best first, with ties as nested arrays, and each
-compared thing's value per rung. One row per member; along a shared score axis, one numbered mark
-per rung. Marks with the same value stack. When a lower rung scores above a higher rung, an orange
-bar joins the two marks with the words "out of order", and the row ends with its metric value.
-
-```json
-"data": {
-  "order": [["verbatim", "paraphrase"], "partial", "plausible", "offtopic"],
-  "members": [
-    { "id": "j_opus48_med", "label": "claude-opus-4-8-medium", "values": { "verbatim": 5.0, "paraphrase": 5.0, "partial": 3.8, "plausible": 1.6, "offtopic": 1.4 } },
-    { "id": "j_swe2", "label": "swe-2-medium", "values": { "verbatim": 5.0, "paraphrase": 5.0, "partial": 2.6, "plausible": 2.2, "offtopic": 1.4 } }
-  ],
-  "row_value": { "label": "partial − plausible gap", "between": ["partial", "plausible"] }
-}
-```
-
-```
-Known order: 1 verbatim = 1 paraphrase · 3 partial · 4 plausible · 5 offtopic
-                          closeness  1 ─────────── 3 ─────────── 5
-claude-opus-4-8-medium            ⑤④           ③              ①①   gap 2.2 · in order
-swe-2-medium                       ⑤    ④③                    ①①   gap 0.4 · in order
-```
-
-A click on a row opens its per-item values under the chart when the member has `items`
-(`{ "pr64911-r1": { "partial": 3, … } }`), the way `ItemArmHeatmap` opens an item today.
-
-**`heatmap`**. Rows × columns, each cell's number written in it, darker for higher (or for better
-when `metric.better` is set). Items × arms today; judge family × thinking level for a judge study.
-
-```json
-"data": { "rows": ["opus-5-5", "gpt-6-sol", "gemini-4-neon"], "columns": ["none", "low", "medium", "high"],
-          "cells": [[null, 1.0, 1.1, 0.9], [1.4, null, 1.6, 1.6], [null, 1.0, 1.0, 1.0]] }
-```
-
-`null` is "not measured" and shows "—". Cells may be objects `{ "value": 1.6, "tone": "good", "words": "…" }`.
-
-**`series`** (lines and steps). Each line is points `[x, y]` or `[x, y, lo, hi]`; `x.kind` is
-`index`, `number`, or `time` (ISO strings). `"derive": "best_so_far"` adds a dashed step line of the
-best value so far, as `ClimbHistory` and sweep dashboards draw. At most 12 lines.
-
-```json
-"data": { "x": { "label": "hill climb", "kind": "index" }, "derive": "best_so_far",
-          "lines": [{ "id": "climb", "label": "top judge's gap", "points": [[1, 1.1], [2, 2.2], [3, 1.6]] }] }
-```
-
-(Illustrative values.)
-
-**`scatter`** (including agreement). Points `{ id, x, y, label?, group?, count? }`, axis labels,
-and `"diagonal": true` for "on this line the two agree". Identical points merge into one circle
-sized by and labeled with the count, as `JudgeAgreement` does.
-
-**`table`**. Columns `{ key, label, unit?, decimals? }`, rows of values or `{ value, tone, words }`
-cells. The fallback form of every other kind, and a kind of its own for anything else.
-
-### What every kind gets for free
-
-- `summary` above the chart; `title` as the figure's accessible name.
-- A "Table" action (named "Show as table") at the title's end that swaps in the table form (and back), like
-  ChatGPT's "View as table". The table is the same data, so a screen-reader user never needs the SVG.
-- Each pickable mark is a focusable button with a full `aria-label` ("2. claude-sonnet-5-5-medium:
-  2.1 points, gap partial − plausible"). Click or Enter selects it and writes its values in a line
-  under the chart; the library keeps only that selection, as the Queue keeps which row is open.
-- Axis labels with units; `metric.better` printed as "higher is better".
-- Mark colors meet 3:1 against the background and tone words 4.5:1, checked in `theme.test.ts` as
-  the current tokens are.
+- **One envelope.** Every view has `ditto_view` (the format version), `kind`, a `title`, a
+  one-sentence `summary` shown above the chart and read by screen readers, an optional `metric`,
+  and its `data`, so an app that doesn't know a kind still shows the summary and the raw JSON.
+- **Color always with a word.** The agent never picks a color. It may give a row a `tone` (`good`,
+  `bad`, `warn`, or `neutral`), and the library writes a word beside the mark in that tone's color.
+  Series and groups take colors from a fixed 16-color list in the order they appear, each with a
+  marker shape and its number, so color is never the only key.
+- **`ref` reaches only the app.** A row, line, or point a click can pick has an `id` and may carry a
+  `ref`, an opaque string such as `"experiment:exp-2ed07b69"`, which the library passes to
+  `onPick(ref)` and never treats as a link.
+- **What every kind gets for free:** the summary above the chart and the title as the figure's
+  name; "Show as table", the same data as a table, so a screen-reader user never needs the SVG;
+  marks that are focusable buttons with their whole meaning in their names, whose values a click or
+  Enter writes under the chart; axis labels with units, and which way is better.
 
 ## How a hill-climb plan names what it compares
 
@@ -310,8 +189,7 @@ Apps keep their Markdown renderer and hand it one piece: for a code fence whose 
 `ditto-view`, draw `<ViewBlock source={code} streaming={…} />` (Ditto's `Markdown` takes a `fences`
 prop for this). While the fence is still streaming and its JSON doesn't check yet, ViewBlock shows
 "Drawing chart…". A view that fails the check shows its title, summary, problems, and the raw JSON,
-so nothing is lost. `parseViewBlocks(text)` finds the blocks in a message for apps that need them
-without drawing.
+so nothing is lost.
 
 The library also exports `AGENT_GUIDE`, a short markdown text (kinds, fields, limits, one example
 each; a test checks every example) for skills and system prompts, as json-render's
@@ -337,13 +215,13 @@ exported from `solid-ditto/viz`.
 ## Package
 
 - `solid-ditto/viz`: `ViewFigure` (draws a checked view), `ViewBlock` (checks text, then draws),
-  `validateView`, `parseViewBlocks`, `AGENT_GUIDE`, and the TypeScript types. The per-kind
+  `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, and the TypeScript types. The per-kind
   components stay internal until an app needs one with typed props.
 - No new runtime dependencies: SVG drawn by hand, ported from Golem's charts (`charts/common.ts`:
   `scale`, `niceStep`, `pressKeys`). The larger view's dialog uses the core's Zag.js dialog.
-- New colors, viz only: `--dt-series-1` … `--dt-series-16`, `--dt-good`, `--dt-bad`, `--dt-warn`,
-  `--dt-neutral`, and `--dt-heat` (the color heat cells mix toward), light and dark, in
-  `src/viz/viz.css`.
+- Colors for the charts only, in Sigil's chart group: `--s-chart-series-1` … `--s-chart-series-16`,
+  the tone colors (`--s-chart-positive`, `-negative`, `-warning`, `-neutral`), and `--s-chart-heat`
+  (the color heat cells mix toward), light and dark, set in `theme.ts`.
 
 | Monopole chart today | Becomes |
 | --- | --- |

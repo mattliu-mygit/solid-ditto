@@ -191,15 +191,15 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |
 
-The root doesn't export the chat, the charts, or the plugin page protocol. The chat imports
-`CopyButton`, `Kbd`, and the time helpers from the core; the charts use the core's dialog; the
-plugin page protocol uses only `applyTheme`, and no CSS.
+The root doesn't export the chat, the charts, or the plugin page protocol. The chat uses the
+core's `CopyButton`; the charts use the core's dialog; the plugin page protocol uses only
+`applyTheme`, and no CSS.
 
-Every component, prop, key binding, view kind, and theme token is in
+Every prop is documented in the TSDoc beside the code. How the parts fit together, the keys, the
+theme, and where the chart format and the page protocol are written down are in
 **[docs/REFERENCE.md](docs/REFERENCE.md)**: [Core](docs/REFERENCE.md#core),
 [Chat](docs/REFERENCE.md#chat), [Viz](docs/REFERENCE.md#viz),
-[Plugin page](docs/REFERENCE.md#plugin-page), [Theming](docs/REFERENCE.md#theming), and
-[Migrating from solid-chat-ui and @prompting-time/ui](docs/REFERENCE.md#migrating-from-solid-chat-ui-and-prompting-timeui).
+[Plugin page](docs/REFERENCE.md#plugin-page), and [Theming](docs/REFERENCE.md#theming).
 The design and its reasons are in [docs/DESIGN.md](docs/DESIGN.md) and
 [docs/viz-design.md](docs/viz-design.md).
 
