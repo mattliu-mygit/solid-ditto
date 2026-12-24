@@ -199,6 +199,10 @@ theme, and where the chart format and the page protocol are written down are in
 The design and its reasons are in [docs/DESIGN.md](docs/DESIGN.md) and
 [docs/viz-design.md](docs/viz-design.md).
 
+For agents, [`skills/use-solid-ditto`](skills/use-solid-ditto/SKILL.md) says how to install
+Ditto, build a plugin page, a chat, or charts with it, and keep to its colors; link its folder into
+`~/.agents/skills` or `~/.claude/skills`.
+
 ## Develop
 
 ```sh

@@ -1,0 +1,157 @@
+---
+name: use-solid-ditto
+description: Use when building or changing a Solid 2 page with solid-ditto (Ditto) - a Prompting Time plugin page, an agent chat (AgentChat, Composer), charts from JSON views, or core controls - when styling such a page or picking colors, or when moving a page to a new solid-ditto version.
+---
+
+# Use solid-ditto
+
+Ditto is Solid 2 components for pages that show agents' work. It keeps no state: the page keeps
+the data, Ditto draws what it is given and calls back when the user acts. The references, which
+win over this skill:
+
+- `README.md` "What each entry exports": every export, by entry.
+- `docs/REFERENCE.md`: how the parts fit (Core, Chat, Viz, Plugin page, Theming).
+- The TSDoc beside each export: every prop and default.
+- The gallery (`npm run gallery` in a Ditto checkout: `http://localhost:5190/gallery/index.html`
+  for the chat, `/gallery/core.html`, `/gallery/viz.html`; data in `gallery/*fixtures.ts`): the
+  working reference for how each component is meant to look and be used.
+
+## Install an exact version
+
+```json
+"dependencies": { "solid-ditto": "0.16.3" }
+```
+
+Pin the exact version, no `^`. Peers: `solid-js` and `@solidjs/web` 2.0.1 or later; Solid 2
+publishes almost daily, so pin Solid releases at least 7 days old, and pin `@solidjs/compiler` and
+`@solidjs/signals` to the same 2.0.x with `overrides` (as Ditto's own `package.json` does). Ditto
+is first-party, so its exact reviewed version may skip a package manager's release-age wait: with
+pnpm's `minimumReleaseAge`, list it in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`
+(`- solid-ditto@0.16.3`) with a comment saying when it turns a week old, and drop the entry then.
+Third-party packages, Solid included, wait the full week.
+
+Import the CSS once per page: `import "solid-ditto/styles.css";`.
+
+## Entries
+
+| Import | Use it for |
+| --- | --- |
+| `solid-ditto` | Core controls (`Button`, `TextField`, `Select`, `Menu`, `Tabs`, `ConfirmDialog`, `CommandPalette`, `ListRow`, `SelectableList`, `BulkProgress`, `Markdown`, `Diff`, icons) and helpers below |
+| `solid-ditto/chat` | `AgentChat`, `Composer`, `AgentPicker`, `ChatHistory`, `SplitPane`, and the chat's parts |
+| `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, `Treemap` |
+| `solid-ditto/plugin-page` | Prompting Time's page protocol 2: `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage` |
+
+The root exports none of the other three; import each from its own entry.
+
+## A Prompting Time plugin page
+
+```ts
+import { CallError, connectHost, parentLink } from "solid-ditto/plugin-page";
+
+const host = connectHost(parentLink(), {
+  open: (route) => show(route),        // the user opened an item or blocker
+  changed: () => readAgain(),          // files changed in the plugin's state folder (null: anything)
+  // theme: left out, the page follows Prompting Time's light or dark with applyTheme
+});
+host.ready();
+const tasks = await host.call("tasks");
+try {
+  await host.call("send", ["--item", id]);   // Prompting Time confirms first when the manifest says so
+} catch (error) {
+  if (error instanceof CallError && error.failure.stage === "cancelled") return;  // not a failure
+  throw error;
+}
+```
+
+Never pass `--print` or `--expect` in `args`: Prompting Time adds them and refuses a call that
+holds them. Links go through `host.openUrl(url)`, images and PDFs through `host.openFile(path)`,
+and a Start button through `host.start()`. In tests, pass
+`createFakeHost({ actions, confirmActions, confirm, openOnReady })` in place of `parentLink()`; it
+refuses what Prompting Time refuses. A page with its own link checks each host message with
+`readHostMessage(data)` (null when it isn't one). Build the page as one HTML file with relative
+asset paths (Vite `base: "./"`); the frame allows no fetches.
+
+## A chat
+
+`AgentChat` draws a chat exactly as eevee-chat's read action returns it (`ChatState`) and calls
+the page's actions:
+
+```tsx
+<AgentChat state={chat()} actions={{ send, steer, stop, answer, queueEdit, queueRemove, queueResume }}
+  renderText={(text) => <Markdown content={text()} />} />
+```
+
+The page reads the chat again after each change; approvals are answered by the plugin's confirmed
+action. While the agent works, Enter steers, ⌘↵ queues, Esc stops. The composer is one box with
+its controls inside: a side panel adds `header`, `composerToolbar` (`ComposerChip`s),
+`composerToolbarEnd` (`<AgentPicker variant="compact" …>`), and the context ring's
+`contextBudgets` / `contextBudget` / `onContextBudget`. Use the parts alone (`Thread`, `Message`,
+`Steps`, `Composer`, …) only for a timeline that isn't an eevee-chat chat. Lay out a page beside its
+chat with `SplitPane`.
+
+## Charts
+
+The page computes every number; Ditto only draws. Build a view object and pass it to
+`<ViewFigure view={view} />`, or let an agent write one in a `ditto-view` fence:
+
+```tsx
+<Markdown content={reply} fences={{ [VIEW_FENCE]: (fence) =>
+  <ViewBlock source={fence.code} streaming={!fence.closed} /> }} />
+```
+
+`AGENT_GUIDE` is the view format as Markdown for an agent's prompt; `validateView(json)` checks
+untrusted JSON and returns each problem with a code and path. For an app's own SVG chart, use
+`scale`, `niceStep`, and `pressKeys` from `solid-ditto/viz`.
+
+## Shared helpers (core entry)
+
+- `createFeedback()` and `<FeedbackLine line={feedback.line()} onDismiss={feedback.clear} />`: an
+  action's line. `feedback.run("Queuing 4 reruns…", async () => ({ text: "Queued 4." }))` shows the
+  pending words at once, "still working" after `FEEDBACK_SLOW_MS`, then the result or the error. A
+  cancelled Prompting Time confirmation reads as words, not "Failed:".
+- `createNarrowFold(minRem)`: `observe` the view's element as its `ref`; draw a rail while
+  `folded()`, whose button calls `open`.
+- `readStorage(key)` / `writeStorage(key, value | null)`: localStorage that never throws, since a
+  sandboxed page may have none.
+- `formatLocalTime(time)` and `formatElapsed(ms)` (`"42 s"`, `"3 min 5 s"`).
+- `applyTheme(mode)`: sets `data-theme` (the plugin-page link calls it for you).
+- `settingFields`, `formValue`, `changedSettings`, `searchSettingFields`: the settings form
+  Prompting Time draws, for a page that draws the same form.
+
+## Colors: Sigil tokens only
+
+Every color comes from Sigil's `--s-*` CSS variables in `styles.css`, which switch for light and
+dark. **Never write a raw color** (hex, `rgb()`, a named color) in a page's CSS or inline style:
+it breaks dark mode and the contrast tests' guarantees. Use `--s-text`, `--s-text-muted`,
+`--s-surface`, `--s-background`, `--s-border`, `--s-primary`, `--s-error`, `--s-warning`,
+`--s-success`, and so on (`src/theme/sigil.css` lists them all). Chart colors:
+
+- `--s-chart-series-1` … `-16` for series, always with a marker shape or number beside them.
+- `--s-chart-positive`, `-negative`, `-warning`, `-neutral` for tone words beside a mark.
+- Fills for tiles and bars: `--s-chart-fill-danger`, `-warning`, `-neutral`, `-success` for
+  alarms; `--s-chart-fill-accent`, `-accent-muted`, `-neutral-subtle` for calm maps;
+  `--s-chart-fill-text` for text on any fill.
+
+Restyle by setting a variable on `:root` or an ancestor after `styles.css`, as `light-dark()` of
+both values. In the chat, color carries at most three meanings: danger, the primary button, and
+neutrals; running work brightens instead of taking a color.
+
+## Taking a new version
+
+Read the `release: X.Y.Z, …` commits since your version (`git log --oneline` in solid-ditto).
+A release that breaks something says "Breaking:" in its message, with what to do instead and what
+each product changes; the `!` commits before it (`refactor(chat)!: …`) give the detail. Set the new
+exact version, update the lockfile with the project's package manager, adjust the release-age
+exemption, and run the page's tests and typecheck. The chat's types (`src/chat/agentChat.gen.ts`)
+are eevee-chat's `bindings/chat-format.ts` at the eevee commit the file's header names, and a
+format change ships in eevee-chat and Ditto together: a release that says it follows a new eevee
+commit needs the plugin's eevee-chat at that commit or later.
+
+## Common mistakes
+
+- `^0.16.3` or `latest`: pin exactly.
+- Importing `AgentChat` or the viz from `solid-ditto`: each has its own entry.
+- Raw hex colors or a separate dark stylesheet: use `--s-*` variables.
+- Treating a cancelled confirmation as an error: check `failure.stage === "cancelled"`.
+- Computing statistics in Ditto: pass every number, ranges included, in the view.
+- Copying a helper a product already had (feedback line, narrow fold, storage, time): use Ditto's.
