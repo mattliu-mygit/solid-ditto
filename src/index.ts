@@ -14,6 +14,7 @@ export * from "./icons";
 export { ListRow, type ListRowProps } from "./ListRow";
 export { Markdown, type FenceProps, type MarkdownProps } from "./Markdown";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
+export { createNarrowFold } from "./narrowFold";
 export { SelectableList, type SelectableListProps } from "./SelectableList";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { StatusDot, type Status, type StatusDotProps } from "./StatusDot";

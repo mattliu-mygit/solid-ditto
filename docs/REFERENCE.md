@@ -48,6 +48,12 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   <TextField label={<Highlight text={field.title} words={result().words} />} value={value()} />
   ```
 
+- **A side column that folds.** `createNarrowFold(minRem)` says when the view whose element you
+  pass to `observe` is narrower than `minRem`, such as a plugin's page in Prompting Time's pane in a
+  small window. Draw the column's rail while `folded()`, its button calling `open`; `opened()` is
+  whether the user unfolded it while narrow, which ends when they `close` it or the view widens.
+  `SplitPane` stacks its pane at a width of its own instead, with no rail.
+
 - **Bulk actions.** `SelectableList` keeps no selection: you pass a `Set` of ids and get a new one
   on each change. It never drops an id, so rows your filter hides stay selected and count as "not
   shown"; remove an id yourself once its item is gone. `BulkProgress` is the live row of the action
