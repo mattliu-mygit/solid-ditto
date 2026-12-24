@@ -570,5 +570,8 @@
   --s-chart-fill-warning: light-dark(#fcd34d, #92400e);
   --s-chart-fill-neutral: light-dark(#d4d4d8, #52525b);
   --s-chart-fill-success: light-dark(#86efac, #166534);
+  --s-chart-fill-accent: light-dark(#a5b4fc, #4f46e5);
+  --s-chart-fill-accent-muted: light-dark(#dbe0fb, #35326a);
+  --s-chart-fill-neutral-subtle: light-dark(#e4e4e7, #3a3a40);
   --s-chart-fill-text: light-dark(#18181b, #fafafa);
 }

@@ -106,6 +106,9 @@ const syntax = (name: keyof typeof lightSyntax, dark: string) => `light-dark(${l
 //   fill-danger, -warning, -neutral, -success: the treemap's tile fills (red, amber, gray, green),
 //     strong enough to stand apart from a white page; fill-text: the labels on them, 4.5:1 or more on
 //     each fill and on a busy tile's lighter stripes.
+//   fill-accent, -accent-muted, -neutral-subtle: calm fills for a map whose tiles aren't alarms, such
+//     as what can go (accent), what to check first (accent-muted), and the rest (neutral-subtle),
+//     strongest to faintest in both modes.
 const SERIES: [string, string][] = [
   ["#2971c6", "#6dadff"],
   ["#884103", "#ffb88d"],
@@ -139,6 +142,9 @@ const DITTO_CHART: Record<string, [string, string]> = {
   "fill-warning": ["#fcd34d", "#92400e"],
   "fill-neutral": ["#d4d4d8", "#52525b"],
   "fill-success": ["#86efac", "#166534"],
+  "fill-accent": ["#a5b4fc", "#4f46e5"],
+  "fill-accent-muted": ["#dbe0fb", "#35326a"],
+  "fill-neutral-subtle": ["#e4e4e7", "#3a3a40"],
   "fill-text": ["#18181b", "#fafafa"],
 };
 

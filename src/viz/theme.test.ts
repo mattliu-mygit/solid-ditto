@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { themeCss } from "../../theme";
 import { contrast, over, themeColor } from "../test/contrast";
 
-const FILLS = ["fill-danger", "fill-warning", "fill-neutral", "fill-success"];
+const FILLS = ["fill-danger", "fill-warning", "fill-neutral", "fill-success", "fill-accent", "fill-accent-muted", "fill-neutral-subtle"];
 const SERIES = Array.from({ length: 16 }, (_, i) => `series-${i + 1}`);
 const DARKEST = Number(/const DARKEST = (\d+);/.exec(readFileSync("src/viz/Heatmap.tsx", "utf8"))![1]) / 100;
 
@@ -39,8 +39,8 @@ describe("viz colors", () => {
       }
     });
 
-    it(`keeps the four treemap fills apart from each other in ${mode}`, () => {
-      expect(new Set(FILLS.map((name) => color(`chart-${name}`).join())).size).toBe(4);
+    it(`keeps the treemap fills apart from each other in ${mode}`, () => {
+      expect(new Set(FILLS.map((name) => color(`chart-${name}`).join())).size).toBe(FILLS.length);
     });
 
     it(`keeps heatmap text at 4.5:1 or more on the darkest cell in ${mode}`, () => {
