@@ -176,7 +176,8 @@ Each one is a requirement here:
 Most components spread unknown props (`data-*`, `id`, `aria-*`) onto their root element and take
 `class`; [REFERENCE.md](REFERENCE.md) lists the exceptions (Thread, Composer). Labels are props with English
 defaults, except the Queue's own buttons. Class names start with `sc-`. `CopyButton`, `Kbd`, and
-the time helpers are in the core (`src/`), which the chat imports; only `CopyButton` is exported.
+the time helpers are in the core (`src/`), which the chat imports; `CopyButton` and the time helpers,
+`formatElapsed` and `formatLocalTime`, are exported, and `Kbd` is not.
 
 ### `Thread`
 
