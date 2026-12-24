@@ -471,7 +471,7 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
 
 describe("ViewFigure: one answer per question", () => {
   const question = (name: RegExp | string) => screen.getByRole("button", { name });
-  /** jsdom here has no localStorage, as a page sandboxed to an opaque origin: a test that needs one stubs it. */
+  /** Whether jsdom's localStorage reaches a test depends on the Node version, so a test that needs one stubs it. */
   const withStorage = () => {
     const saved = new Map<string, string>();
     const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value) };
@@ -564,7 +564,11 @@ describe("ViewFigure: one answer per question", () => {
   });
 
   it("opens a first_visit section once per page load where storage throws", () => {
-    expect(globalThis.localStorage).toBeUndefined();
+    // As on a page sandboxed to an opaque origin.
+    const denied = () => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    vi.stubGlobal("localStorage", { getItem: denied, setItem: denied });
     const first = render(() => <ViewFigure view={tested} remember="test.exp-4" />);
     expect(within(first).getByRole("button", { name: /^What we tested/ })).toHaveAttribute("aria-expanded", "true");
     const later = render(() => <ViewFigure view={tested} remember="test.exp-4" />);
@@ -573,6 +577,7 @@ describe("ViewFigure: one answer per question", () => {
     click(within(later).getByRole("button", { name: /^What we tested/ }));
     const again = render(() => <ViewFigure view={tested} remember="test.exp-4" />);
     expect(within(again).getByRole("button", { name: /^What we tested/ })).toHaveAttribute("aria-expanded", "true");
+    vi.unstubAllGlobals();
   });
 
   it("draws an experiment's sections in place even compact, with the verdict as its title", async () => {

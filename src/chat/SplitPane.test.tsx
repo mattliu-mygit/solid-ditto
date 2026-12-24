@@ -46,7 +46,7 @@ const resizeTo = (next: number) => {
   flush();
 };
 
-/** jsdom here has no localStorage, as a page sandboxed to an opaque origin: a test that needs one stubs it. */
+/** Whether jsdom's localStorage reaches a test depends on the Node version, so a test that needs one stubs it. */
 const withStorage = () => {
   const saved = new Map<string, string>();
   vi.stubGlobal("localStorage", {
