@@ -357,7 +357,7 @@
   align-items: center;
   gap: var(--s-space-4);
   min-inline-size: 0;
-  color: var(--s-text-subtle);
+  color: var(--s-text-muted);
   font-size: var(--s-size-xs);
 }
 

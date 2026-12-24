@@ -142,10 +142,10 @@ body {
 
 .g-switcher-tab {
   padding: 2px 8px;
-  border: 1px solid #8a8f98;
+  border: 1px solid var(--s-border-strong);
   border-radius: 4px;
-  background: #fff;
-  color: #333;
+  background: var(--s-surface-elevated);
+  color: var(--s-text);
   font: inherit;
 }
 
@@ -154,10 +154,10 @@ body {
   gap: 8px;
   max-inline-size: 420px;
   padding: 10px 12px;
-  border: 1px solid #8a8f98;
+  border: 1px solid var(--s-border-strong);
   border-radius: 6px;
-  background: #fff;
-  color: #222;
+  background: var(--s-surface-elevated);
+  color: var(--s-text);
 }
 
 .g-switcher-panel fieldset {
