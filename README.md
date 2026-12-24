@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/ditto-hero.png" alt="Four Ditto pieces: a chat where Codex asks to run pnpm test with a message queued, a leaderboard of judges with 95% ranges, a diff with a draft review comment, and a cost-against-quality chart with a Pareto frontier.">
+  <img src="docs/images/ditto-hero.png" alt="Four Ditto pieces: a chat where Codex asks to run pnpm test, with one message queued and another typed in the composer box, a leaderboard of judges with 95% ranges, a diff with a draft review comment, and a cost-against-quality chart with a Pareto frontier.">
 </p>
 
 Ditto (`solid-ditto` on npm) draws what an agent is doing: its conversation and live steps, the
