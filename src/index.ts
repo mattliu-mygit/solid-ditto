@@ -18,6 +18,7 @@ export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { createNarrowFold } from "./narrowFold";
 export { SelectableList, type SelectableListProps } from "./SelectableList";
 export { Select, type SelectOption, type SelectProps } from "./Select";
+export { readStorage, writeStorage } from "./storage";
 export { StatusDot, type Status, type StatusDotProps } from "./StatusDot";
 export { changedSettings, fieldKey, formValue, leafFields, rangeError, settingFields, settingValue, valueAt, type FormValue, type LeafField, type SettingField } from "./settingsForm";
 export { searchSettingFields, type SettingsSearchResult } from "./settingsSearch";

@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, onSettled, untrack } from "solid-js";
+import { readStorage, writeStorage } from "../storage";
 
 export interface SplitPaneProps {
   /** The main content, which takes the width the pane leaves. */
@@ -45,14 +46,6 @@ const STUCK = {
 /** How far each Left or Right arrow moves the border. */
 const KEY_STEP = 16;
 
-const stored = <T,>(use: () => T): T | undefined => {
-  try {
-    return use();
-  } catch {
-    return undefined;
-  }
-};
-
 /**
  * The main content and a pane beside it, such as a plugin's page and its chat, with a border the
  * user drags to resize the pane. The border is a focusable separator: Left and Right move it by 16
@@ -65,7 +58,7 @@ export function SplitPane(props: SplitPaneProps) {
   const id = createUniqueId();
   const min = () => props.minSize ?? 280;
   const initial = untrack(() => {
-    const saved = props.storageKey === undefined ? undefined : Number(stored(() => globalThis.localStorage.getItem(props.storageKey!)) ?? Number.NaN);
+    const saved = props.storageKey === undefined ? undefined : Number(readStorage(props.storageKey!) ?? Number.NaN);
     return saved !== undefined && Number.isFinite(saved) ? saved : (props.defaultSize ?? 400);
   });
   // The width the user chose; the pane shows it within the bounds the container allows now, so a
@@ -95,7 +88,7 @@ export function SplitPane(props: SplitPaneProps) {
   const resize = (next: number) => {
     const value = clamp(next);
     setSize(value);
-    if (props.storageKey !== undefined) stored(() => globalThis.localStorage.setItem(props.storageKey!, String(value)));
+    if (props.storageKey !== undefined) writeStorage(props.storageKey!, String(value));
     props.onResize?.(value);
   };
   // Moving the border right by `delta` pixels widens a pane at the start and narrows one at the end.
@@ -130,7 +123,7 @@ export function SplitPane(props: SplitPaneProps) {
   const reset = () => {
     const value = clamp(props.defaultSize ?? 400);
     setSize(props.defaultSize ?? 400);
-    if (props.storageKey !== undefined) stored(() => globalThis.localStorage.removeItem(props.storageKey!));
+    if (props.storageKey !== undefined) writeStorage(props.storageKey!, null);
     props.onResize?.(value);
   };
 
