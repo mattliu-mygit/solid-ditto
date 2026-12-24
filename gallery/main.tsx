@@ -5,7 +5,6 @@ import {
   AgentPicker,
   ApprovalCard,
   ChatHistory,
-  ChatView,
   Composer,
   ComposerChip,
   CONTEXT_BUDGETS,
@@ -29,6 +28,7 @@ import {
   type StepTone,
 } from "../src/chat";
 import { CopyButton, Markdown, PlusIcon, ShieldIcon } from "../src";
+import { ChatView } from "../src/chat/ChatView";
 import { Kbd } from "../src/Kbd";
 import "../src/styles.css";
 import "./gallery.css";
@@ -143,8 +143,9 @@ function Chat() {
 type CodexItem = { id: string; kind: "user" | "agent" | "tool" | "permission"; text: string; status?: string; tone?: StepTone };
 
 /**
- * ChatView while Codex works: a streaming answer, a tool step, a permission request with a button
- * to it in the working line, a queue, and a composer where Enter steers, ⌘↵ queues, and Esc stops.
+ * ChatView, which AgentChat draws through and Ditto doesn't export, while Codex works: a streaming
+ * answer, a tool step, a permission request with a button to it in the working line, a queue, and a
+ * composer where Enter steers, ⌘↵ queues, and Esc stops; check:gallery runs these keys.
  * The demo keeps every item and handler, as an app does.
  */
 function CodexChat(props: { mode: "light" | "dark" }) {
@@ -643,7 +644,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <Section title="Thread, messages, live steps, streaming text, queue, composer">
         <Chat />
       </Section>
-      <Section title="ChatView: Codex working, a request waiting, a queue; Enter steers, ⌘↵ queues, Esc stops">
+      <Section title="AgentChat's view: Codex working, a request waiting, a queue; Enter steers, ⌘↵ queues, Esc stops">
         <CodexChat mode={props.mode} />
       </Section>
       <SidePanes />

@@ -32,8 +32,8 @@ you pass and call you back when the user acts.
 - 🧱 **Core controls** (`solid-ditto`). Buttons, fields, selects, menus, tabs, dialogs, a command
   palette, copy buttons, Markdown with highlighted code, and diffs with comment threads. Menus and
   dialogs get their focus and keys from Zag.js state machines.
-- 💬 **Chat** (`solid-ditto/chat`). `ChatView` puts the conversation, a working line, the queue,
-  and the composer together. While the agent works, Enter steers (sends into the current turn),
+- 💬 **Chat** (`solid-ditto/chat`). `AgentChat` draws an agent's chat as eevee-chat keeps it:
+  the conversation, a working line, the queue, and the composer. While the agent works, Enter steers (sends into the current turn),
   ⌘↵ queues (sends after it), and Esc stops. Steps fold, approvals are cards, and the thread follows
   the end until the reader scrolls up. A side panel's chat gets a composer box with the model
   picker inside it, a send button that turns into Stop, and a searchable chat history.
@@ -69,7 +69,7 @@ you pass and call you back when the user acts.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/ditto-chat-view-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/images/ditto-chat-view-light.png">
-        <img src="docs/images/ditto-chat-view-light.png" alt="ChatView: Codex asks to run pnpm test with Deny and Allow, its answer streams, a message waits in the queue, and the composer offers Stop, Queue, and Steer.">
+        <img src="docs/images/ditto-chat-view-light.png" alt="A chat: Codex asks to run pnpm test with Deny and Allow, its answer streams, a message waits in the queue, and the composer offers Stop, Queue, and Steer.">
       </picture>
     </td>
     <td width="50%">
@@ -157,18 +157,12 @@ Solid 2 (`solid-js` and `@solidjs/web` 2.0.1 or later) are peer dependencies.
 ```tsx
 import "solid-ditto/styles.css";
 import { Button, Markdown } from "solid-ditto";
-import { ChatView, Message } from "solid-ditto/chat";
+import { AgentChat } from "solid-ditto/chat";
 import { ViewBlock, ViewFigure, validateView } from "solid-ditto/viz";
 
-// A whole chat: you keep the messages and the draft; the handlers you pass turn features on.
-<ChatView
-  value={draft()} onInput={setDraft} onSubmit={send}
-  running={running()} onSteer={steer} onQueue={enqueue} onStop={running() ? stop : undefined}
->
-  <For each={messages()} keyed={(message) => message.id}>
-    {(message) => <Message role={message().role}><Markdown content={message().text} /></Message>}
-  </For>
-</ChatView>
+// A whole chat as eevee-chat's read action returns it; each action calls the plugin's.
+<AgentChat state={chat()} actions={{ send, steer, stop, answer, queueEdit, queueRemove, queueResume }}
+  renderText={(text) => <Markdown content={text()} />} />
 
 // A chart your app built, such as an experiment's result:
 <ViewFigure view={view} />
@@ -187,7 +181,7 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 | Import | What |
 | --- | --- |
 | `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `createFeedback` and `FeedbackLine`, `Markdown`, `Diff`, the icons, `createNarrowFold`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `formatLocalTime` and `formatElapsed`, `readStorage` and `writeStorage` |
-| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`, `Ai`) and `CONTEXT_BUDGETS`, `ChatHistory` and `ChatSummary` and `ChatList`, `NewChatButton`, `ContextTokens`, `ContextUsage`, `ComposerChip`, `SplitPane`, `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer` and `ComposerLayout`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
+| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`, `Ai`) and `CONTEXT_BUDGETS`, `ChatHistory` and `ChatSummary` and `ChatList`, `NewChatButton`, `ContextTokens`, `ContextUsage`, `ComposerChip`, `SplitPane`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer` and `ComposerLayout`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, the view types, and for an app's own SVG charts `scale`, `niceStep`, and `pressKeys` |
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |

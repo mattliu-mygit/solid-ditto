@@ -170,7 +170,7 @@ Each one is a requirement here:
 ## Components
 
 Most components spread unknown props (`data-*`, `id`, `aria-*`) onto their root element and take
-`class`; [REFERENCE.md](REFERENCE.md) lists the exceptions (Thread, Composer, ChatView). Labels are props with English
+`class`; [REFERENCE.md](REFERENCE.md) lists the exceptions (Thread, Composer). Labels are props with English
 defaults, except the Queue's own buttons. Class names start with `sc-`. `CopyButton`, `Kbd`, and
 the time helpers are in the core (`src/`), which the chat imports; only `CopyButton` is exported.
 
@@ -286,6 +286,9 @@ hidden from screen readers (it would be announced every second otherwise).
   under the box while running with text and describes the box.
 
 ### `ChatView`
+
+AgentChat draws through ChatView. Ditto stopped exporting it in 0.15.0, since every product's chat
+is an AgentChat; the gallery still draws it alone, for its keys.
 
 ```tsx
 <ChatView status={{ label: "Codex is working…", attention: { text: "2 requests waiting", onJump } }}

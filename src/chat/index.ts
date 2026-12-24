@@ -5,7 +5,6 @@ export { AgentPicker, CONTEXT_BUDGETS, type AgentChoice, type AgentChoiceOption,
 export type { Ai, ChatList, ContextTokens } from "./agentChat.gen";
 export { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard";
 export { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary, type NewChatButtonProps } from "./ChatHistory";
-export { ChatView, type ChatViewProps, type ChatViewStatus } from "./ChatView";
 export { Composer, type ComposerLayout, type ComposerProps, type SendKey } from "./Composer";
 export { ComposerChip, type ComposerChipProps } from "./ComposerChip";
 export type { ContextUsage } from "./ContextRing";

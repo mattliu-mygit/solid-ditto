@@ -81,37 +81,19 @@ Plain components for an agent chat. They draw no Markdown and highlight no code:
 such as the core `Markdown`, as children. Class names start with `sc-`; `sc-button` (with
 `data-variant="primary"`) and `sc-link` are public, for your own buttons inside the slots.
 
-There are three ways to build a chat, from the most done for you:
+There are two ways to build a chat:
 
 - **`AgentChat`** draws a chat that [eevee-chat](https://github.com/mattliu-mygit/rust-eevee)'s read
   action returns (`ChatState`, its format 1) and calls the plugin's actions when the user acts. It
   keeps only the draft and the queue editor; the page passes the chat it reads again after each
   change, and the plugin's confirmed action answers approvals. The composer empties when the user
   sends; if `send` or `steer` throws, rejects, or resolves to `false`, the message goes back in it.
-- **`ChatView`** puts the parts together around your conversation: the Thread, a working line with
-  a button to what waits for the user, the Queue while it has items, and the Composer. The parts
-  under the scroller stay in view while the reader scrolls up.
 - **The parts alone**, as Prompting Time's timeline uses them: `Thread`, `Message`, `Steps`,
   `StreamingText`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, and the small ones.
 
-```tsx
-<ChatView
-  status={{ label: doing(), attention: waiting() ? { text: `${waiting()} requests waiting`, onJump: showWaiting } : null }}
-  queue={{ items: queued(), onSendNow: steerQueued, onRemove: remove, editing: editing(), onEdit: setEditing, onSaveEdit: save, onCancelEdit: () => setEditing(null) }}
-  value={draft()} onInput={setDraft} onSubmit={send}
-  running={running()} onSteer={steer} onQueue={enqueue} onStop={running() ? stop : undefined}
->
-  <For each={items()} keyed={(item) => item.id} fallback={<EmptyState title="What do you want to change?" />}>
-    {(item) => <Entry item={item()} />}
-  </For>
-</ChatView>
-```
-
-Draw the conversation with a keyed `For`, so a refresh that hands new copies keeps each item's
-element, its focus, and its open folds. The composer's props sit flat on ChatView, not in one
-object, so a keystroke changes only `value`: a `composer={{ … }}` object would be rebuilt with every
-keystroke, and every element inside it with it. For history that loads older pages, pass
-`thread={{ autoFollow: false, ref }}` and place the reading position with the Thread's handle.
+With the parts alone, draw the conversation inside `Thread` with a keyed `For`, so a refresh that
+hands new copies keeps each item's element, its focus, and its open folds. For history that loads
+older pages, pass `autoFollow={false}` and place the reading position with the Thread's handle.
 
 AgentChat draws `user` and `assistant` items as Messages; consecutive `step` items as one Steps
 list, each step updated in place as eevee-chat writes it again under its id, and a finished run of
@@ -162,7 +144,7 @@ the size sits with the context it limits. Its composer is the box layout below.
     loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
 ```
 
-`Composer`'s `layout="box"` (`ChatView` passes it through) puts the text box and a row under it in
+`Composer`'s `layout="box"` puts the text box and a row under it in
 one rounded box: `toolbar` on the left, and on the right `toolbarEnd`, then one icon button named
 by `submitLabel` ("Send"). The toolbar keeps its width and `toolbarEnd` takes the room left, so in a
 narrow row the picker's words end in "…" first. In the buttons layout `toolbarEnd` sits just before
@@ -262,7 +244,7 @@ page; stacked, nothing sticks.
 
 ### Keys
 
-While `running`, the handlers you pass to the Composer (or ChatView) decide what the send key (by
+While `running`, the handlers you pass to the Composer decide what the send key (by
 `sendKey`) and the send button do:
 
 | While running, you pass | Send key and send button | The other key and the second button |
