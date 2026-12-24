@@ -451,41 +451,8 @@
   font-size: var(--s-size-xs);
 }
 
-.sc-composer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-space-8);
-}
-
-/* The toolbar's controls wrap in the same row as Stop and Send, which keep to the end. */
-.sc-composer-toolbar {
-  display: contents;
-}
-
-.sc-composer-send {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-space-8);
-  margin-inline-start: auto;
-}
-
-/* toolbarEnd: at the row's end, just before Stop and Send. */
-.sc-composer-toolbar-end {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--s-space-4);
-  min-inline-size: 0;
-  margin-inline-start: auto;
-}
-
-.sc-composer-toolbar-end + .sc-composer-send {
-  margin-inline-start: 0;
-}
-
-/* The box layout: the text box and a row of controls under it in one rounded box, as in a side
-   panel's agent chat. The ring shows on the box while the text box has the keyboard. */
+/* The text box and a row of controls under it in one rounded box, as in a side panel's agent chat.
+   The ring shows on the box while the text box has the keyboard. */
 .sc-composer-box {
   display: grid;
   gap: var(--s-space-4);
@@ -523,7 +490,7 @@
 
 /* The toolbar keeps its width and toolbarEnd takes the room left, so toolbarEnd's words end in "…"
    first; a toolbar wider than the row wraps its controls. */
-.sc-composer-bar .sc-composer-toolbar {
+.sc-composer-toolbar {
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
@@ -532,14 +499,21 @@
   min-inline-size: 0;
 }
 
-.sc-composer-bar .sc-composer-toolbar-end {
+.sc-composer-toolbar-end {
+  display: flex;
   flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-space-4);
+  min-inline-size: 0;
 }
 
-.sc-composer-bar .sc-composer-send {
+/* Stop and Send keep to the row's end. */
+.sc-composer-send {
+  display: flex;
   flex: none;
-  flex-wrap: nowrap;
   gap: var(--s-space-4);
+  margin-inline-start: auto;
 }
 
 .sc-composer-icon {

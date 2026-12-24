@@ -110,7 +110,7 @@ const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", r
  * An agent's whole chat, drawn from eevee-chat's format: ChatView with each item as a Message,
  * ApprovalCard, or ErrorNotice, and the agent's consecutive tool steps as one Steps list. It keeps only the draft and the queue editor; the actions it calls
  * change the chat, and the page passes the chat it reads back. While a turn runs or waits, Enter
- * steers, ⌘↵ queues, and Esc stops. Its composer is the box layout, whose send button turns into
+ * steers, ⌘↵ queues, and Esc stops. Its composer's send button turns into
  * Stop while a turn runs, with a ContextRing showing how full the agent's context is, whose popover
  * breaks it down and offers the sizes it compacts at (`contextBudgets`).
  */
@@ -294,7 +294,6 @@ function Conversation(props: AgentChatProps) {
       onStop={busy() ? () => props.actions.stop() : undefined}
       stopDisabled={status() === "stopping"}
       label={props.label}
-      layout="box"
       placeholder={props.placeholder}
       toolbar={props.composerToolbar}
       toolbarEnd={

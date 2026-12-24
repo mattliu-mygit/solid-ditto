@@ -129,7 +129,7 @@ agent runs; and a `composerToolbarEnd` for its right, just before the send butto
 compact `AgentPicker`. Before `composerToolbarEnd` it draws a context ring from `state.context`;
 pass `contextBudgets`, `contextBudget` (the choice's `context_budget`), and `onContextBudget` for
 the ring's popover to offer the sizes the agent compacts at, rather than the picker's `budgets`, so
-the size sits with the context it limits. Its composer is the box layout below.
+the size sits with the context it limits. Its composer is the Composer below.
 
 ```tsx
 <AgentChat state={chat} actions={actions} placeholder="Ask about your disk or memory…"
@@ -144,15 +144,12 @@ the size sits with the context it limits. Its composer is the box layout below.
     loading={refreshing()} onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />} />
 ```
 
-`Composer`'s `layout="box"` puts the text box and a row under it in
-one rounded box: `toolbar` on the left, and on the right `toolbarEnd`, then one icon button named
-by `submitLabel` ("Send"). The toolbar keeps its width and `toolbarEnd` takes the room left, so in a
-narrow row the picker's words end in "…" first. In the buttons layout `toolbarEnd` sits just before
-Stop and Send. While `running` with `onStop` that button is Stop; once the box holds text, the button
-that steers or queues (by the table under Keys) comes back beside it, so a mouse can still do
-either; the other of the two is only its key. The box starts one line tall and grows like the
-other layout. `layout="buttons"`, the default, is the separate row of text buttons; it is
-deprecated, and a later breaking release makes `"box"` the default.
+`Composer` puts the text box and a row under it in one rounded box: `toolbar` on the left, and on
+the right `toolbarEnd`, then one icon button named by `submitLabel` ("Send"). The toolbar keeps its
+width and `toolbarEnd` takes the room left, so in a narrow row the picker's words end in "…" first.
+While `running` with `onStop` that button is Stop; once the box holds text, the button that steers
+or queues (by the table under Keys) comes back beside it, so a mouse can still do either; the
+other of the two is only its key. The box starts one line tall (`rows`) and grows with the text.
 
 **`AgentPicker variant="compact"`** is the chosen option's label as plain text for the composer's
 `toolbarEnd`, without a leading maker's name its family repeats: Claude Opus 5.5 Medium Fast reads
@@ -247,14 +244,14 @@ page; stacked, nothing sticks.
 While `running`, the handlers you pass to the Composer decide what the send key (by
 `sendKey`) and the send button do:
 
-| While running, you pass | Send key and send button | The other key and the second button |
+| While running, you pass | Send key and send button | The other key |
 | --- | --- | --- |
 | `onSteer` and `onQueue` | steer (`sendWhileRunning="queue"`: queue) | queue (or steer): ⌘/Ctrl+Enter with `sendKey="enter"`, ⌘/Ctrl+Shift+Enter with `"mod-enter"` |
 | `onQueue` | queue | none |
 | `onSteer` | steer | none |
 | neither | send, as when not running | none |
 
-Tab and Shift+Tab always move the focus, so a keyboard user reaches Queue, Steer, and Stop. Nothing
+Tab and Shift+Tab always move the focus, so a keyboard user reaches the send button and Stop. Nothing
 sends, steers, or queues during IME composition or from a held key. Queueing needs only text, so
 Queue stays on while `submitDisabled` turns steering off.
 

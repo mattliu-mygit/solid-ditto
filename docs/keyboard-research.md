@@ -48,7 +48,7 @@ and Codex puts queued messages back in the composer [8]; the others don't docume
   modified Enter: ⌘/Ctrl+Enter (Devin Desktop, Cursor, Claude Code's send-now), Alt+Enter (VS Code),
   or ⌘/Ctrl+Shift+Enter (Codex IDE, Zed).
 
-## What this library does (0.3.0)
+## What this library does (0.16.0)
 
 - Esc in the box presses Stop when Stop is shown and enabled (`escapeStops`, default on). It calls
   `preventDefault()`, keeps the draft, and does nothing without Stop, so a panel's own Esc still
@@ -58,9 +58,8 @@ and Codex puts queued messages back in the composer [8]; the others don't docume
 - With `onSteer` and `onQueue`, the send key steers and the send key with one more modifier queues
   (`sendWhileRunning: "queue"` swaps them): Enter and ⌘/Ctrl+Enter with `sendKey="enter"`,
   ⌘/Ctrl+Enter and ⌘/Ctrl+Shift+Enter with `sendKey="mod-enter"`.
-- Tab always moves the focus, so a keyboard user reaches Queue, Steer, and Stop. A click on Stop
-  or the second button puts the focus back in the box, since those buttons go away when the turn
-  ends.
+- Tab always moves the focus, so a keyboard user reaches the send button and Stop. A click on
+  either puts the focus back in the box, since each goes away as the turn ends or starts.
 
 ## Sources
 

@@ -35,8 +35,9 @@ you pass and call you back when the user acts.
 - 💬 **Chat** (`solid-ditto/chat`). `AgentChat` draws an agent's chat as eevee-chat keeps it:
   the conversation, a working line, the queue, and the composer. While the agent works, Enter steers (sends into the current turn),
   ⌘↵ queues (sends after it), and Esc stops. Steps fold, approvals are cards, and the thread follows
-  the end until the reader scrolls up. A side panel's chat gets a composer box with the model
-  picker inside it, a send button that turns into Stop, and a searchable chat history.
+  the end until the reader scrolls up. The composer is one box with its controls, such as the model
+  picker, inside it and a send button that turns into Stop; a side panel's chat adds a searchable
+  chat history.
 - 📊 **Charts agents describe** (`solid-ditto/viz`). An app or an agent writes a small JSON
   "view" (a ranking, intervals, a ladder, a heatmap, series, a scatter, a table, a distribution, a
   bump chart, outcome bars, items to read, a section that folds a question to its answer, or a
@@ -69,7 +70,7 @@ you pass and call you back when the user acts.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/ditto-chat-view-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/images/ditto-chat-view-light.png">
-        <img src="docs/images/ditto-chat-view-light.png" alt="A chat: Codex asks to run pnpm test with Deny and Allow, its answer streams, a message waits in the queue, and the composer offers Stop, Queue, and Steer.">
+        <img src="docs/images/ditto-chat-view-light.png" alt="A chat: Codex asks to run pnpm test with Deny and Allow, its answer streams, a message waits in the queue, and the composer box holds a draft with the send and Stop buttons.">
       </picture>
     </td>
     <td width="50%">
@@ -181,7 +182,7 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 | Import | What |
 | --- | --- |
 | `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `createFeedback` and `FeedbackLine`, `Markdown`, `Diff`, the icons, `createNarrowFold`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `formatLocalTime` and `formatElapsed`, `readStorage` and `writeStorage` |
-| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`, `Ai`) and `CONTEXT_BUDGETS`, `ChatHistory` and `ChatSummary` and `ChatList`, `NewChatButton`, `ContextTokens`, `ContextUsage`, `ComposerChip`, `SplitPane`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer` and `ComposerLayout`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
+| `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`, `Ai`) and `CONTEXT_BUDGETS`, `ChatHistory` and `ChatSummary` and `ChatList`, `NewChatButton`, `ContextTokens`, `ContextUsage`, `ComposerChip`, `SplitPane`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, the view types, and for an app's own SVG charts `scale`, `niceStep`, and `pressKeys` |
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |

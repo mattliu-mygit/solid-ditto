@@ -94,7 +94,9 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   Desktop's: one rounded composer box with a toolbar row inside it and an icon send button that
   turns into Stop while a turn runs; a compact AgentPicker, one button opening a menu, for that
   toolbar; and a chat history behind a clock button in the chat's header, beside New chat. The old
-  layout's separate text buttons stay, deprecated.
+  layout's separate text buttons stayed beside it until `solid-ditto` 0.16.0.
+- 2026-12-23, `solid-ditto` 0.16.0: the composer box is the Composer's only layout. Its `layout`
+  prop, the row of text buttons, and `keyHint`, which only that row showed, are gone.
 
 ## Follow the frontier agents
 
@@ -159,10 +161,12 @@ Each one is a requirement here:
    `Message`). The core `Markdown` draws code blocks with Copy and the shared Shiki theme.
 2. ⌘↵ to send: `Composer`'s `sendKey` is `"enter"` or `"mod-enter"`.
 3. Live steps: `Steps` without a `summary` is always open. Folding is opt-in.
-4. Queue and Stop together: `Composer` shows Stop beside Send; neither disables the other.
+4. Queue and Stop together: while a turn runs and the box holds text, `Composer` shows the button
+   that queues or steers beside Stop; neither disables the other.
 5. Newlines: the library never parses text. Plain text is drawn with `white-space: pre-wrap`.
 6. Labels never cut off: action buttons size to their label and wrap to the next line; no
-   icon-only round buttons unless the app asks (`CopyButton iconOnly`, `Composer layout="box"`).
+   icon-only round buttons but the Composer's send and Stop, and `CopyButton iconOnly` when the
+   app asks.
 7. Typing detection in the host: no shadow DOM. Every input is a plain element, so
    `event.target` is the textarea.
 8. One Solid: `solid-js` and `@solidjs/web` are peer dependencies; nothing is bundled.
@@ -257,31 +261,36 @@ hidden from screen readers (it would be announced every second otherwise).
 ```tsx
 <Composer value={draft()} onInput={setDraft} onSubmit={send}
           label="Message composer" fieldLabel="Message" placeholder="Ask about this PR"
-          sendKey="mod-enter" submitLabel="Queue" submitDisabled={!draft().trim()}
-          onStop={running() ? stop : undefined} stopLabel="Interrupt Codex"
+          sendKey="mod-enter" submitLabel="Ask" submitDisabled={!draft().trim()}
+          running={running()} onQueue={queue} onStop={running() ? stop : undefined} stopLabel="Interrupt Codex"
           disabled={submitting()} busy={submitting()} disabledReason="Codex can't be steered now."
-          top={<Quote …/>} notice={<p role="alert">…</p>} toolbar={<select …/>} footer={…}
+          top={<Quote …/>} notice={<p role="alert">…</p>} toolbar={<ComposerChip …/>}
+          toolbarEnd={<AgentPicker variant="compact" …/>} footer={…}
           fieldHidden={preview()} onKeyDown={(e) => { /* ↑ to edit the last queued */ }}
           textareaRef={(el) => (box = el)} />
 ```
 
-- The textarea grows with the text from `rows` lines to 30% of the window's height, then scrolls.
+- The text box and a row under it share one rounded box: `toolbar` on the left, `toolbarEnd` on the
+  right, then one icon send button whose hidden name is `submitLabel`, `steerLabel`, or
+  `queueLabel`, by what it does.
+- The textarea grows with the text from `rows` lines (default 1) to 30% of the window's height,
+  then scrolls.
 - `sendKey="enter"`: Enter sends, ⌘/Ctrl+Enter also sends. `"mod-enter"`: only ⌘/Ctrl+Enter.
   Shift+Enter (with or without ⌘) is always a newline; nothing sends while an IME is composing, and a
   held key doesn't send twice.
-- The submit button shows the key (`⌘↵`) when `keyHint` (default on for `mod-enter`).
 - `onKeyDown` runs first; if it calls `preventDefault()`, the composer does nothing with the key.
-- Stop and Send sit side by side; the app decides both labels and when each is enabled. Esc in the
-  box presses Stop while it shows and is on (`escapeStops`, default on), calls `preventDefault()`,
-  and keeps the draft. A click on Stop, or on the second button, puts the focus in the box, since
-  both go away when the turn ends.
+- While `running` with `onStop`, the send button is Stop; once the box holds text, the button that
+  steers or queues comes back beside it. The app decides the labels and when each is enabled. Esc
+  in the box presses Stop while it shows and is on (`escapeStops`, default on), calls
+  `preventDefault()`, and keeps the draft. A click on Stop or on the send button puts the focus in
+  the box, since each goes away as the turn ends or starts.
 - Steering and queueing (2026-12-08, keys changed 2026-12-09), capability-based: `running` plus the
   handlers the app passes decide what the send key and the primary button do. With `onSteer` and
   `onQueue`, the send key steers and the send key with one more modifier queues (⌘/Ctrl+Enter for
   `sendKey="enter"`, ⌘/Ctrl+Shift+Enter for `"mod-enter"`); `sendWhileRunning="queue"` swaps them.
-  The buttons read Queue, Steer. With only `onQueue`, the send key and the one button queue; with
-  only `onSteer`, they steer; with neither, or when not running, everything sends as before. The
-  primary button always does what the send key does. Tab always moves the focus. Queueing needs
+  With only `onQueue`, the send key and the send button queue; with only `onSteer`, they steer;
+  with neither, or when not running, everything sends as before. The send button always does what
+  the send key does; the other of steer and queue is only its key. Tab always moves the focus. Queueing needs
   only text, so `submitDisabled` ("Codex can't be steered now") leaves Queue on. `runningHint` sits
   under the box while running with text and describes the box.
 

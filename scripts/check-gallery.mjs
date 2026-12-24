@@ -110,7 +110,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if ((await fold.getAttribute("aria-expanded")) !== "false") fail(`${name}: Enter didn't fold the steps`);
   await page.keyboard.press("Enter");
   // ChatView while Codex works: ⌘↵ queues the message and keeps the focus in the box; Tab leaves the
-  // box for Stop; Enter steers the message into the conversation; Esc stops and keeps the draft.
+  // box with text for Steer, then Stop; Enter steers the message into the conversation; Esc stops
+  // and keeps the draft.
   const mod = name === "webkit" ? "Meta" : "Control";
   // WebKit on macOS skips buttons on Tab unless Option is held, as Safari does by default.
   const tab = name === "webkit" ? "Alt+Tab" : "Tab";
@@ -122,9 +123,12 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if ((await focusedName()) !== "Message to Codex") fail(`${name}: queueing moved the focus out of the box`);
   await codex.fill("Skip the flaky test");
   await codex.press(tab);
-  if ((await focusedName()) !== "Stop") fail(`${name}: Tab from the box with text didn't reach Stop (focus on ${await focusedName()})`);
+  if ((await focusedName()) !== "Steer") fail(`${name}: Tab from the box with text didn't reach Steer (focus on ${await focusedName()})`);
+  await page.keyboard.press(tab);
+  if ((await focusedName()) !== "Stop") fail(`${name}: Tab from Steer didn't reach Stop (focus on ${await focusedName()})`);
   await page.keyboard.press(`Shift+${tab}`);
-  if ((await focusedName()) !== "Message to Codex") fail(`${name}: Shift+Tab from Stop didn't come back to the box`);
+  await page.keyboard.press(`Shift+${tab}`);
+  if ((await focusedName()) !== "Message to Codex") fail(`${name}: Shift+Tab from Stop and Steer didn't come back to the box`);
   await codex.press("Enter");
   if (!(await light.getByRole("article", { name: "Your message" }).filter({ hasText: "Skip the flaky test" }).isVisible())) fail(`${name}: Enter didn't steer the message into the conversation`);
   const working = light.getByText("Codex is waiting for you");
