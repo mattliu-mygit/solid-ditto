@@ -1,4 +1,4 @@
-import type { FileContents } from "../src";
+import type { FileContents } from "@pierre/diffs";
 
 // An invented Go test file before and after a change, with strings, keywords, function names,
 // numbers, and comments, so every Sigil code color shows.

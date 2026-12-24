@@ -24,7 +24,7 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   own Solid tree, one keyed portal per thread. When it draws a file again, for new lines, comments,
   or layout, the code stays scrolled sideways and a thread's text box keeps the focus and caret. It
   draws a file from its old and new contents, or one file of a unified diff parsed with
-  `parsePatchFiles`, whose types (`FileDiffMetadata`, `FileContents`, `DiffLineAnnotation`) Ditto
+  `parsePatchFiles`, whose types (`FileDiffMetadata`, `DiffLineAnnotation`) Ditto
   exports, so an app's types match the `@pierre/diffs` Ditto pins. `css` adds rules inside the
   shadow DOM; select lines with `diffLineSelector`, the only selector Pierre's markup promises.
 - **`Markdown`** treats its text as untrusted: it can't run code, embed pages, or load images. It
@@ -144,7 +144,7 @@ wraps; put it on its own row under the title.
 conversation, whose first child (the title) takes the room left; a `placeholder`; a
 `composerToolbar` for the left of the composer's bottom row, such as `ComposerChip`s for how the
 agent runs; and a `composerToolbarEnd` for its right, just before the send button, such as the
-compact `AgentPicker`. Before `composerToolbarEnd` it draws a `ContextRing` from `state.context`;
+compact `AgentPicker`. Before `composerToolbarEnd` it draws a context ring from `state.context`;
 pass `contextBudgets`, `contextBudget` (the choice's `context_budget`), and `onContextBudget` for
 the ring's popover to offer the sizes the agent compacts at, rather than the picker's `budgets`, so
 the size sits with the context it limits. Its composer is the box layout below.
@@ -197,7 +197,7 @@ and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat`
 closes the menu; the other choices leave it open, so the effort and Fast can follow the model.
 Until `choices` loads, both variants show the choice's model id in words ("GPT-6 Sol · High").
 
-**`ContextRing`** is a 16-pixel circle that fills as the agent's context nears the size it compacts
+**The context ring** AgentChat draws is a 16-pixel circle that fills as the agent's context nears the size it compacts
 at (`context.compacts_at`), or the model's window without one: muted under 70%, the text color from
 70%, and the warning color from 90%. It is a button named "Context: 312k of 500k tokens before it
 compacts" ("Context: 312k of 1M tokens" without a budget, "Context: 312k tokens" with neither
@@ -207,13 +207,13 @@ the window, titled "Context": "312k of 500k before it compacts · window 1M" ("3
 window" without a budget, "312k used" with neither); a bar of the context used, the room left
 before it compacts, and the rest of the window; "Last turn: 290k read from cache · 18k new · 4k
 written to cache · 2k output" from `context.last_turn`, and "This chat: …" from
-`context.turns_total`, each when present (or from the `breakdown` prop, which takes the same two
-fields); and, with `budgets` and `onBudget`, a "Compacts at" choice of Default and each size, the
-`budget` given checked, which calls `onBudget` with the size, or undefined for Default. Esc or a
+`context.turns_total`, each when present; and, with AgentChat's `contextBudgets` and
+`onContextBudget`, a "Compacts at" choice of Default and each size, the `contextBudget` given
+checked, which calls `onContextBudget` with the size, or undefined for Default. Esc or a
 click outside closes it and gives the focus back to the ring. `ContextUsage` is eevee-chat's
-`ContextTokens` with the optional `last_turn` and `turns_total` (`TurnTokens`: `input`, the tokens
+`ContextTokens` with the optional `last_turn` and `turns_total` (each with `input`, the tokens
 read fresh, `cache_read`, `cache_write`, and `output`), so it works with an eevee-chat that doesn't
-send them yet. AgentChat draws it; use it alone with `<ContextRing context={…} />`.
+send them yet.
 
 **`ComposerChip`** is a small quiet button for the left of the composer's bottom row, saying how
 the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission level. A click calls

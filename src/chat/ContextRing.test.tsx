@@ -83,8 +83,8 @@ describe("ContextRing", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("says what is known without a budget or a window, and takes the breakdown from its prop", async () => {
-    const first = setup({ used: 312_000, window: 1_000_000, compacts_at: null }, { breakdown: { last_turn: { input: 1_000, cache_read: 0, cache_write: 0, output: 500 } } });
+  it("says what is known without a budget or a window", async () => {
+    const first = setup({ used: 312_000, window: 1_000_000, compacts_at: null, last_turn: { input: 1_000, cache_read: 0, cache_write: 0, output: 500 } });
     const popover = await first.open();
     expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["312k of the 1M window", "Last turn: 0 read from cache · 1k new · 0 written to cache · 500 output"]);
     expect(bar()).toEqual(["31.2%", "68.8%", "0%"]);

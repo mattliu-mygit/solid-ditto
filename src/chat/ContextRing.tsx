@@ -32,8 +32,6 @@ export type ContextUsage = ContextTokens & ContextBreakdown;
 export interface ContextRingProps {
   /** How full the session's context is; null hides the ring. */
   context: ContextUsage | null | undefined;
-  /** The tokens the popover breaks down. Default: `context.last_turn` and `context.turns_total`. */
-  breakdown?: ContextBreakdown;
   /**
    * The sizes, in tokens, the popover offers under "Compacts at", after "Default", such as
    * `CONTEXT_BUDGETS[choice.ai]`. Shown only with `onBudget`.
@@ -43,7 +41,6 @@ export interface ContextRingProps {
   budget?: number;
   /** The user chose a size, or Default (undefined). */
   onBudget?(size: number | undefined): void;
-  class?: string;
 }
 
 /** Fractions of the limit at which the ring turns from muted to the text color, and to the warning color. */
@@ -104,12 +101,11 @@ export function ContextRing(props: ContextRingProps) {
     const limit = context?.compacts_at ?? context?.window;
     return context && limit ? Math.min(1, context.used / limit) : 0;
   };
-  const breakdown = () => props.breakdown ?? props.context ?? {};
   const sizes = () => (props.budgets && props.onBudget ? budgetSizes(props.budgets, props.budget) : undefined);
   return (
     <Show when={props.context}>
       {(context) => (
-        <span class={["sc-context-root", props.class]}>
+        <span class="sc-context-root">
           <button
             ref={spread(() => api().getTriggerProps())}
             type="button"
@@ -137,8 +133,8 @@ export function ContextRing(props: ContextRingProps) {
                 <span class="sc-context-bar-left" style={{ "inline-size": `${barParts(context()).left}%` }} />
                 <span class="sc-context-bar-rest" style={{ "inline-size": `${barParts(context()).rest}%` }} />
               </div>
-              <Show when={breakdown().last_turn}>{(turn) => <p class="sc-context-turn">Last turn: {turnWords(turn())}</p>}</Show>
-              <Show when={breakdown().turns_total}>{(total) => <p class="sc-context-turn">This chat: {turnWords(total())}</p>}</Show>
+              <Show when={props.context?.last_turn}>{(turn) => <p class="sc-context-turn">Last turn: {turnWords(turn())}</p>}</Show>
+              <Show when={props.context?.turns_total}>{(total) => <p class="sc-context-turn">This chat: {turnWords(total())}</p>}</Show>
               <Show when={sizes()}>
                 {(shown) => (
                   <fieldset class="sc-context-budgets">
