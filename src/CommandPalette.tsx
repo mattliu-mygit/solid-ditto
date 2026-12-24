@@ -152,32 +152,32 @@ export function CommandPalette(props: CommandPaletteProps) {
             />
             <div id={`${id}-list`} class="pt-palette-list" role="listbox" aria-label={props.label}>
               <Show when={visible().length > 0} fallback={<p class="pt-palette-empty">{props.emptyText ?? "Nothing found."}</p>}>
-                <For each={visible()}>
+                <For each={visible()} keyed={(group) => group.heading}>
                   {(group, groupIndex) => (
                     <div class="pt-palette-group" role="group" aria-labelledby={`${id}-group-${groupIndex()}`}>
                       <div id={`${id}-group-${groupIndex()}`} class="pt-palette-heading" role="presentation">
-                        {group.heading}
+                        {group().heading}
                       </div>
-                      <For each={group.items}>
+                      <For each={group().items} keyed={(item) => item.id}>
                         {(item) => (
                           <div
-                            id={optionId(item.id)}
+                            id={optionId(item().id)}
                             class="pt-palette-option"
                             role="option"
-                            aria-selected={activeId() === item.id ? "true" : "false"}
-                            aria-disabled={item.disabled ? "true" : undefined}
+                            aria-selected={activeId() === item().id ? "true" : "false"}
+                            aria-disabled={item().disabled ? "true" : undefined}
                             onPointerMove={() => {
-                              if (!item.disabled) setActive(item.id);
+                              if (!item().disabled) setActive(item().id);
                             }}
-                            onClick={() => choose(item)}
+                            onClick={() => choose(item())}
                           >
                             <span class="pt-palette-label">
-                              <span>{item.label}</span>
-                              <Show when={item.detail}>
-                                <small>{item.detail}</small>
+                              <span>{item().label}</span>
+                              <Show when={item().detail}>
+                                <small>{item().detail}</small>
                               </Show>
                             </span>
-                            <Show when={item.current}>
+                            <Show when={item().current}>
                               <span class="pt-palette-current">Current</span>
                             </Show>
                           </div>

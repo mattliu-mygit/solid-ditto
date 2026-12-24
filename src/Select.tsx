@@ -44,7 +44,9 @@ export function Select(props: SelectProps) {
           aria-invalid={props.error ? "true" : undefined}
           aria-describedby={describedBy(id, hint(), props.error)}
         >
-          <For each={props.options}>{(option) => <option value={option.value}>{option.label}</option>}</For>
+          <For each={props.options} keyed={(option) => option.value}>
+            {(option) => <option value={option().value}>{option().label}</option>}
+          </For>
         </select>
       </span>
     </Field>

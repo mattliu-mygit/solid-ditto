@@ -106,6 +106,31 @@ describe("SelectableList", () => {
     expect([...selected()]).toEqual(["npm"]);
   });
 
+  it("keeps each row, and what its content holds, when the items come back as new objects with the same ids", () => {
+    const [items, setItems] = createSignal<Item[]>(ITEMS.slice(0, 2));
+    render(() => (
+      <SelectableList label="Items" items={items()} itemId={(item) => item.id} rowLabel={(item) => item.path} selected={new Set<string>()} onSelectedChange={() => {}} actionLabel="Clean" onAction={() => {}}>
+        {(item) => (
+          <>
+            <input aria-label={`Note on ${item.path}`} /> <span>{item.gib} GiB</span>
+          </>
+        )}
+      </SelectableList>
+    ));
+    const note = screen.getByRole("textbox", { name: "Note on .cache/uv" }) as HTMLInputElement;
+    note.focus();
+    fireEvent.input(note, { target: { value: "keep for now" } });
+    // A page reads its data again: equal items, new objects, one size changed.
+    setItems(items().map((item) => ({ ...item, gib: item.id === "uv" ? 21 : item.gib })));
+    flush();
+    const after = screen.getByRole("textbox", { name: "Note on .cache/uv" });
+    expect(after).toBe(note);
+    expect(after).toHaveValue("keep for now");
+    expect(after).toHaveFocus();
+    // The kept row still shows the new object's values.
+    expect(note.closest("li")).toHaveTextContent("21 GiB");
+  });
+
   it("says so when no rows are shown, with the header checkbox off", () => {
     render(() => <SelectableList label="Items" items={[] as Item[]} itemId={(item) => item.id} selected={new Set(["x"])} onSelectedChange={() => {}} actionLabel="Clean" onAction={() => {}}>{(item) => item.path}</SelectableList>);
     expect(screen.getByText("Nothing to show.")).toBeInTheDocument();
