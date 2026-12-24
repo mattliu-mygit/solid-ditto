@@ -11,6 +11,7 @@ export {
   MAX_CALLS_IN_FLIGHT,
   MAX_CALLS_QUEUED,
   PROTOCOL_VERSION,
+  readHostMessage,
   readPageMessage,
   type ActionFailure,
   type ActionStage,

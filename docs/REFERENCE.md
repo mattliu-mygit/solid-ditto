@@ -365,7 +365,9 @@ Prompting Time's host imports the same module: the message types (`PageMessage`,
 `MAX_CALL_ARGS_LENGTH`, `MAX_CALLS_IN_FLIGHT`, `MAX_CALLS_QUEUED`), `readPageMessage`, which it
 runs on every message before it runs anything, `callArgsRefusal` and `confirmFlagsRefusal`, whose
 words the page hears as the call's `error`, and `CallError` to carry what an `error` adds. So both
-sides read one definition, and the fake host refuses exactly what the real one does.
+sides read one definition, and the fake host refuses exactly what the real one does. A page that
+keeps its own link or fake host, rather than `connectHost` and `createFakeHost`, checks what the
+host sends with `readHostMessage`, the check `connectHost` runs.
 
 ## Theming
 
