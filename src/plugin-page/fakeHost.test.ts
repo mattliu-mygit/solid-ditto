@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ANSWER_TIMEOUT_MS } from "./host";
 import { CallError, connectHost, createFakeHost, MAX_CALL_ARGS } from "./index";
 
 describe("createFakeHost", () => {
@@ -33,8 +34,8 @@ describe("createFakeHost", () => {
       await expect(host.call("send", args)).rejects.toThrow("send asks to confirm first, so Prompting Time adds --print and --expect itself.");
     }
     expect(confirm.mock.calls).toEqual([
-      ["send", ["--item", "t1"]],
-      ["send", ["--item", "t2"]],
+      ["send", ["--item", "t1"], undefined],
+      ["send", ["--item", "t2"], undefined],
     ]);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -70,18 +71,19 @@ describe("createFakeHost", () => {
     expect(tasks).not.toHaveBeenCalled();
   });
 
-  it("opens the route on ready, sends what the test sends, and answers open_url, open_file, and start", async () => {
-    const fake = createFakeHost({ actions: {}, openOnReady: "/tasks/t1" });
-    const open = vi.fn();
+  it("sends the theme and then the route on ready, sends what the test sends, and answers open_url, open_file, and start", async () => {
+    const fake = createFakeHost({ actions: {}, theme: "dark", openOnReady: "/tasks/t1", openUrls: ["https://github.com"], openFiles: ["/state/runs"] });
+    const heard: string[] = [];
+    const open = vi.fn((route: string) => heard.push(route));
     const changed = vi.fn();
-    const theme = vi.fn();
+    const theme = vi.fn((mode: string) => heard.push(mode));
     const host = connectHost(fake, { open, changed, theme });
     host.ready();
-    expect(open).toHaveBeenCalledWith("/tasks/t1");
+    expect(heard).toEqual(["dark", "/tasks/t1"]);
     fake.send({ type: "changed", files: null });
-    fake.send({ type: "theme", mode: "dark" });
+    fake.send({ type: "theme", mode: "light" });
     expect(changed).toHaveBeenCalledWith(null);
-    expect(theme).toHaveBeenCalledWith("dark");
+    expect(theme).toHaveBeenLastCalledWith("light");
 
     await expect(host.openUrl("https://github.com/org/repo/pull/7")).resolves.toBeUndefined();
     await expect(host.openFile("/state/runs/1.png")).resolves.toBeUndefined();
@@ -91,6 +93,85 @@ describe("createFakeHost", () => {
     host.close();
     fake.send({ type: "open", route: "/log" });
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirms a confirm action with what its --print printed, and refuses at stage preview when --print refuses", async () => {
+    const send = vi.fn(() => "sent\n");
+    const preview = vi.fn((_action: string, args: string[]) => {
+      if (args[1] === "t2") throw new CallError("send: nothing to send for t2", { exit_code: 12, stderr: "send: nothing to send for t2\n" });
+      if (args[1] === "t3") throw new Error("send: t3 is gone");
+      return { to: "#general", text: `about ${args[1]}` };
+    });
+    const confirm = vi.fn(() => true);
+    const host = connectHost(createFakeHost({ actions: { send }, confirmActions: ["send"], preview, confirm }));
+
+    await expect(host.call("send", ["--item", "t1"])).resolves.toBe("sent\n");
+    expect(confirm).toHaveBeenCalledWith("send", ["--item", "t1"], { to: "#general", text: "about t1" });
+    await expect(host.call("send", ["--item", "t2"])).rejects.toMatchObject({
+      message: "send: nothing to send for t2",
+      failure: { stage: "preview", exit_code: 12, stderr: "send: nothing to send for t2\n" },
+    });
+    await expect(host.call("send", ["--item", "t3"])).rejects.toMatchObject({ message: "send: t3 is gone", failure: { stage: "preview" } });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the plugin's title in its refusals, as Prompting Time does", async () => {
+    const host = connectHost(createFakeHost({ actions: {}, title: "Rotom" }));
+    await expect(host.call("tasks")).rejects.toThrow("Rotom declares no tasks action.");
+    await expect(host.openUrl("https://github.com/org/repo")).rejects.toThrow("Rotom's manifest does not list https://github.com in page.open_urls, so Prompting Time did not open it.");
+    await expect(host.openFile("/state/runs/1.png")).rejects.toThrow("Rotom's manifest lists no folder in page.open_files, so Prompting Time opens no file for its page.");
+  });
+
+  it("opens only an https URL of an origin page.open_urls lists, as Prompting Time does", async () => {
+    const opened: string[] = [];
+    const host = connectHost(createFakeHost({ actions: {}, openUrls: ["https://github.com"], openUrl: (url) => void opened.push(url) }));
+    await expect(host.openUrl("https://github.com/org/repo/pull/7")).resolves.toBeUndefined();
+    await expect(host.openUrl("https://gist.github.com/x")).rejects.toThrow("The plugin's manifest does not list https://gist.github.com in page.open_urls, so Prompting Time did not open it.");
+    await expect(host.openUrl("http://github.com/org")).rejects.toThrow("Prompting Time opens only https URLs, not http: ones.");
+    await expect(host.openUrl("github.com/org")).rejects.toThrow('Prompting Time opens only a full https URL, and "github.com/org" is not a URL.');
+    expect(opened).toEqual(["https://github.com/org/repo/pull/7"]);
+  });
+
+  it("opens only an image or PDF inside a folder page.open_files names, as Prompting Time does", async () => {
+    const opened: string[] = [];
+    const host = connectHost(createFakeHost({ actions: {}, openFiles: ["/state/runs"], openFile: (path) => void opened.push(path) }));
+    await expect(host.openFile("/state/runs/r1/description/1.PNG")).resolves.toBeUndefined();
+    await expect(host.openFile("/state/runs/r1/report.pdf")).resolves.toBeUndefined();
+    await expect(host.openFile("/state/config.png")).rejects.toThrow("/state/config.png is outside the folders The plugin's manifest lists in page.open_files");
+    await expect(host.openFile("/state/runs/../config.png")).rejects.toThrow("is outside the folders");
+    await expect(host.openFile("/state/runsx/1.png")).rejects.toThrow("is outside the folders");
+    await expect(host.openFile("runs/r1/1.png")).rejects.toThrow("Prompting Time opens a file only by its absolute path, and runs/r1/1.png is not one.");
+    await expect(host.openFile("/state/runs/r1/notes.md")).rejects.toThrow("Prompting Time opens only images and PDFs (png, jpg, jpeg, gif, webp, avif, heic, tif, tiff, bmp, pdf), and /state/runs/r1/notes.md is not one.");
+    expect(opened).toEqual(["/state/runs/r1/description/1.PNG", "/state/runs/r1/report.pdf"]);
+  });
+
+  it("answers open_url, open_file, and start once the test's handler settles, with its error when it fails", async () => {
+    vi.useFakeTimers();
+    let finish = () => {};
+    const host = connectHost(
+      createFakeHost({
+        actions: {},
+        openUrls: ["https://github.com"],
+        openFiles: ["/state/runs"],
+        openUrl: () => new Promise<void>((done) => (finish = done)),
+        openFile: () => new Promise(() => {}),
+        start: () => {
+          throw new Error("Prompting Time did not start Rotom: Missing gh.");
+        },
+      }),
+    );
+    let urlOpened = false;
+    const url = host.openUrl("https://github.com/org").then(() => (urlOpened = true));
+    const file = expect(host.openFile("/state/runs/1.png")).rejects.toThrow("Prompting Time did not answer open_file");
+    await expect(host.start()).rejects.toThrow("Prompting Time did not start Rotom: Missing gh.");
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    await file;
+    expect(urlOpened).toBe(false);
+    finish();
+    await url;
+    expect(urlOpened).toBe(true);
+    vi.useRealTimers();
   });
 
   it("drops what doesn't fit protocol 2, and copies messages as postMessage does", async () => {

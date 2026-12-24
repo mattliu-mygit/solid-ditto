@@ -66,8 +66,8 @@ try {
 Never pass `--print` or `--expect` in `args`: Prompting Time adds them and refuses a call that
 holds them. Links go through `host.openUrl(url)`, images and PDFs through `host.openFile(path)`,
 and a Start button through `host.start()`. In tests, pass
-`createFakeHost({ actions, confirmActions, confirm, openOnReady })` in place of `parentLink()`; it
-refuses what Prompting Time refuses. A page with its own link checks each host message with
+`createFakeHost({ actions, confirmActions, preview, confirm, openOnReady, openUrls, openFiles })` in
+place of `parentLink()`; it refuses what Prompting Time refuses. A page with its own link checks each host message with
 `readHostMessage(data)` (null when it isn't one). Build the page as one HTML file with relative
 asset paths (Vite `base: "./"`); the frame allows no fetches.
 

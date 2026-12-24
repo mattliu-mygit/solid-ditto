@@ -340,17 +340,29 @@ try {
 ```
 
 A page's tests pass `createFakeHost` in place of `parentLink()`. It refuses what Prompting Time
-refuses, and runs a confirm action only when its `confirm` says yes:
+refuses, in its words: an action the manifest doesn't declare, a call past the argument limits,
+`--print` or `--expect` from the page, a URL outside `openUrls`, and a file outside `openFiles` or
+not an image or PDF. A confirm action runs `preview` as its `--print` (a throw is a refusal at
+stage `"preview"`), then runs only when `confirm`, given what `preview` printed, says yes:
 
 ```tsx
 const fake = createFakeHost({
+  title: "Rotom",                          // the name Prompting Time's refusals give the plugin
   actions: { tasks: () => ({ format: 1, tasks: [] }), send: () => "sent\n" },
   confirmActions: ["send"],
-  confirm: async () => true,
+  preview: (action, args) => ({ send: args }),
+  confirm: async (action, args, printed) => true,
+  theme: "dark",                           // sent on ready, before the route
   openOnReady: "/tasks/t1",
+  openUrls: ["https://github.com"],        // the manifest's page.open_urls
+  openFiles: ["/state/rotom/runs"],        // page.open_files, as absolute paths
 });
 render(() => <App host={connectHost(fake, handlers)} />);
 ```
+
+`openUrl`, `openFile`, and `start` handlers see each allowed request; the fake answers once the
+handler settles, with its error when it throws, so a promise that never settles leaves the page
+waiting, as for a test of `ANSWER_TIMEOUT_MS`.
 
 Prompting Time's host imports the same module: the message types (`PageMessage`, `HostMessage`,
 `HostUpdate`, `ActionFailure`, `ActionStage`), `PROTOCOL_VERSION`, the limits (`MAX_CALL_ARGS`,
