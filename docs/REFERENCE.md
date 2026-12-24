@@ -48,6 +48,13 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   <TextField label={<Highlight text={field.title} words={result().words} />} value={value()} />
   ```
 
+- **Saying what an action did.** `createFeedback()` keeps one action's line: `run(pending, work)`
+  shows the pending words the moment the button is pressed, adds "still working" after
+  `FEEDBACK_SLOW_MS`, and shows the `{ text, follow, failed }` that `work` returns, or why it threw.
+  A Prompting Time confirmation the user cancelled reads as words, not a failure. Draw it with
+  `<FeedbackLine line={feedback.line()} onDismiss={feedback.clear} />`; `line` also takes a line
+  your app keeps, and `held` turns its follow-up, such as Undo, off.
+
 - **A side column that folds.** `createNarrowFold(minRem)` says when the view whose element you
   pass to `observe` is narrower than `minRem`, such as a plugin's page in Prompting Time's pane in a
   small window. Draw the column's rail while `folded()`, its button calling `open`; `opened()` is

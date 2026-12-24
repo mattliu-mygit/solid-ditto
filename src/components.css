@@ -1003,3 +1003,60 @@
     background: Highlight;
   }
 }
+
+/* FeedbackLine: an action's pending words, then what it did, in the secondary text color; a failure
+   in the text color with "Failed:" in the error color. */
+.pt-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-space-4) var(--s-space-12);
+  margin: 0;
+  color: var(--s-text-secondary);
+  font-size: var(--s-size-sm);
+}
+
+.pt-feedback > p {
+  margin: 0;
+}
+
+.pt-feedback[data-failed] {
+  color: var(--s-text);
+}
+
+.pt-feedback[data-failed] > p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pt-feedback[data-failed] strong {
+  color: var(--s-error);
+  font-weight: inherit;
+}
+
+/* A text control that reads as a link, with a 24-pixel target. */
+.pt-feedback-link {
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--s-text-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.pt-feedback-link:hover:not(:disabled) {
+  color: var(--s-text);
+}
+
+.pt-feedback-link:disabled {
+  color: var(--s-text-disabled);
+  cursor: not-allowed;
+}
+
+.pt-feedback-link:focus-visible {
+  outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
+  outline-offset: 2px;
+}

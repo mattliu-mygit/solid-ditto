@@ -8,6 +8,7 @@ export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { CopyButton, type CopyButtonProps } from "./CopyButton";
 export { Diff, diffLineSelector, type DiffFold, type DiffHighlight, type DiffMark, type DiffProps, type DiffSource, type DiffTarget, type DiffToken } from "./Diff";
 export { excerptFile, type LineRange } from "./excerpt";
+export { createFeedback, FEEDBACK_SLOW_MS, FeedbackLine, type FeedbackLineProps, type FeedbackResult, type FeedbackState } from "./Feedback";
 export { highlightCode, type CodeToken } from "./highlight";
 export { NumberField, TextField, type FieldProps, type NumberFieldProps, type TextFieldProps } from "./Field";
 export * from "./icons";

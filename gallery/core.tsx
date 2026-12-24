@@ -10,8 +10,10 @@ import {
   CommandPalette,
   ConfirmDialog,
   CopyButton,
+  createFeedback,
   Diff,
   diffLineSelector,
+  FeedbackLine,
   IconButton,
   ListRow,
   Markdown,
@@ -251,6 +253,7 @@ function Gallery() {
         <DecoratedDiff layout={layout()} />
 
         <GalleryBulk />
+        <GalleryFeedback />
       </main>
 
       <ConfirmDialog
@@ -344,6 +347,56 @@ function GalleryBulk() {
             onDismiss={() => setSummary(false)}
           />
         </Show>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * FeedbackLine after an action's button: Rerun says it at once, adds "still working" after 10 s,
+ * and ends with an Undo; Install fails with a reason of two lines; and the lines a page keeps itself.
+ */
+function GalleryFeedback() {
+  const rerun = createFeedback();
+  const install = createFeedback();
+  const [undone, setUndone] = createSignal(0);
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  return (
+    <section class="gallery-section" aria-labelledby="feedback-heading">
+      <h2 id="feedback-heading">Feedback after an action</h2>
+      <div class="gallery-feedback">
+        <Button
+          disabled={rerun.pending()}
+          onClick={() =>
+            void rerun.run("Rerunning 4 runs…", async () => {
+              await wait(1500);
+              rerun.progress("Rerunning 4 runs… 2 of 4 started");
+              await wait(1500);
+              return { text: "Reran 4 runs.", follow: { label: "Undo", run: () => setUndone((n) => n + 1) } };
+            })
+          }
+        >
+          Rerun 4 runs
+        </Button>
+        <FeedbackLine line={rerun.line()} onDismiss={rerun.clear} />
+        <Show when={undone()}>
+          <p class="gallery-note">Undo pressed {undone()} times.</p>
+        </Show>
+        <Button
+          disabled={install.pending()}
+          onClick={() =>
+            void install.run("Installing the winning skill…", async () => {
+              await wait(800);
+              throw new Error("skill-install: the experiment has no winner yet\nrun experiment-status to see where it stands");
+            })
+          }
+        >
+          Install the winner
+        </Button>
+        <FeedbackLine line={install.line()} onDismiss={install.clear} />
+        <FeedbackLine line={{ pending: "Removing 82 reviews… 32 of 82 done", slow: true }} />
+        <FeedbackLine line={{ text: "Parked 2 reviews.", follow: { label: "Undo", run: () => {} } }} held />
+        <FeedbackLine line={{ text: "Moved 3 reviews.", failed: "acme/widgets#7: the pull request is closed" }} />
       </div>
     </section>
   );

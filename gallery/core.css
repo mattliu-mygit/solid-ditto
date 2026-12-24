@@ -221,3 +221,9 @@
   display: grid;
   gap: var(--s-space-16);
 }
+
+.gallery-feedback {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-space-8);
+}

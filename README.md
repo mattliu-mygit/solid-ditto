@@ -186,7 +186,7 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 
 | Import | What |
 | --- | --- |
-| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `Markdown`, `Diff`, the icons, `createNarrowFold`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
+| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `createFeedback` and `FeedbackLine`, `Markdown`, `Diff`, the icons, `createNarrowFold`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme` |
 | `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`, `Ai`) and `CONTEXT_BUDGETS`, `ChatHistory` and `ChatSummary` and `ChatList`, `NewChatButton`, `ContextRing` and `ContextTokens`, `ContextUsage`, `ContextBreakdown`, `TurnTokens`, `ComposerChip`, `SplitPane`, `ChatView`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer` and `ComposerLayout`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, and the view types |
 | `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
@@ -194,7 +194,7 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 
 The root doesn't export the chat, the charts, or the plugin page protocol. The chat uses the
 core's `CopyButton`; the charts use the core's dialog; the plugin page protocol uses only
-`applyTheme`, and no CSS.
+`applyTheme`, and no CSS; the core's `createFeedback` reads the protocol's `CallError`.
 
 Every prop is documented in the TSDoc beside the code. How the parts fit together, the keys, the
 theme, and where the chart format and the page protocol are written down are in
