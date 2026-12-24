@@ -1020,6 +1020,11 @@
   margin: 0;
 }
 
+/* With no words, the line's status stays on the page, out of the layout, so a parent's gap ignores it. */
+.pt-feedback[data-empty] {
+  position: absolute;
+}
+
 .pt-feedback[data-failed] {
   color: var(--s-text);
 }

@@ -20,31 +20,36 @@ function draw(props: Omit<FeedbackLineProps, "line"> = {}) {
 describe("createFeedback and FeedbackLine", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("says the pending words at once, adds still working after 10 s in the same status, takes progress, and then says what the call did", async () => {
+  it("says the pending words at once, adds still working after 10 s, takes progress, and then says what the call did, all in one status drawn empty from the start", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const feedback = draw();
+    // A screen reader may skip a status that arrives together with its words.
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
     let finish!: () => void;
     const ran = feedback.run("Removing 8 runs…", () => new Promise((resolve) => (finish = () => resolve({ text: "Removed 8 runs." }))));
     flush();
-    const pending = screen.getByRole("status");
-    expect(pending).toHaveTextContent(/^Removing 8 runs…$/);
-    expect(pending).not.toHaveAttribute("aria-busy");
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent(/^Removing 8 runs…$/);
+    expect(status).not.toHaveAttribute("aria-busy");
     expect([feedback.pending(), feedback.busy()]).toEqual([true, true]);
     // A second press while the call runs runs nothing.
     expect(await feedback.run("Again", async () => ({ text: "no" }))).toBe(false);
     feedback.progress("Removing 8 runs… 3 of 8 done");
     vi.advanceTimersByTime(FEEDBACK_SLOW_MS);
     flush();
-    expect(screen.getByRole("status")).toBe(pending);
-    expect(pending).toHaveTextContent(/^Removing 8 runs… 3 of 8 done still working$/);
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent(/^Removing 8 runs… 3 of 8 done still working$/);
     finish();
     expect(await ran).toBe(true);
     flush();
-    expect(screen.getByRole("status")).toHaveTextContent(/^Removed 8 runs\.$/);
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toBeInTheDocument();
+    expect(status).toHaveTextContent(/^Removed 8 runs\.$/);
     expect(feedback.busy()).toBe(false);
     feedback.progress("ignored");
     flush();
-    expect(screen.getByRole("status")).toHaveTextContent(/^Removed 8 runs\.$/);
+    expect(status).toHaveTextContent(/^Removed 8 runs\.$/);
   });
 
   it("says why a call threw after Failed:, keeping its lines, and Dismiss clears it", async () => {
@@ -83,7 +88,8 @@ describe("createFeedback and FeedbackLine", () => {
     await feedback.run("Saving…", async () => ({}));
     flush();
     expect(feedback.line()).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("draws a line the app keeps, such as both what worked and what failed", async () => {

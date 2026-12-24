@@ -83,15 +83,19 @@ export interface FeedbackLineProps {
 /**
  * A call's line: its pending words, or what it did with its follow-up, and under it "Failed:" and
  * why, the reason's line breaks kept. The words are a status or an alert; the buttons sit outside them.
+ * The status is drawn from the start, empty and out of the layout until it has words, and keeps the
+ * same element as the pending words turn into what the call did: a screen reader may skip a status
+ * that arrives together with its words.
  */
 export function FeedbackLine(props: FeedbackLineProps) {
-  const pending = () => {
-    const now = props.line;
-    return now && "pending" in now ? now : null;
-  };
   const said = () => {
     const now = props.line;
     return now && !("pending" in now) ? now : null;
+  };
+  const words = () => {
+    const now = props.line;
+    if (now && "pending" in now) return now.slow ? `${now.pending} still working` : now.pending;
+    return now?.text ?? "";
   };
   const dismiss = () => (
     <Show when={props.onDismiss}>
@@ -102,28 +106,17 @@ export function FeedbackLine(props: FeedbackLineProps) {
   );
   return (
     <>
-      <Show when={pending()}>
-        {(now) => (
-          <p class="pt-feedback" role="status">
-            {now().slow ? `${now().pending} still working` : now().pending}
-          </p>
-        )}
-      </Show>
-      <Show when={said()?.text}>
-        {(text) => (
-          <div class="pt-feedback">
-            <p role="status">{text()}</p>
-            <Show when={said()?.follow}>
-              {(follow) => (
-                <button type="button" class="pt-feedback-link" disabled={props.held} onClick={() => follow().run()}>
-                  {follow().label}
-                </button>
-              )}
-            </Show>
-            <Show when={!said()?.failed}>{dismiss()}</Show>
-          </div>
-        )}
-      </Show>
+      <div class="pt-feedback" data-empty={words() ? undefined : ""}>
+        <p role="status">{words()}</p>
+        <Show when={said()?.text ? said()?.follow : undefined}>
+          {(follow) => (
+            <button type="button" class="pt-feedback-link" disabled={props.held} onClick={() => follow().run()}>
+              {follow().label}
+            </button>
+          )}
+        </Show>
+        <Show when={said()?.text && !said()?.failed}>{dismiss()}</Show>
+      </div>
       <Show when={said()?.failed}>
         {(failed) => (
           <div class="pt-feedback" data-failed="">
