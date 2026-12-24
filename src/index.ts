@@ -25,4 +25,5 @@ export { Highlight, SettingsSearch, SettingsSearchNotes, type SettingsSearchNote
 export { Tabs, type Tab, type TabsProps } from "./Tabs";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { applyTheme, type ThemeMode } from "./themeMode";
+export { formatElapsed, formatLocalTime, type TimeInput } from "./time";
 export { parsePatchFiles, type DiffLineAnnotation, type FileContents, type FileDiffMetadata } from "@pierre/diffs";

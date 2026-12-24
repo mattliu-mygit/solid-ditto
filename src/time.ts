@@ -10,6 +10,18 @@ export function toMillis(time: TimeInput | null | undefined): number | undefined
   return Number.isNaN(ms) ? undefined : ms;
 }
 
+const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+
+/**
+ * A time in the reader's time zone and locale, such as "Dec 18, 2026, 1:40 PM": for a time in a
+ * list or a log. An unreadable string comes back as it is; any other unreadable time as "".
+ */
+export function formatLocalTime(time: TimeInput): string {
+  const ms = toMillis(time);
+  if (ms === undefined) return typeof time === "string" ? time : "";
+  return new Date(ms).toLocaleString(undefined, DATE_TIME);
+}
+
 /** "12 s", or "3 min 5 s" from a minute on. */
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
