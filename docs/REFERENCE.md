@@ -186,7 +186,7 @@ Four props are for a product that routes each turn between AIs, as Prompting Tim
 that passes none of them sees no change.
 
 - **`auto`** lists an "Auto" entry before the AIs: `{ label, description?, chosen, onChoose,
-  detail?, efforts?, profiles?, profile?, onProfile? }`. While `chosen`, the router picks the AI and
+  detail?, efforts?, profiles?, profile?, onProfile?, disabled?, disabledReason? }`. While `chosen`, the router picks the AI and
   its model: no AI is checked, the Model select, the compact menu's search and models, and Fast go,
   and the efforts are `efforts`, choosing one calling `onChoose` with `choice` at that effort. The
   compact face is `label` ("Auto · Best fit") and its tooltip `detail`, such as what Auto ran last
@@ -194,6 +194,11 @@ that passes none of them sees no change.
   last, leaves it. In the compact menu Auto, with `description` under it, sits in a "Route" group,
   and `profiles` (`{ value, label, description? }`), the ways Auto can route, in a "Routes by" group
   after it while Auto is chosen, `profile` checked; choosing another calls `onProfile(value)`. The row has no profiles.
+  While `disabled`, such as while switching the AI waits on something, Auto can't be chosen and the
+  profiles can't be changed, as a disabled AI in `ais`: the Auto row and the profiles show disabled
+  in the compact menu (`aria-disabled`), Auto's option is disabled in the row, and neither
+  `onChoose` nor `onProfile` is called; `disabledReason` takes `description`'s place under Auto
+  and is the option's tooltip. Auto stays checked if it was chosen.
 - **`extraEfforts`** (`{ value, label, description? }`) are the product's own efforts, listed first
   in Effort before the model's, or Auto's: one the product picks each turn, or the CLI's own
   setting. Choosing one calls `onChoose` with `choice` at that `value`; a later model or Fast keeps

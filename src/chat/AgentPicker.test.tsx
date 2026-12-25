@@ -232,6 +232,18 @@ describe("AgentPicker", () => {
     expect(select("Effort").value).toBe("auto");
   });
 
+  it("with auto.disabled, disables the Auto option, with why as its title, and doesn't choose it", () => {
+    const auto = { label: "Auto · Best fit", chosen: false, onChoose: vi.fn(), disabled: true, disabledReason: "Waiting on the interruption" };
+    const { select, pick, onNewChat, onChoose } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto });
+    const option = [...select("AI").options].find((o) => o.value === "auto")!;
+    expect(option.disabled).toBe(true);
+    expect(option).toHaveAttribute("title", "Waiting on the interruption");
+    pick("AI", "auto");
+    expect(auto.onChoose).not.toHaveBeenCalled();
+    expect(onNewChat).not.toHaveBeenCalled();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
   it("disables an unavailable AI's option, with why as its title", () => {
     const ais = [AIS[0], { ...AIS[1], disabled: true, description: "Not signed in" }, AIS[2]];
     const { select } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { ais });
@@ -672,6 +684,43 @@ describe("AgentPicker", () => {
       expect(screen.queryByRole("group", { name: "Routes by" })).toBeNull();
       expect(screen.queryByRole("menuitemradio", { name: "Balanced" })).toBeNull();
       expect(screen.getByRole("menuitemradio", { name: "Auto" })).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("with auto.disabled, shows Auto and its profiles disabled, says why, and calls neither", async () => {
+      const profiles = [
+        { value: "bestFit", label: "Best fit" },
+        { value: "balanced", label: "Balanced" },
+      ];
+      const off = { label: "Auto · Best fit", description: "Picks the AI for each turn", chosen: false, onChoose: vi.fn(), disabled: true, disabledReason: "Waiting on the interruption" };
+      const first = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto: off });
+      await first.open();
+      const row = screen.getByRole("menuitemradio", { name: "Auto" });
+      expect(row).toHaveAttribute("aria-disabled", "true");
+      expect(row).toHaveAccessibleDescription("Waiting on the interruption");
+      fireEvent.click(row);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(off.onChoose).not.toHaveBeenCalled();
+      expect(first.onNewChat).not.toHaveBeenCalled();
+      // The AIs and models stay as they were.
+      expect(first.group("AI").getByRole("menuitemradio", { name: "Codex" })).not.toHaveAttribute("aria-disabled");
+      expect(await axeViolations()).toEqual([]);
+      cleanup();
+      // Chosen, Auto stays checked, and its profiles show disabled too; without a reason, its description stays.
+      const onProfile = vi.fn();
+      const on = { label: "Auto · Best fit", description: "Picks the AI for each turn", chosen: true, onChoose: vi.fn(), profiles, profile: "bestFit", onProfile, disabled: true };
+      const second = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto: on });
+      await second.open();
+      const auto = screen.getByRole("menuitemradio", { name: "Auto" });
+      expect(auto).toHaveAttribute("aria-checked", "true");
+      expect(auto).toHaveAttribute("aria-disabled", "true");
+      expect(auto).toHaveAccessibleDescription("Picks the AI for each turn");
+      const balanced = second.group("Routes by").getByRole("menuitemradio", { name: "Balanced" });
+      expect(second.group("Routes by").getAllByRole("menuitemradio").map((item) => item.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+      fireEvent.click(balanced);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(onProfile).not.toHaveBeenCalled();
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(await axeViolations()).toEqual([]);
     });
 
     it("without auto, nothing changes", async () => {

@@ -42,6 +42,14 @@ export interface AgentPickerAuto {
   profile?: string;
   /** The user chose another of `profiles`. */
   onProfile?(value: string): void;
+  /**
+   * Auto and its profiles can't be chosen now, such as while switching the AI waits on something:
+   * the Auto row, the row's Auto option, and the "Routes by" profiles show disabled, and onChoose
+   * and onProfile aren't called. As with a disabled AI in `ais`.
+   */
+  disabled?: boolean;
+  /** Why Auto can't be chosen, shown in place of `description` on the Auto row while `disabled`, and as the Auto option's title. */
+  disabledReason?: string;
 }
 
 export interface AgentPickerProps {
@@ -158,10 +166,10 @@ export function AgentPicker(props: AgentPickerProps) {
         label="AI"
         title={props.onSwitchAi ? NEXT_TURN : NEW_CHAT}
         value={autoChosen() ? AUTO : props.choice.ai}
-        options={[...(props.auto ? [{ value: AUTO, label: "Auto" }] : []), ...props.ais.map((ai) => ({ value: ai.id, label: ai.label, disabled: ai.disabled, title: ai.description }))]}
+        options={[...(props.auto ? [{ value: AUTO, label: "Auto", disabled: props.auto.disabled, title: props.auto.disabled ? props.auto.disabledReason : undefined }] : []), ...props.ais.map((ai) => ({ value: ai.id, label: ai.label, disabled: ai.disabled, title: ai.description }))]}
         onChoose={(ai) => {
           if (ai !== AUTO) switchAi(ai as Ai);
-          else if (!autoChosen()) props.auto?.onChoose();
+          else if (!autoChosen() && !props.auto?.disabled) props.auto?.onChoose();
         }}
       />
       <Show
@@ -387,9 +395,17 @@ function CompactPicker(props: AgentPickerProps) {
     const auto = props.auto;
     const route: MenuGroup[] = auto
       ? [
-          { id: "route", label: "Route", rows: [{ value: AUTO, label: "Auto", description: auto.description, checked: auto.chosen }] },
+          {
+            id: "route",
+            label: "Route",
+            rows: [{ value: AUTO, label: "Auto", description: (auto.disabled ? auto.disabledReason : undefined) ?? auto.description, checked: auto.chosen, disabled: auto.disabled }],
+          },
           // The profile is how Auto routes, so it shows only while Auto is chosen.
-          { id: "profile", label: "Routes by", rows: (auto.chosen ? (auto.profiles ?? []) : []).map((p) => ({ value: `profile:${p.value}`, label: p.label, description: p.description, checked: p.value === auto.profile })) },
+          {
+            id: "profile",
+            label: "Routes by",
+            rows: (auto.chosen ? (auto.profiles ?? []) : []).map((p) => ({ value: `profile:${p.value}`, label: p.label, description: p.description, checked: p.value === auto.profile, disabled: auto.disabled })),
+          },
         ]
       : [];
     const ais: MenuGroup = {
@@ -437,6 +453,7 @@ function CompactPicker(props: AgentPickerProps) {
     if (value === "refresh") {
       if (!props.loading) props.onRefresh();
     } else if (value === AUTO) {
+      // Zag calls this for no disabled row, Auto's and its profiles' with `auto.disabled` as an AI's.
       if (!autoChosen()) props.auto?.onChoose();
     } else if (kind === "profile") {
       if (rest !== props.auto?.profile) props.auto?.onProfile?.(rest);
