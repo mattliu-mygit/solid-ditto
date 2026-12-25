@@ -102,7 +102,9 @@ its `label`, `detail` (the tooltip, such as what Auto ran last turn), `efforts`,
 under "Routes by" while Auto is chosen, and `extraEfforts` for its own efforts before the model's, such as "Auto" and
 "Provider default", whose values must not be a model effort's, such as "high". An `ais` entry may
 be `disabled`, with why in its `description`. A product that passes none of these sees no change
-(docs/REFERENCE.md, AgentPicker).
+(docs/REFERENCE.md, AgentPicker). The models start with "Default", the AI's own model, which
+calls `onChoose` with no `model`. `title` is the compact face's tooltip in place of the whole
+name, such as why the AI is the one it is; while Auto is chosen `auto.detail` wins over it.
 
 ## Diffs
 

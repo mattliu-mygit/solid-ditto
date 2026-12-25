@@ -168,9 +168,13 @@ Pass one of the two: with neither, choosing an AI does nothing. The other contro
 family's options, keeping the effort and Fast where the family has them; the choice carries
 `effort` only when the model alone doesn't name the option, as with Claude Code's and Codex's
 efforts, which share a model, and not Devin's, which each have their own. Fast shows only for a
-family with fast options, so a fast option needs its own model. Until `choices` loads for
-`choice.ai`, the model and effort show the choice alone, disabled. In a narrow pane the picker
-wraps; put it on its own row under the title.
+family with fast options, so a fast option needs its own model. The Model select lists "Default",
+the AI's own model, first: choosing it calls `onChoose` with no `model`, keeping `context_budget`
+and an extra effort (below) and dropping a model's own effort. A model the list doesn't have shows
+after Default, in words, and can't be chosen again once left. Until `choices` loads for
+`choice.ai`, the model and effort show the choice alone, disabled. `title` is the group's tooltip,
+such as why the AI is the one it is. In a narrow pane the picker wraps; put it on its own row under
+the title.
 
 ```tsx
 <AgentPicker ais={[{ id: "claude", label: "Claude Code" }, { id: "devin", label: "Devin" }]}
@@ -186,7 +190,7 @@ that passes none of them sees no change.
   its model: no AI is checked, the Model select, the compact menu's search and models, and Fast go,
   and the efforts are `efforts`, choosing one calling `onChoose` with `choice` at that effort. The
   compact face is `label` ("Auto · Best fit") and its tooltip `detail`, such as what Auto ran last
-  turn, else `label`. Choosing Auto calls `auto.onChoose()`; choosing an AI, even the one Auto ran
+  turn, else `title`, else `label`. Choosing Auto calls `auto.onChoose()`; choosing an AI, even the one Auto ran
   last, leaves it. In the compact menu Auto, with `description` under it, sits in a "Route" group,
   and `profiles` (`{ value, label, description? }`), the ways Auto can route, in a "Routes by" group
   after it while Auto is chosen, `profile` checked; choosing another calls `onProfile(value)`. The row has no profiles.
@@ -250,19 +254,26 @@ other of the two is only its key. The box starts one line tall (`rows`) and grow
 `toolbarEnd`, without a leading maker's name its family repeats: Claude Opus 5.5 Medium Fast reads
 "Opus 5.5 Medium Fast", and "GPT-6 Sol High" stays. The whole name and the AI show in its tooltip
 and accessible name, and the AI in the menu's first group, or before the label with `showAi`
-("Devin · Opus 5.5 Medium Fast"). It opens a menu upward, its end on the text's: a search box,
-the AIs and the models, then the efforts on one line, least to most, with Fast at its end, then
-Refresh models; the props and callbacks are the row's. When the models come from several makers
+("Devin · Opus 5.5 Medium Fast"). `title` replaces that tooltip, such as Prompting Time's "Last
+turn: Auto ran Claude Code at High effort; your CLI is set to High." while an AI is pinned; the
+face's text and accessible name stay the option's. The tooltip is `auto.detail` while Auto is
+chosen, else `title`, else the whole name (Auto's `label` while Auto is chosen). It opens a menu
+upward, its end on the text's: a search box, the AIs and the models, then the efforts on one line,
+least to most, with Fast at its end, then Refresh models; the props and callbacks are the row's.
+The models start with "Default", described "The AI's own default model", checked while the choice
+has no model; choosing it calls `onChoose` as the row's Default does. A model the list doesn't
+have follows it, checked and disabled. When the models come from several makers
 they are grouped under the makers' names, in this order: Anthropic (ids or labels starting
 claude, opus, sonnet, or haiku), OpenAI (gpt, codex, or o and a number), Google (gemini),
-Cognition (swe), xAI (grok), and Other. With `budgets`, sizes in tokens, the menu adds a
+Cognition (swe), xAI (grok), and Other, with Default first under "Model" before them. With `budgets`, sizes in tokens, the menu adds a
 "Compacts at" line: Default, then each size ("200k", "1M"); in AgentChat, pass them as its
 `contextBudgets` instead. The menu is no taller than the room above the text: the search stays at
 its top, and the models scroll under the lines and Refresh models, which stay at its bottom; it
 opens with the chosen model in view. The focus starts in the search box: typing keeps the models
 whose family or option label holds the words ("fast" keeps the families with a Fast option),
-hides the AIs and any maker left empty, and says when nothing matches; Enter chooses the first
-model left, ↓ goes into the list, and Esc empties the box, then closes the menu. In the list ↑
+and Default when its name starts with the words ("def"), hides the AIs and any maker left empty,
+and says when nothing matches; Enter chooses the first model left, Default only when it is all
+that is left, ↓ goes into the list, and Esc empties the box, then closes the menu. In the list ↑
 and ↓ stop once on each line, at its chosen one, ↑ from the top goes back to the search, and ← and
 → move along a line; Enter or Space chooses. Choosing a size calls `onChoose` with the choice and its `context_budget`, or without
 it for Default, and a model or effort change keeps the choice's `context_budget`.

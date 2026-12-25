@@ -74,7 +74,7 @@ describe("AgentPicker", () => {
 
   it("picks a family's option that keeps the effort and Fast, or its first", () => {
     const { onChoose, select, pick, shown } = setup({ ai: "devin", model: "opus-high-fast" }, DEVIN);
-    expect(shown("Model")).toEqual(["Claude Opus 5.5", "SWE-2"]);
+    expect(shown("Model")).toEqual(["Default", "Claude Opus 5.5", "SWE-2"]);
     expect(select("Model").value).toBe("opus");
     pick("Model", "swe");
     expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "swe-2" });
@@ -136,7 +136,7 @@ describe("AgentPicker", () => {
 
   it("before the models load, or with another AI's, shows the choice alone and disabled", () => {
     const { select, shown } = setup({ ai: "claude", model: "opus", effort: "high" }, DEVIN);
-    expect(shown("Model")).toEqual(["Opus"]);
+    expect(shown("Model")).toEqual(["Default", "Opus"]);
     expect(select("Model")).toBeDisabled();
     expect(shown("Effort")).toEqual(["High"]);
     expect(select("Effort")).toBeDisabled();
@@ -147,9 +147,34 @@ describe("AgentPicker", () => {
 
   it("shows a model the list doesn't have in words, before the families", () => {
     const { select, shown } = setup({ ai: "devin", model: "gone-model-1" }, DEVIN);
-    expect(shown("Model")).toEqual(["Gone Model 1", "Claude Opus 5.5", "SWE-2"]);
-    expect(select("Model").value).toBe("");
+    expect(shown("Model")).toEqual(["Default", "Gone Model 1", "Claude Opus 5.5", "SWE-2"]);
+    expect(select("Model").selectedOptions[0]).toHaveTextContent("Gone Model 1");
+    expect(select("Model").selectedOptions[0]).toBeDisabled();
     expect(screen.queryByRole("combobox", { name: "Effort" })).toBeNull();
+  });
+
+  it("lists Default first in the Model select, which goes back to the AI's default model, keeping an extra effort and the budget", () => {
+    const { onChoose, select, pick, shown, choose } = setup({ ai: "claude", model: "opus", effort: "high", context_budget: 300_000 }, CLAUDE, { extraEfforts: EXTRA });
+    expect(shown("Model")).toEqual(["Default", "Opus 5.5", "Haiku 4.5"]);
+    pick("Model", "");
+    // A model's own effort goes with the model.
+    expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: undefined, context_budget: 300_000 });
+    expect(onChoose.mock.lastCall?.[0]).not.toHaveProperty("effort");
+    choose({ ai: "claude", model: "opus", effort: "auto" });
+    pick("Model", "");
+    expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", effort: "auto" });
+    // With no model, Default is chosen, and choosing it again does nothing.
+    choose({ ai: "claude", effort: "auto" });
+    expect(select("Model").value).toBe("");
+    expect(select("Model").selectedOptions[0]).toHaveTextContent("Default");
+    expect(shown("Model")).toEqual(["Default", "Opus 5.5", "Haiku 4.5"]);
+    fireEvent.change(select("Model"), { target: { value: "" } });
+    expect(onChoose).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts title on the group", () => {
+    setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { title: "Last turn: Auto ran Claude Code at High effort" });
+    expect(screen.getByRole("group", { name: "Agent" })).toHaveAttribute("title", "Last turn: Auto ran Claude Code at High effort");
   });
 
   it("lists Auto first in the AI select, and hides the Model while it is chosen", () => {
@@ -165,7 +190,7 @@ describe("AgentPicker", () => {
     const { onNewChat, onChoose, select, pick, shown } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto });
     expect(shown("AI")).toEqual(["Auto", "Claude Code", "Codex", "Devin"]);
     expect(select("AI").value).toBe("claude");
-    expect(shown("Model")).toEqual(["Opus 5.5", "Haiku 4.5"]);
+    expect(shown("Model")).toEqual(["Default", "Opus 5.5", "Haiku 4.5"]);
     pick("AI", "auto");
     expect(auto.onChoose).toHaveBeenCalledOnce();
     expect(onNewChat).not.toHaveBeenCalled();
@@ -244,6 +269,8 @@ describe("AgentPicker", () => {
       const group = (name: string) => within(screen.getByRole("group", { name: new RegExp(`^${name}`) }));
       return { ...result, trigger, open, group };
     };
+    // A row's name: its label, without the description under it.
+    const named = (item: HTMLElement) => item.getAttribute("aria-label") ?? item.textContent;
 
     it("is the chosen option's label as plain text without its maker's name, the whole name and the AI in its tooltip", () => {
       const { trigger, choose } = compact({ ai: "devin", model: "opus-medium-fast" }, DEVIN);
@@ -266,6 +293,7 @@ describe("AgentPicker", () => {
       const { open, group } = compact({ ai: "devin", model: "opus-medium" }, DEVIN);
       await open();
       expect(group("AI").getByRole("menuitemradio", { name: "Devin" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Model").getByRole("menuitemradio", { name: "Default" })).toHaveAttribute("aria-checked", "false");
       expect(group("Anthropic").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Opus 5.5"]);
       expect(group("Anthropic").getByRole("menuitemradio", { name: "Claude Opus 5.5" })).toHaveAttribute("aria-checked", "true");
       expect(group("Cognition").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["SWE-2"]);
@@ -406,7 +434,9 @@ describe("AgentPicker", () => {
       const first = compact({ ai: "devin", model: "swe-2" }, many);
       await first.open();
       const labels = () => [...document.querySelectorAll(".sc-agent-menu-group > .sc-agent-menu-label")].map((label) => label.textContent);
-      expect(labels()).toEqual(["AI · a new AI starts a new chat", "Anthropic", "OpenAI", "Google", "Cognition", "xAI", "Other"]);
+      // Default, which no maker makes, goes before them under Model.
+      expect(labels()).toEqual(["AI · a new AI starts a new chat", "Model", "Anthropic", "OpenAI", "Google", "Cognition", "xAI", "Other"]);
+      expect(first.group("Model").getAllByRole("menuitemradio").map(named)).toEqual(["Default"]);
       expect(first.group("Other").getByRole("menuitemradio", { name: "Fusion" })).toBeInTheDocument();
       cleanup();
       const second = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
@@ -455,6 +485,110 @@ describe("AgentPicker", () => {
       fireEvent.keyDown(search, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       await waitFor(() => expect(trigger).toHaveFocus());
+    });
+
+    it("lists Default first among the models, checked with no model, and goes back to it keeping an extra effort and the budget", async () => {
+      const { open, group, trigger, onChoose, choose } = compact({ ai: "claude", model: "opus", effort: "high", context_budget: 300_000 }, CLAUDE, { extraEfforts: EXTRA });
+      await open();
+      const models = () => group("Model").getAllByRole("menuitemradio");
+      expect(models().map(named)).toEqual(["Default", "Opus 5.5", "Haiku 4.5"]);
+      const fallback = () => group("Model").getByRole("menuitemradio", { name: "Default" });
+      expect(fallback()).toHaveAccessibleDescription("The AI's own default model");
+      expect(fallback()).toHaveAttribute("aria-checked", "false");
+      fireEvent.click(fallback());
+      // A model's own effort goes with the model.
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: undefined, context_budget: 300_000 }));
+      expect(onChoose.mock.lastCall?.[0]).not.toHaveProperty("effort");
+      choose({ ai: "claude", model: "opus", effort: "auto", context_budget: 300_000 });
+      fireEvent.click(fallback());
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", effort: "auto", context_budget: 300_000 }));
+      choose({ ai: "claude", effort: "auto", context_budget: 300_000 });
+      expect(trigger).toHaveTextContent(/^Default model · Auto$/);
+      expect(models().filter((item) => item.getAttribute("aria-checked") === "true").map(named)).toEqual(["Default"]);
+      // Chosen already, it does nothing.
+      fireEvent.click(fallback());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(onChoose).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("lists Default before a model the list doesn't have, and before the models load", async () => {
+      const { open, group, onChoose } = compact({ ai: "devin", model: "gone-model-1" }, DEVIN);
+      await open();
+      const rows = group("Model").getAllByRole("menuitemradio");
+      expect(rows.map(named)).toEqual(["Default", "Gone Model 1"]);
+      expect(rows.map((item) => item.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+      expect(rows[1]).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(rows[0]!);
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin" }));
+      cleanup();
+      // Before the list loads, with no model chosen, Default is checked.
+      const second = compact({ ai: "claude" }, undefined);
+      await second.open();
+      expect(second.group("Model").getAllByRole("menuitemradio").map(named)).toEqual(["Default"]);
+      expect(second.group("Model").getByRole("menuitemradio", { name: "Default" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("keeps Default in a search only when it matches", async () => {
+      const { open } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
+      await open();
+      const search = screen.getByRole("searchbox", { name: "Search models" });
+      fireEvent.input(search, { target: { value: "opus" } });
+      flush();
+      expect(screen.getAllByRole("menuitemradio").map(named)).toEqual(["Opus 5.5", "Low", "High"]);
+      fireEvent.input(search, { target: { value: "DEF" } });
+      flush();
+      expect(screen.getAllByRole("menuitemradio").map(named)).toEqual(["Default", "Low", "High"]);
+    });
+
+    it("from the search, Enter chooses the first model over Default, and Default only when it is all that is left", async () => {
+      const { open, onChoose } = compact({ ai: "devin", model: "swe-2" }, DEVIN);
+      await open();
+      const search = screen.getByRole("searchbox", { name: "Search models" });
+      // Default matches from the start of its name only: "fa", on the way to "fast", isn't it.
+      fireEvent.input(search, { target: { value: "fa" } });
+      flush();
+      expect(screen.queryByRole("menuitemradio", { name: "Default" })).toBeNull();
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-low" });
+      // "d" matches Default and Claude Opus 5.5; Enter takes the model.
+      fireEvent.input(search, { target: { value: "d" } });
+      flush();
+      expect(screen.getAllByRole("menuitemradio").map(named)).toEqual(["Default", "Claude Opus 5.5"]);
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin", model: "opus-low" });
+      fireEvent.input(search, { target: { value: "def" } });
+      flush();
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(onChoose).toHaveBeenLastCalledWith({ ai: "devin" });
+      expect(onChoose).toHaveBeenCalledTimes(3);
+    });
+
+    it("takes its tooltip from title, but from Auto's detail while Auto is chosen", () => {
+      const title = "Last turn: Auto ran Claude Code at High effort; your CLI is set to High.";
+      const [chosen, setChosen] = createSignal(false);
+      const [detail, setDetail] = createSignal<string | undefined>("Last turn ran Codex · GPT-6 Sol high");
+      const auto = {
+        label: "Auto · Best fit",
+        get chosen() {
+          return chosen();
+        },
+        get detail() {
+          return detail();
+        },
+        onChoose: vi.fn(),
+      };
+      const { trigger } = compact({ ai: "claude", model: "opus", effort: "high" }, CLAUDE, { title, auto });
+      expect(trigger).toHaveAttribute("title", title);
+      // The face's text and name are the option's still.
+      expect(trigger).toHaveAccessibleName("Agent: Opus 5.5 high");
+      setChosen(true);
+      flush();
+      expect(trigger).toHaveAttribute("title", "Last turn ran Codex · GPT-6 Sol high");
+      setDetail(undefined);
+      flush();
+      expect(trigger).toHaveAttribute("title", title);
     });
 
     it("lists Auto first and calls onChoose for it", async () => {
@@ -546,7 +680,7 @@ describe("AgentPicker", () => {
       await open();
       const groups = [...document.querySelectorAll(".sc-agent-menu-group, .sc-agent-menu-line")].map((group) => group.getAttribute("id")?.split(":").at(-1));
       expect(groups).toEqual(["ai", "model", "effort"]);
-      expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Code", "Codex", "Devin", "Opus 5.5", "Haiku 4.5", "Low", "High"]);
+      expect(screen.getAllByRole("menuitemradio").map(named)).toEqual(["Claude Code", "Codex", "Devin", "Default", "Opus 5.5", "Haiku 4.5", "Low", "High"]);
       expect(screen.getByRole("searchbox", { name: "Search models" })).toBeInTheDocument();
     });
 

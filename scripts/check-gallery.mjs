@@ -603,8 +603,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
 
   // The side-panel chat alone in a 1020×620 window, 610 pixels wide and the window's height, as
   // Trubbish draws it, with Devin's whole model list. In each theme: the compact picker's menu opens
-  // upward and stays in the window, its search at the top, its models under their makers' names
-  // scrolling with the chosen one in view and the Effort line whole at its bottom; a search keeps
+  // upward and stays in the window, its search at the top, Default under Model, then its models
+  // under their makers' names, scrolling with the chosen one in view and the Effort line whole at its bottom; a search keeps
   // one maker, ↓ goes into the list, and Esc empties the search; the context popover and the
   // permission menu fit the window; and the history's panel fits under its button. Each passes
   // axe; the dark ones are saved.
@@ -640,7 +640,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       };
     });
     if (fit.top < 8 - 0.5 || fit.bottom > 620 || !fit.overTrigger || !fit.searchOnTop) fail(`${name} pane ${mode}: the picker's menu isn't over its button, 8 pixels inside the 620-pixel window, with its search at the top (${JSON.stringify(fit)})`);
-    if (fit.makers.join() !== "Anthropic,OpenAI,Google,Cognition,xAI,Other") fail(`${name} pane ${mode}: Devin's models aren't under their makers' names (${fit.makers})`);
+    if (fit.makers.join() !== "Model,Anthropic,OpenAI,Google,Cognition,xAI,Other") fail(`${name} pane ${mode}: Devin's models aren't under their makers' names after Default under Model (${fit.makers})`);
     if (!fit.scrolls || fit.chosen !== "Claude Opus 5.5" || !fit.chosenInView) fail(`${name} pane ${mode}: the menu of Devin's models doesn't scroll with the chosen one in view (${JSON.stringify(fit)})`);
     if (fit.lines.join() !== "Effort: 6" || !fit.linesWhole) fail(`${name} pane ${mode}: Effort (5 efforts and Fast) isn't one whole line at the menu's bottom (${JSON.stringify(fit)})`);
     const paneViolations = await paneAxe(`[data-theme="${mode}"]`);
