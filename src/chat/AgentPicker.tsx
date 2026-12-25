@@ -45,8 +45,11 @@ export interface AgentPickerAuto {
 }
 
 export interface AgentPickerProps {
-  /** The AIs to choose from, in order, each named by the caller, such as { id: "claude", label: "Claude Code" }. */
-  ais: readonly { id: Ai; label: string }[];
+  /**
+   * The AIs to choose from, in order, each named by the caller, such as { id: "claude", label: "Claude Code" }.
+   * A `disabled` one can't be chosen, and its `description`, such as why it can't run, shows on its row.
+   */
+  ais: readonly { id: Ai; label: string; disabled?: boolean; description?: string }[];
   /** What the chat runs now. */
   choice: AgentChoice;
   /** The models `choice.ai` offers; undefined until they load. Choices for another AI count as not loaded. */
@@ -55,8 +58,21 @@ export interface AgentPickerProps {
   loading?: boolean;
   /** The user chose a model, an effort, or Fast, resolved to one of the family's options. */
   onChoose(choice: AgentChoice): void;
-  /** The user chose another AI. A conversation can't move between AIs, so this starts a new chat. */
-  onNewChat(ai: Ai): void;
+  /** The user chose another AI. A conversation can't move between AIs, so this starts a new chat. Pass it or onSwitchAi. */
+  onNewChat?(ai: Ai): void;
+  /**
+   * The user chose another AI, for a product whose conversation moves between AIs turn by turn:
+   * when given, choosing an AI calls this instead of onNewChat, and the picker says the change
+   * applies from the next turn rather than that it starts a new chat.
+   */
+  onSwitchAi?(ai: Ai): void;
+  /**
+   * Efforts the caller offers before the model's own, or Auto's, such as one the product picks
+   * each turn: choosing one calls onChoose with `choice` at that `value`, and a later model or Fast
+   * keeps it. A `choice.effort` equal to one's `value` checks it and shows its `label`. A
+   * `description` is its tooltip.
+   */
+  extraEfforts?: readonly { value: string; label: string; description?: string }[];
   /** Fetch `choices` again. */
   onRefresh(): void;
   /** The group's accessible name, or the compact button's first word. Default "Agent". */
@@ -95,23 +111,27 @@ export const CONTEXT_BUDGETS: Record<Ai, readonly number[]> = {
   codex: [200_000, 300_000, 400_000, 500_000],
   devin: [200_000, 300_000, 500_000, 750_000, 1_000_000],
 };
-type SelectOption = { value: string; label: string };
+type SelectOption = { value: string; label: string; disabled?: boolean; title?: string };
 
 /** The AI select's value for Auto, which no AI's id is. */
 const AUTO = "auto";
 const NEW_CHAT = "Changing the AI starts a new chat: a conversation can't move from one AI's CLI to another.";
+/** The AI select's tooltip with onSwitchAi, where the conversation goes on with the new AI. */
+const NEXT_TURN = "Applies from the next turn.";
 
 /**
  * The AI, model family, effort, and Fast of a chat-only plugin's agent, for the chat's header,
- * with a button that fetches the models again. Changing the AI calls onNewChat; the others call
- * onChoose with the option they pick. It keeps no choice: each select shows `choice` until the
- * caller passes a new one. It wraps onto more rows in a narrow pane; `variant="compact"` draws one
- * button that opens a menu instead, for a composer's toolbar. With `auto`, the AI select lists Auto
- * first; while it is chosen, the Model select and Fast go, and Effort lists Auto's efforts.
+ * with a button that fetches the models again. Changing the AI calls onSwitchAi when given, else
+ * onNewChat; the others call onChoose with the option they pick. It keeps no choice: each select
+ * shows `choice` until the caller passes a new one. It wraps onto more rows in a narrow pane;
+ * `variant="compact"` draws one button that opens a menu instead, for a composer's toolbar. With
+ * `auto`, the AI select lists Auto first; while it is chosen, the Model select and Fast go, and
+ * Effort lists Auto's efforts. With `extraEfforts`, Effort lists them first.
  */
 export function AgentPicker(props: AgentPickerProps) {
   if (untrack(() => props.variant) === "compact") return <CompactPicker {...props} />;
-  const { families, current, efforts, choose, effort, fast, unlisted, autoChosen, chooseEffort } = picking(props);
+  const { families, current, efforts, choose, chooseModelEffort, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
+  const extraOptions = (): SelectOption[] => (props.extraEfforts ?? []).map((e) => ({ value: e.value, label: e.label, title: e.description }));
   const familyOptions = createMemo<SelectOption[]>(() => {
     const listed = (families() ?? []).map((family) => ({ value: family.id, label: family.label }));
     // A model the list doesn't have, in words, or none (the AI's default), shows before the families.
@@ -122,19 +142,22 @@ export function AgentPicker(props: AgentPickerProps) {
     <div role="group" aria-label={props.label ?? "Agent"} class={["sc-agent-picker", props.class]}>
       <PickerSelect
         label="AI"
-        title={NEW_CHAT}
+        title={props.onSwitchAi ? NEXT_TURN : NEW_CHAT}
         value={autoChosen() ? AUTO : props.choice.ai}
-        options={[...(props.auto ? [{ value: AUTO, label: "Auto" }] : []), ...props.ais.map((ai) => ({ value: ai.id, label: ai.label }))]}
-        onChoose={(ai) => (ai === AUTO ? props.auto?.onChoose() : props.onNewChat(ai as Ai))}
+        options={[...(props.auto ? [{ value: AUTO, label: "Auto" }] : []), ...props.ais.map((ai) => ({ value: ai.id, label: ai.label, disabled: ai.disabled, title: ai.description }))]}
+        onChoose={(ai) => {
+          if (ai !== AUTO) switchAi(ai as Ai);
+          else if (!autoChosen()) props.auto?.onChoose();
+        }}
       />
       <Show
         when={!autoChosen()}
         fallback={
-          <Show when={props.auto?.efforts?.length}>
+          <Show when={props.extraEfforts?.length || props.auto?.efforts?.length}>
             <PickerSelect
               label="Effort"
               value={props.choice.effort ?? ""}
-              options={(props.auto?.efforts ?? []).map((e) => ({ value: e, label: capitalize(e) }))}
+              options={[...extraOptions(), ...(props.auto?.efforts ?? []).map((e) => ({ value: e, label: capitalize(e) }))]}
               onChoose={chooseEffort}
             />
           </Show>
@@ -154,19 +177,32 @@ export function AgentPicker(props: AgentPickerProps) {
           <Show
             when={current()}
             fallback={
-              <Show when={!families() && props.choice.effort}>
-                {(shown) => <PickerSelect label="Effort" value={shown()} options={[{ value: shown(), label: capitalize(shown()) }]} disabled onChoose={() => {}} />}
+              <Show
+                when={props.extraEfforts?.length}
+                fallback={
+                  <Show when={!families() && props.choice.effort}>
+                    {(shown) => <PickerSelect label="Effort" value={shown()} options={[{ value: shown(), label: capitalize(shown()) }]} disabled onChoose={() => {}} />}
+                  </Show>
+                }
+              >
+                {/* The extra efforts need no model, so they can be chosen; the choice's own effort shows after them, but can't be. */}
+                <PickerSelect
+                  label="Effort"
+                  value={props.choice.effort ?? ""}
+                  options={[...extraOptions(), ...(props.choice.effort && !extra() ? [{ value: props.choice.effort, label: capitalize(props.choice.effort), disabled: true }] : [])]}
+                  onChoose={chooseEffort}
+                />
               </Show>
             }
           >
             {(now) => (
               <>
-                <Show when={efforts().length > 0}>
+                <Show when={props.extraEfforts?.length || efforts().length > 0}>
                   <PickerSelect
                     label="Effort"
-                    value={effort() ?? ""}
-                    options={efforts().map((e) => ({ value: e, label: capitalize(e) }))}
-                    onChoose={(e) => choose(now().family, (o) => o.effort === e, (o) => o.fast === fast())}
+                    value={extra()?.value ?? effort() ?? ""}
+                    options={[...extraOptions(), ...efforts().map((e) => ({ value: e, label: capitalize(e) }))]}
+                    onChoose={(e) => (props.extraEfforts?.some((x) => x.value === e) ? chooseEffort(e) : chooseModelEffort(now().family, e))}
                   />
                 </Show>
                 <Show when={now().family.options.some((o) => o.fast)}>
@@ -207,10 +243,13 @@ export function AgentPicker(props: AgentPickerProps) {
 /** What both variants read from the props: the families listed for `choice.ai`, the option `choice` names, and how to choose. */
 function picking(props: AgentPickerProps) {
   const families = () => (props.choices?.ai === props.choice.ai ? props.choices.families : undefined);
-  // The family and option `choice` names: its model, and its effort when it has one.
+  // The extra effort `choice` names, if any.
+  const extra = createMemo(() => props.extraEfforts?.find((e) => e.value === props.choice.effort));
+  // The family and option `choice` names: its model, and its effort when it has one of the model's own.
   const current = createMemo(() => {
+    const effort = extra() ? undefined : props.choice.effort;
     for (const family of families() ?? []) {
-      const option = family.options.find((o) => o.model === props.choice.model && (props.choice.effort === undefined || o.effort === props.choice.effort));
+      const option = family.options.find((o) => o.model === props.choice.model && (effort === undefined || o.effort === effort));
       if (option) return { family, option };
     }
     return undefined;
@@ -218,24 +257,32 @@ function picking(props: AgentPickerProps) {
   // Least to most, as Devin's and the CLIs' efforts go; one this doesn't know goes after them.
   const efforts = createMemo(() => [...new Set(current()?.family.options.flatMap((o) => (o.effort === null ? [] : [o.effort])))].sort((a, b) => rank(a) - rank(b)));
   // Effort goes in the choice only when the model alone doesn't name the option, as with Claude
-  // Code's and Codex's efforts, which share a model; Devin's each have their own model.
-  const choose = (family: Family, ...prefer: ((option: AgentChoiceOption) => boolean)[]) => {
+  // Code's and Codex's efforts, which share a model; Devin's each have their own model. An extra
+  // effort the choice has stays, unless the user picks one of the model's own.
+  const pick = (family: Family, keepExtra: boolean, prefer: ((option: AgentChoiceOption) => boolean)[]) => {
     const option = narrow(family.options, prefer);
     if (!option) return;
     const shared = family.options.some((other) => other !== option && other.model === option.model);
     const budget = props.choice.context_budget === undefined ? {} : { context_budget: props.choice.context_budget };
-    props.onChoose(shared && option.effort !== null ? { ai: props.choice.ai, model: option.model, effort: option.effort, ...budget } : { ai: props.choice.ai, model: option.model, ...budget });
+    const chosen = (keepExtra ? extra()?.value : undefined) ?? (shared && option.effort !== null ? option.effort : undefined);
+    props.onChoose(chosen === undefined ? { ai: props.choice.ai, model: option.model, ...budget } : { ai: props.choice.ai, model: option.model, effort: chosen, ...budget });
   };
+  // A model, or Fast.
+  const choose = (family: Family, ...prefer: ((option: AgentChoiceOption) => boolean)[]) => pick(family, true, prefer);
+  // One of the model's own efforts, keeping Fast.
+  const chooseModelEffort = (family: Family, chosen: string) => pick(family, false, [(o) => o.effort === chosen, (o) => o.fast === fast()]);
   const effort = () => current()?.option.effort;
   const fast = () => current()?.option.fast ?? false;
   // The choice's model when the list doesn't have it, in words, or the AI's default.
   const unlisted = () => (props.choice.model ? readableModel(props.choice.model) : "Default model");
   const autoChosen = () => !!props.auto?.chosen;
-  // While Auto is chosen, an effort goes with the choice as it stands, as the router picks the model.
+  // While Auto is chosen, or for an extra effort, the effort goes with the choice as it stands: the
+  // router, or the product, picks the rest.
   const chooseEffort = (chosen: string) => {
     if (chosen !== props.choice.effort) props.onChoose({ ...props.choice, effort: chosen });
   };
-  return { families, current, efforts, choose, effort, fast, unlisted, autoChosen, chooseEffort };
+  const switchAi = (ai: Ai) => (props.onSwitchAi ?? props.onNewChat)?.(ai);
+  return { families, current, efforts, choose, chooseModelEffort, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi };
 }
 
 /** One choice in the compact picker's menu. */
@@ -254,23 +301,29 @@ const listsModels = (group: MenuGroup) => group.id === "model" || group.id.start
  *
  * With `auto`, a Route group with Auto, and then a Routes by group with its profiles, come before
  * the AIs. While Auto is chosen the face is its label, no AI is checked, the search box, the models,
- * and Fast go, and the effort line lists Auto's efforts.
+ * and Fast go, and the effort line lists Auto's efforts. With `extraEfforts`, the effort line starts
+ * with them.
  *
  * The focus starts in the search box. Typing keeps the models whose family or option label holds
  * the words, and hides the AIs and any maker left empty; Enter chooses the first model left, ↓ goes
  * into the list, and Esc empties the box, or closes the menu once it is empty. In the list ↑ and ↓
  * move between the rows and the lines, landing on a line's chosen one, ↑ from the top going back to
  * the search, and ← and → move along a line. Choosing an AI closes the menu, as it starts a new
- * chat; the other choices leave it open, so the effort and Fast can follow the model.
+ * chat, or with onSwitchAi a new turn; the other choices leave it open, so the effort and Fast can
+ * follow the model.
  */
 function CompactPicker(props: AgentPickerProps) {
   const id = createUniqueId();
-  const { families, current, efforts, choose, effort, fast, unlisted, autoChosen, chooseEffort } = picking(props);
+  const { families, current, efforts, choose, chooseModelEffort, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
   const aiLabel = () => props.ais.find((ai) => ai.id === props.choice.ai)?.label ?? props.choice.ai;
-  // Until the list loads, the model and the effort the choice names.
+  // Until the list loads, the model and the effort the choice names. With an extra effort, the
+  // model's family, Fast when it is, and the extra effort's label.
   const optionLabel = () => {
     const now = current();
+    const added = extra();
+    if (now && added) return [now.family.label, ...(now.option.fast ? ["Fast"] : []), added.label].join(" · ");
     if (now) return now.option.label;
+    if (added) return `${unlisted()} · ${added.label}`;
     const shown = !families() && props.choice.effort;
     return shown ? `${unlisted()} · ${capitalize(shown)}` : unlisted();
   };
@@ -309,7 +362,11 @@ function CompactPicker(props: AgentPickerProps) {
           { id: "profile", label: "Routes by", rows: (auto.profiles ?? []).map((p) => ({ value: `profile:${p.value}`, label: p.label, description: p.description, checked: p.value === auto.profile })) },
         ]
       : [];
-    const ais: MenuGroup = { id: "ai", label: "AI", rows: props.ais.map((ai) => ({ value: `ai:${ai.id}`, label: ai.label, checked: !autoChosen() && ai.id === props.choice.ai })) };
+    const ais: MenuGroup = {
+      id: "ai",
+      label: "AI",
+      rows: props.ais.map((ai) => ({ value: `ai:${ai.id}`, label: ai.label, description: ai.description, disabled: ai.disabled, checked: !autoChosen() && ai.id === props.choice.ai })),
+    };
     // A search names models, so it hides Auto and the AIs; while Auto is chosen the router picks
     // the model, so the models go; a group left empty goes.
     return [...(words ? [] : [...route, ais]), ...(autoChosen() ? [] : models)].filter((group) => group.rows.length > 0);
@@ -318,11 +375,15 @@ function CompactPicker(props: AgentPickerProps) {
   // The efforts Auto or the model offers: Auto's own while it is chosen, else the model's.
   const ownEffortRows = (): MenuRow[] => {
     if (autoChosen()) return (props.auto?.efforts ?? []).map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: e === props.choice.effort }));
-    if (current()) return efforts().map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: e === effort() }));
-    const shown = !families() && props.choice.effort;
+    if (current()) return efforts().map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: !extra() && e === effort() }));
+    const shown = !families() && !extra() && props.choice.effort;
     return shown ? [{ value: `effort:${shown}`, label: capitalize(shown), checked: true, disabled: true }] : [];
   };
-  const effortRows = createMemo<MenuRow[]>(() => ownEffortRows());
+  // The caller's extra efforts first; they need no model, so they show before the list loads too.
+  const effortRows = createMemo<MenuRow[]>(() => [
+    ...(props.extraEfforts ?? []).map((e) => ({ value: `extra:${e.value}`, label: e.label, description: e.description, checked: e.value === props.choice.effort })),
+    ...ownEffortRows(),
+  ]);
   // Default, then each size, with the choice's own among them when the list lacks it.
   const budgetRows = createMemo<MenuRow[]>(() => {
     if (!props.budgets) return [];
@@ -353,14 +414,14 @@ function CompactPicker(props: AgentPickerProps) {
       if (now) choose(now.family, (o) => o.fast === !fast(), (o) => o.effort === effort());
     } else if (kind === "ai") {
       // Choosing the AI Auto last ran leaves Auto, so it counts too.
-      if (rest !== props.choice.ai || autoChosen()) props.onNewChat(rest as Ai);
-    } else if (kind === "effort" && autoChosen()) {
+      if (rest !== props.choice.ai || autoChosen()) switchAi(rest as Ai);
+    } else if (kind === "extra" || (kind === "effort" && autoChosen())) {
       chooseEffort(rest);
     } else if (kind === "model") {
       const family = families()?.find((f) => f.id === rest);
       if (family && family !== now?.family) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
-    } else if (kind === "effort" && now && rest !== effort()) {
-      choose(now.family, (o) => o.effort === rest, (o) => o.fast === fast());
+    } else if (kind === "effort" && now && (rest !== effort() || extra())) {
+      chooseModelEffort(now.family, rest);
     } else if (kind === "budget") {
       const { context_budget: chosen, ...choice } = props.choice;
       const size = rest ? Number(rest) : undefined;
@@ -520,7 +581,7 @@ function CompactPicker(props: AgentPickerProps) {
                   <div ref={spread(() => api().getItemGroupLabelProps({ htmlFor: group().id }))} class="sc-agent-menu-label">
                     {group().label}
                     <Show when={group().id === "ai"}>
-                      <span class="sc-agent-menu-note"> · a new AI starts a new chat</span>
+                      <span class="sc-agent-menu-note">{props.onSwitchAi ? " · applies from the next turn" : " · a new AI starts a new chat"}</span>
                     </Show>
                   </div>
                   <For each={group().rows} keyed={(item) => item.value}>
@@ -548,7 +609,7 @@ function CompactPicker(props: AgentPickerProps) {
                 </div>
               )}
             </For>
-            <Show when={query().trim() && !anyModel()}>
+            <Show when={!autoChosen() && query().trim() && !anyModel()}>
               <div class="sc-agent-menu-empty">No models match “{query().trim()}”</div>
             </Show>
             {/* Kept at the bottom of the menu while the models scroll under it. */}
@@ -561,7 +622,7 @@ function CompactPicker(props: AgentPickerProps) {
                     </div>
                     <For each={line().rows} keyed={(item) => item.value}>
                       {(item) => (
-                        <div ref={spread(() => row(item(), "radio"))} class="sc-agent-menu-segment">
+                        <div ref={spread(() => row(item(), "radio"))} class="sc-agent-menu-segment" title={item().description}>
                           {item().label}
                         </div>
                       )}
@@ -652,7 +713,11 @@ function PickerSelect(props: { label: string; title?: string; value: string; opt
           props.onChoose(picked);
         }}
       >
-        <For each={props.options}>{(option) => <option value={option.value}>{option.label}</option>}</For>
+        <For each={props.options}>{(option) => (
+            <option value={option.value} disabled={option.disabled} title={option.title}>
+              {option.label}
+            </option>
+          )}</For>
       </select>
     </span>
   );

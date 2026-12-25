@@ -39,6 +39,11 @@ const CLAUDE: AgentChoices = {
   ],
 };
 
+const EXTRA = [
+  { value: "auto", label: "Auto", description: "Picks the effort for each turn" },
+  { value: "providerDefault", label: "Provider default" },
+];
+
 function setup(choice: AgentChoice, choices: AgentChoices | undefined, more: Partial<AgentPickerProps> = {}) {
   const [now, setNow] = createSignal(choice);
   const onChoose = vi.fn();
@@ -175,6 +180,49 @@ describe("AgentPicker", () => {
     expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "opus", effort: "high" });
     pick("AI", "claude");
     expect(onNewChat).toHaveBeenCalledExactlyOnceWith("claude");
+  });
+
+  it("does not choose Auto again while it is chosen", () => {
+    const auto = { label: "Auto · Best fit", chosen: true, onChoose: vi.fn() };
+    const { pick, onNewChat } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto });
+    pick("AI", "auto");
+    expect(auto.onChoose).not.toHaveBeenCalled();
+    expect(onNewChat).not.toHaveBeenCalled();
+  });
+
+  it("lists extra efforts first in the Effort select, for a model with efforts or none", () => {
+    const { onChoose, select, pick, shown, choose } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { extraEfforts: EXTRA });
+    expect(shown("Effort")).toEqual(["Auto", "Provider default", "Low", "High"]);
+    expect(select("Effort").value).toBe("low");
+    pick("Effort", "providerDefault");
+    expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "opus", effort: "providerDefault" });
+    choose({ ai: "claude", model: "opus", effort: "auto" });
+    expect(select("Effort").value).toBe("auto");
+    // The model stays the one chosen, and a new model keeps the extra effort.
+    expect(select("Model").value).toBe("opus");
+    pick("Model", "haiku");
+    expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "haiku", effort: "auto" });
+    choose({ ai: "claude", model: "haiku", effort: "auto" });
+    expect(shown("Effort")).toEqual(["Auto", "Provider default"]);
+    expect(select("Effort").value).toBe("auto");
+  });
+
+  it("disables an unavailable AI's option, with why as its title", () => {
+    const ais = [AIS[0], { ...AIS[1], disabled: true, description: "Not signed in" }, AIS[2]];
+    const { select } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { ais });
+    const codex = [...select("AI").options].find((option) => option.value === "codex")!;
+    expect(codex.disabled).toBe(true);
+    expect(codex).toHaveAttribute("title", "Not signed in");
+  });
+
+  it("with onSwitchAi, changing the AI switches in place and says it applies from the next turn", () => {
+    const onSwitchAi = vi.fn();
+    const { onNewChat, select, pick } = setup({ ai: "devin", model: "opus-medium" }, DEVIN, { onSwitchAi });
+    expect(select("AI")).toHaveAttribute("title", expect.stringContaining("Applies from the next turn"));
+    expect(select("AI")).not.toHaveAttribute("title", expect.stringContaining("new chat"));
+    pick("AI", "codex");
+    expect(onSwitchAi).toHaveBeenCalledExactlyOnceWith("codex");
+    expect(onNewChat).not.toHaveBeenCalled();
   });
 
   it("is axe-clean, loaded and not", async () => {
@@ -491,6 +539,102 @@ describe("AgentPicker", () => {
       expect(groups).toEqual(["ai", "model", "effort"]);
       expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Code", "Codex", "Devin", "Opus 5.5", "Haiku 4.5", "Low", "High"]);
       expect(screen.getByRole("searchbox", { name: "Search models" })).toBeInTheDocument();
+    });
+
+    it("lists extra efforts first and chooses one", async () => {
+      const { open, group, trigger, onChoose, choose } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { extraEfforts: EXTRA });
+      await open();
+      const efforts = () => group("Effort").getAllByRole("menuitemradio");
+      expect(efforts().map((item) => item.textContent)).toEqual(["Auto", "Provider default", "Low", "High"]);
+      expect(group("Effort").getByRole("menuitemradio", { name: "Low" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Effort").getByRole("menuitemradio", { name: "Auto" })).toHaveAttribute("title", "Picks the effort for each turn");
+      fireEvent.click(group("Effort").getByRole("menuitemradio", { name: "Auto" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "opus", effort: "auto" }));
+      choose({ ai: "claude", model: "opus", effort: "auto" });
+      expect(trigger).toHaveTextContent(/^Opus 5\.5 · Auto$/);
+      expect(efforts().filter((item) => item.getAttribute("aria-checked") === "true").map((item) => item.textContent)).toEqual(["Auto"]);
+      // The model stays checked, and a new one keeps the extra effort.
+      expect(group("Model").getByRole("menuitemradio", { name: "Opus 5.5" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(group("Model").getByRole("menuitemradio", { name: "Haiku 4.5" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "haiku", effort: "auto" }));
+      // A model effort leaves the extra one, even the effort the model's option has.
+      fireEvent.click(group("Effort").getByRole("menuitemradio", { name: "Low" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "opus", effort: "low" }));
+      expect(await axeViolations()).toEqual([]);
+      cleanup();
+      // With Auto routing, the extras come before Auto's own efforts.
+      const routed = compact({ ai: "claude", effort: "providerDefault" }, undefined, {
+        extraEfforts: EXTRA,
+        auto: { label: "Auto · Best fit", chosen: true, onChoose: vi.fn(), efforts: ["low", "high"] },
+      });
+      await routed.open();
+      expect(routed.group("Effort").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Auto", "Provider default", "Low", "High"]);
+      expect(routed.group("Effort").getByRole("menuitemradio", { name: "Provider default" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(routed.group("Effort").getByRole("menuitemradio", { name: "High" }));
+      await waitFor(() => expect(routed.onChoose).toHaveBeenLastCalledWith({ ai: "claude", effort: "high" }));
+    });
+
+    it("shows an extra effort by its label before the models load", () => {
+      const { trigger } = compact({ ai: "claude", model: "opus", effort: "providerDefault" }, undefined, { extraEfforts: EXTRA });
+      expect(trigger).toHaveTextContent(/^Opus · Provider default$/);
+    });
+
+    it("disables an unavailable AI and says why", async () => {
+      const ais = [AIS[0], { ...AIS[1], disabled: true, description: "Not signed in" }, AIS[2]];
+      const { open, group, onNewChat } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { ais });
+      await open();
+      const codex = group("AI").getByRole("menuitemradio", { name: "Codex" });
+      expect(codex).toHaveAttribute("aria-disabled", "true");
+      expect(codex).toHaveAccessibleDescription("Not signed in");
+      fireEvent.click(codex);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(onNewChat).not.toHaveBeenCalled();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("with onSwitchAi, choosing an AI switches rather than starting a new chat", async () => {
+      const onSwitchAi = vi.fn();
+      const [chosen, setChosen] = createSignal(false);
+      const auto = {
+        label: "Auto · Best fit",
+        get chosen() {
+          return chosen();
+        },
+        onChoose: vi.fn(),
+      };
+      const { open, group, onNewChat } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { onSwitchAi, auto });
+      await open();
+      expect(screen.getByText(/applies from the next turn/)).toBeInTheDocument();
+      expect(screen.queryByText(/new chat/)).toBeNull();
+      fireEvent.click(group("AI").getByRole("menuitemradio", { name: "Codex" }));
+      await waitFor(() => expect(onSwitchAi).toHaveBeenCalledExactlyOnceWith("codex"));
+      expect(onNewChat).not.toHaveBeenCalled();
+      // Leaving Auto for an AI switches too.
+      setChosen(true);
+      flush();
+      await open();
+      fireEvent.click(group("AI").getByRole("menuitemradio", { name: "Claude Code" }));
+      await waitFor(() => expect(onSwitchAi).toHaveBeenLastCalledWith("claude"));
+      expect(onNewChat).not.toHaveBeenCalled();
+    });
+
+    it("has no empty search result while Auto is chosen", async () => {
+      const [chosen, setChosen] = createSignal(false);
+      const auto = {
+        label: "Auto · Best fit",
+        get chosen() {
+          return chosen();
+        },
+        onChoose: vi.fn(),
+      };
+      const { open } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto });
+      await open();
+      fireEvent.input(screen.getByRole("searchbox", { name: "Search models" }), { target: { value: "nothing like it" } });
+      flush();
+      expect(screen.getByRole("menu")).toHaveTextContent("No models match");
+      setChosen(true);
+      flush();
+      expect(screen.getByRole("menu")).not.toHaveTextContent("No models match");
     });
 
     it("calls onRefresh from Refresh models", async () => {
