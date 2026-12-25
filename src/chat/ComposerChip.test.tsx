@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/dom";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { PlusIcon, ShieldIcon } from "../icons";
 import { ComposerChip } from "./ComposerChip";
@@ -108,5 +108,23 @@ describe("ComposerChip", () => {
     expect(bare).toHaveTextContent(/^Ask$/);
     expect(bare).toHaveAttribute("title", LEVELS.ask);
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("becomes a button when onClick arrives, and words again when it goes", () => {
+    const onClick = vi.fn();
+    const [canChange, setCanChange] = createSignal(false);
+    render(() => (
+      <ComposerChip label="Permissions: Auto" onClick={canChange() ? onClick : undefined}>
+        Auto
+      </ComposerChip>
+    ));
+    expect(screen.queryByRole("button")).toBeNull();
+    setCanChange(true);
+    flush();
+    fireEvent.click(screen.getByRole("button", { name: "Permissions: Auto" }));
+    expect(onClick).toHaveBeenCalledOnce();
+    setCanChange(false);
+    flush();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

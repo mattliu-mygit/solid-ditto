@@ -14,7 +14,7 @@ export interface ComposerChipProps {
   label?: string;
   /** The tooltip, such as what the level lets the agent do. Default: `label`. */
   title?: string;
-  /** Called on a click, as to switch between two levels. Ignored with `items`. With neither, the chip is no button: its words and tooltip only. Read once. */
+  /** Called on a click, as to switch between two levels. Ignored with `items`. Without it or `items`, the chip is no button: its words and tooltip only. */
   onClick?(): void;
   /**
    * Makes the chip open a menu of these, upward, as Menu's items, with onSelect, and puts a chevron
@@ -50,27 +50,31 @@ export function ComposerChip(props: ComposerChipProps) {
       <Show when={text()}>{(shown) => <span class="sc-composer-chip-text">{shown()}</span>}</Show>
     </>
   );
-  // With nothing to do, the chip only says how the agent runs: words with the tooltip, no button
-  // that does nothing, and the label read in place of the words.
-  if (!untrack(() => props.items || props.onClick))
-    return (
-      <span class={["sc-composer-chip", props.class]} data-static="" title={props.title ?? props.label}>
-        {props.icon}
-        <Show when={props.label}>{(label) => <span class="sc-visually-hidden">{label()}</span>}</Show>
-        <Show when={text()}>
-          {(shown) => (
-            <span class="sc-composer-chip-text" aria-hidden={props.label ? "true" : undefined}>
-              {shown()}
-            </span>
-          )}
-        </Show>
-      </span>
-    );
   if (!untrack(() => props.items))
     return (
-      <button type="button" class={["sc-composer-chip", props.class]} aria-label={props.label} title={props.title ?? props.label} onClick={() => props.onClick?.()}>
-        {face()}
-      </button>
+      // With no onClick, the chip only says how the agent runs: words with the tooltip, no button
+      // that does nothing, and the label read in place of the words. It follows onClick, so a
+      // handler that arrives later, as once a product's settings load, makes it a button.
+      <Show
+        when={props.onClick}
+        fallback={
+          <span class={["sc-composer-chip", props.class]} data-static="" title={props.title ?? props.label}>
+            {props.icon}
+            <Show when={props.label}>{(label) => <span class="sc-visually-hidden">{label()}</span>}</Show>
+            <Show when={text()}>
+              {(shown) => (
+                <span class="sc-composer-chip-text" aria-hidden={props.label ? "true" : undefined}>
+                  {shown()}
+                </span>
+              )}
+            </Show>
+          </span>
+        }
+      >
+        <button type="button" class={["sc-composer-chip", props.class]} aria-label={props.label} title={props.title ?? props.label} onClick={() => props.onClick?.()}>
+          {face()}
+        </button>
+      </Show>
     );
   const id = createUniqueId();
   const positioning = fitWindow("top-start", "fixed");
