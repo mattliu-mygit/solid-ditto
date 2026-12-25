@@ -227,3 +227,17 @@
   justify-items: start;
   gap: var(--s-space-8);
 }
+
+/* Lazy Diffs: a scroller of its own, so files draw as it scrolls. */
+.gallery-lazy-scroller {
+  block-size: 480px;
+  overflow: auto;
+  border: var(--s-border-thin) var(--s-border-style) var(--s-border);
+  border-radius: var(--s-radius-md);
+  padding-inline: var(--s-space-12);
+}
+
+.gallery-lazy-scroller h3 {
+  margin-block: var(--s-space-16) var(--s-space-8);
+  font: 600 13px var(--s-font-body);
+}

@@ -183,6 +183,34 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     return found;
   });
   if (guideViolations.length) fail(`${name} axe, AgentChat's guidance box open: ${guideViolations.join("; ")}`);
+  // A long AgentChat draws its newest 80 rows; scrolled to the top, it draws older rows, the page's
+  // older items once every row it holds is drawn, and the row the reader sees stays where it was.
+  const longLog = light.locator('[data-agent-chat="Long chat"]').getByRole("log");
+  await longLog.scrollIntoViewIfNeeded();
+  const longRows = () => longLog.locator("article").count();
+  const firstRows = await longRows();
+  const olderMoves = [];
+  const counts = [firstRows];
+  for (let step = 0; step < 8 && counts.at(-1) < 400; step += 1) {
+    // Scroll to the top, and note the first row in view before the older rows draw.
+    const before = await longLog.evaluate((box) => {
+      box.scrollTop = 0;
+      const top = box.getBoundingClientRect().top;
+      const row = [...box.querySelectorAll("article")].find((article) => article.getBoundingClientRect().bottom > top);
+      return { text: row.textContent, offset: row.getBoundingClientRect().top - top };
+    });
+    // The page reads older items after 300 ms.
+    await page.waitForTimeout(700);
+    const after = await longLog.evaluate((box, text) => {
+      const row = [...box.querySelectorAll("article")].find((article) => article.textContent === text);
+      return row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    }, before.text);
+    if (Math.abs(after - before.offset) > 2) olderMoves.push(`"${before.text.slice(0, 30)}" moved ${Math.round(after - before.offset)}px`);
+    counts.push(await longRows());
+  }
+  if (firstRows !== 80 || counts.at(-1) !== 400) fail(`${name}: the long AgentChat drew ${counts.join(", ")} rows as it scrolled up, not 80 first and all 400 at the end`);
+  else if (olderMoves.length) fail(`${name}: drawing a long AgentChat's older rows moved what the reader sees: ${olderMoves.join("; ")}`);
+  else console.log(`ok ${name}: the long AgentChat drew ${counts.join(", ")} rows as it scrolled up, keeping the reader's place`);
   // SplitPane: ArrowLeft widens the chat by 16 pixels, End makes it its widest, and a double-click
   // puts back its default; at 560 pixels the chat stacks and the border is gone.
   const splitBorder = light.getByRole("separator", { name: "Resize the chat" });
@@ -555,6 +583,44 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   else if (redraws.length) fail(`${name} core: drawing the Diff again lost ${redraws.join("; ")}`);
   else console.log(`ok ${name} core: the Diff keeps its sideways scroll and a draft's focus and caret when it draws again`);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Lazy Diffs: files far below the scroller's view wait, empty, and each file drawn above the view,
+  // as the reader scrolls up from the end, leaves what the reader sees in place: by the browser's
+  // scroll anchoring, and by Diff's own scroll where there is none, as in older WebKit, which
+  // `overflow-anchor: none` stands in for.
+  for (const anchoring of [true, false]) {
+    if (!anchoring) await page.reload();
+    const lazy = page.getByRole("region", { name: "Changed files" });
+    await lazy.scrollIntoViewIfNeeded();
+    if (!anchoring) await lazy.evaluate((box) => (box.style.overflowAnchor = "none"));
+    await page.waitForTimeout(300);
+    const lazyDrawn = () => lazy.evaluate((box) => box.querySelectorAll("diffs-container").length);
+    const atFirst = await lazyDrawn();
+    const lazyMoves = [];
+    const how = anchoring ? "" : " with no scroll anchoring";
+    if (atFirst === 0 || atFirst >= 24) fail(`${name} core: Lazy Diffs${how} drew ${atFirst} of 24 files at first, not some`);
+    await lazy.evaluate((box) => (box.scrollTop = box.scrollHeight));
+    await page.waitForTimeout(500);
+    for (let step = 0; step < 200; step += 1) {
+      // The first file in view, by its heading, and how far its top is from the view's top.
+      const before = await lazy.evaluate((box) => {
+        const top = box.getBoundingClientRect().top;
+        const file = [...box.querySelectorAll("article")].find((article) => article.getBoundingClientRect().bottom > top);
+        return { text: file.querySelector("h3").textContent, offset: file.getBoundingClientRect().top - top, scrollTop: box.scrollTop };
+      });
+      if (before.scrollTop === 0) break;
+      await lazy.evaluate((box) => (box.scrollTop -= 200));
+      await page.waitForTimeout(100);
+      const after = await lazy.evaluate((box, text) => {
+        const file = [...box.querySelectorAll("article")].find((article) => article.querySelector("h3").textContent === text);
+        return file.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      }, before.text);
+      const moved = Math.min(200, before.scrollTop);
+      if (Math.abs(after - before.offset - moved) > 2) lazyMoves.push(`${before.text} moved ${Math.round(after - before.offset)}px for a ${moved}px scroll`);
+    }
+    if ((await lazyDrawn()) !== 24) fail(`${name} core: Lazy Diffs${how} drew ${await lazyDrawn()} of 24 files after scrolling through every one`);
+    else if (lazyMoves.length) fail(`${name} core: drawing a lazy Diff above the view${how} moved what the reader sees: ${lazyMoves.slice(0, 4).join("; ")}`);
+    else console.log(`ok ${name} core: Lazy Diffs${how} drew ${atFirst} of 24 files at first, the rest as the list scrolled up from the end, without moving what the reader sees`);
+  }
   if (errors.length) fail(`${name} core page errors: ${errors.join("; ")}`);
   else console.log(`ok ${name} core: keyboard paths, no page errors`);
   await page.screenshot({ path: `${out}/ditto-core-gallery-${name}-dark.png`, fullPage: true });

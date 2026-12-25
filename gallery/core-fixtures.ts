@@ -131,3 +131,17 @@ export const helperPatch = [
   " // end",
   "",
 ].join("\n");
+
+/**
+ * An invented patch of `files` TypeScript files, each one hunk that changes a line among a few
+ * dozen, for Diff's `lazy`: file n has n % 5 * 8 + 12 lines, so the files' heights differ.
+ */
+export function lazyPatch(files = 24): string {
+  return Array.from({ length: files }, (_, index) => {
+    const count = (index % 5) * 8 + 12;
+    const line = (n: number) => `export const setting${index}_${n} = ${n * 3}; // limit ${n} of file ${index}`;
+    const lines = Array.from({ length: count }, (_, n) => ` ${line(n + 1)}`);
+    lines.splice(Math.floor(count / 2), 1, `-${line(Math.floor(count / 2) + 1)}`, `+${line(Math.floor(count / 2) + 1).replace("limit", "the new limit")}`);
+    return [`diff --git a/src/settings${index}.ts b/src/settings${index}.ts`, `--- a/src/settings${index}.ts`, `+++ b/src/settings${index}.ts`, `@@ -1,${count} +1,${count} @@`, ...lines].join("\n");
+  }).join("\n") + "\n";
+}

@@ -23,6 +23,8 @@ import {
   Thread,
   type AgentChatActions,
   type AgentChoice,
+  type ChatItem,
+  type ChatState,
   type AgentChoices,
   type QueueItem,
   type StepTone,
@@ -339,6 +341,37 @@ function AgentChats() {
   );
 }
 
+/** A long chat's 400 invented items, oldest first: a question and a short Markdown answer per turn. */
+const LONG_CHAT: ChatItem[] = Array.from({ length: 200 }, (_, turn) => [
+  { kind: "user", id: `lu${turn + 1}`, text: `Question ${turn + 1}: which setting does step ${turn + 1} read?`, at: Date.UTC(2026, 0, 5, 9, turn) } as ChatItem,
+  { kind: "assistant", id: `la${turn + 1}`, text: `Answer ${turn + 1}: it reads \`limit_${turn + 1}\`${turn % 3 === 0 ? ", which the config sets.\n\n- one default\n- one override" : "."}`, streaming: false } as ChatItem,
+]).flat();
+
+/**
+ * AgentChat over a long chat, as a page that reads only the newest items of one does: the page holds
+ * the newest 120 of LONG_CHAT's 400 and reads 120 older ones, after a moment, each time AgentChat asks.
+ * AgentChat draws the newest 80 rows, then older ones as the reader scrolls up.
+ */
+function LongAgentChat() {
+  const [from, setFrom] = createSignal(LONG_CHAT.length - 120);
+  const state = (): ChatState => ({ format: 1, id: "long", status: "idle", items: LONG_CHAT.slice(from()), queue: [], queue_held: false, context: null });
+  const actions: AgentChatActions = { send() {}, steer() {}, stop() {}, answer() {}, queueEdit() {}, queueRemove() {}, queueResume() {} };
+  return (
+    <Section title="AgentChat: a long chat, its newest rows first, older ones as you scroll up">
+      <div class="g-agent" data-agent-chat="Long chat">
+        <AgentChat
+          state={state()}
+          actions={actions}
+          renderText={(text) => <Markdown content={text()} />}
+          label="Long chat"
+          hasOlder={from() > 0}
+          onLoadOlder={() => new Promise<void>((resolve) => setTimeout(() => (setFrom((at) => Math.max(0, at - 120)), resolve()), 300))}
+        />
+      </div>
+    </Section>
+  );
+}
+
 /** The permission levels the side-panel chat's chip offers, as Trubbish has them, with what each lets the agent do. */
 const PERMISSIONS = [
   { value: "auto", label: "Auto", description: "Runs what its mode judges safe without asking; never deletes outside Trubbish's tools" },
@@ -650,6 +683,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <SidePanes />
       <ChipMenus />
       <AgentChats />
+      <LongAgentChat />
       <AgentPickers />
       <SplitPanes mode={props.mode} />
       <Section title="Tool steps, folded and open">

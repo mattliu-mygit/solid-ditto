@@ -31,7 +31,7 @@ import {
   type Status,
 } from "../src";
 import { Kbd } from "../src/Kbd";
-import { drafts, helperPatch, newFile, oldFile, type DraftComment } from "./core-fixtures";
+import { drafts, helperPatch, lazyPatch, newFile, oldFile, type DraftComment } from "./core-fixtures";
 import { BotIcon, ChatIcon, EllipsisIcon, ExternalIcon, FilterIcon, PanelRightIcon, PullRequestIcon, SearchIcon } from "../src";
 
 // The gallery shows every core component with invented data. `?dialog` opens the dialog at load,
@@ -251,6 +251,7 @@ function Gallery() {
         </section>
 
         <DecoratedDiff layout={layout()} />
+        <LazyDiffs />
 
         <GalleryBulk />
         <GalleryFeedback />
@@ -496,6 +497,30 @@ function DecoratedDiff(props: { layout: "split" | "unified" }) {
         }}
         css={css()}
       />
+    </section>
+  );
+}
+
+/** Diff's `lazy`: 24 files in a scroller, each drawn once it comes within 300 pixels of the view, an empty placeholder until then. */
+function LazyDiffs() {
+  const files = parsePatchFiles(lazyPatch()).flatMap((parsed) => parsed.files);
+  const [drawn, setDrawn] = createSignal(0);
+  return (
+    <section class="gallery-section" aria-labelledby="lazy-heading">
+      <h2 id="lazy-heading">Lazy Diffs</h2>
+      <p class="gallery-note" aria-live="polite">
+        {drawn()} of {files.length} files drawn; scroll the list to draw more.
+      </p>
+      <div class="gallery-lazy-scroller" tabindex={0} role="region" aria-label="Changed files">
+        <For each={files}>
+          {(file) => (
+            <article>
+              <h3>{file.name}</h3>
+              <Diff file={file} layout="unified" lazy={{ margin: 300 }} onDraw={() => setDrawn((count) => count + 1)} />
+            </article>
+          )}
+        </For>
+      </div>
     </section>
   );
 }
