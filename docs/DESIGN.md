@@ -110,6 +110,13 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   surface, the page's own white in light mode, so only the bold title showed it; it now takes the
   hovered button's fill there (1.27:1 on white; dark mode keeps the elevated surface), and the
   selected row also gets a bar at its start, as a current `SelectableList` row does, in both modes.
+- 2026-12-24, `solid-ditto` 0.19.0: what a background or a shadow says shows in forced colors
+  (Windows' contrast themes), and no status is told by color alone where Ditto draws it. Status
+  dots, selected and picked rows' bars, highlighted menu items and chats, a Diff's changed and
+  marked lines, the streaming cursor, and SplitPane's line take borders, outlines, or `+` and `-`
+  in system colors there; a heatmap's cells and an outcome bar's parts keep their colors.
+  ChatHistory's running and waiting chats, told apart by a gray or orange dot, say "Running" or
+  "Waiting for you" too. `prefers-contrast: more` changes nothing.
 
 ## Follow the frontier agents
 
