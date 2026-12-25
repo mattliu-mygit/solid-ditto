@@ -101,7 +101,15 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   (light) and 4.1:1 (dark) on a hovered button or a highlighted menu item, and Sigil's light subtle
   text, which pages write counts and metadata in, 2.4:1 on white. Muted text is now 4.5:1 or more
   on the background, every surface, and both button fills in both modes, and subtle text on the
-  background and every surface, each still lighter than the text above it.
+  background and every surface, each still lighter than the text above it. Sigil's light green and
+  orange were 3.8:1 and 3.2:1 on white and its red 4.3:1 on the sunken surface, yet forms, failed
+  steps, and a Diff's line numbers write text in them; light mode's are now `#00754c`, `#9f4600`,
+  and `#b91c1c` (the chat's and the charts' red), Sigil's hues, each 4.5:1 or more as text on the
+  background, every surface, its tint, and a Diff's lines and line numbers, and 3:1 or more as a
+  dot on a button's fills and a highlighted row. A hovered or selected `ListRow` took the elevated
+  surface, the page's own white in light mode, so only the bold title showed it; it now takes the
+  hovered button's fill there (1.27:1 on white; dark mode keeps the elevated surface), and the
+  selected row also gets a bar at its start, as a current `SelectableList` row does, in both modes.
 
 ## Follow the frontier agents
 
@@ -371,8 +379,9 @@ as the core does, so the chat follows the page's one theme and its light and dar
 Color has three meanings at most: danger (failed, beside the word "Failed"), accent (the primary
 button), and neutrals. Running work brightens the text instead of taking a color. The theme keeps
 text and danger at 4.5:1 or more on the background and the surface, muted text on the background,
-every surface, and a button's fills, hovered or not, and subtle text on the background and every
-surface (`src/theme.test.ts`).
+every surface, and a button's fills, hovered or not, subtle text on the background and every
+surface, and the status colors as text on the background, every surface, their tints, and a Diff's
+lines, and as dots at 3:1 on a button's fills and a highlighted ListRow (`src/theme.test.ts`).
 
 ## Behavior rules (from the designing-ux skill)
 

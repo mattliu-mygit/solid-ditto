@@ -438,9 +438,9 @@ host sends with `readHostMessage`, the check `connectHost` runs.
 `styles.css` defines Sigil's `--s-*` variables on the root element (`src/theme/sigil.css`), and
 the core, the chat, and the charts read only those, so your app's own CSS can read them too.
 `theme.ts` builds them from Sigil's `default` preset with Katagami Text and Katagami Mono, a night
-palette for dark mode, darker syntax, muted, and subtle text colors in light mode, and the charts'
-palette in Sigil's `--s-chart-*` group; `npx vitest run src/theme.test.ts -u` writes the file again
-after a change. The Katagami fonts and their license are in `fonts/`, so pages work offline.
+palette for dark mode, darker syntax, muted and subtle text, and status colors in light mode, and
+the charts' palette in Sigil's `--s-chart-*` group; `npx vitest run src/theme.test.ts -u` writes
+the file again after a change. The Katagami fonts and their license are in `fonts/`, so pages work offline.
 
 Every color that differs in dark mode is `light-dark()` of its two values, written once. The page's
 `color-scheme` picks the value: light or dark as `data-theme` says on the root element, which
