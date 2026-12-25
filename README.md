@@ -181,10 +181,10 @@ Zag.js, `unified` and remark) are npm dependencies at exact versions, not bundle
 
 | Import | What |
 | --- | --- |
-| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `createFeedback` and `FeedbackLine`, `Markdown`, `Diff`, the icons, `createNarrowFold`, `excerptFile`, `highlightCode`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `formatLocalTime` and `formatElapsed`, `readStorage` and `writeStorage` |
+| `solid-ditto` | core controls and shared helpers: `Button`, `IconButton`, `Checkbox`, `TextField`, `NumberField`, `Textarea`, `Select`, `StatusDot`, `ListRow`, `SelectableList`, `BulkProgress`, `Tabs`, `Menu`, `ConfirmDialog`, `CommandPalette`, `CopyButton`, `createFeedback` and `FeedbackLine`, `Markdown`, `Diff`, the icons, `createNarrowFold`, `excerptFile`, `highlightCode`, `warmHighlighter` and `configureHighlighter`, `parsePatchFiles`, the settings-form helpers, settings search (`searchSettingFields`, `SettingsSearch`, `SettingsSearchNotes`, `Highlight`), `applyTheme`, `formatLocalTime` and `formatElapsed`, `readStorage` and `writeStorage` |
 | `solid-ditto/chat` | `AgentChat` and its types (`ChatState`, `ChatItem`, `ChatStatus`, `ChatProposal`, `ChatReply`, `AgentChatActions`), `AgentPicker` and its types (`AgentChoice`, `AgentChoices`, `AgentChoiceOption`, `Ai`) and `CONTEXT_BUDGETS`, `ChatHistory` and `ChatSummary` and `ChatList`, `NewChatButton`, `ContextTokens`, `ContextUsage`, `ComposerChip`, `SplitPane`, `Thread`, `Message`, `StreamingText`, `Steps`, `Step`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, `Quote`, `EmptyState`, `Suggestions`, `ErrorNotice` |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `Treemap`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, the view types, and for an app's own SVG charts `scale`, `niceStep`, and `pressKeys` |
-| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
+| `solid-ditto/plugin-page` | `connectHost`, `parentLink`, `createReader`, `createFakeHost`, `CallError`, `readHostMessage`, `readPageMessage`, `callArgsRefusal`, `confirmFlagsRefusal`, `PROTOCOL_VERSION`, the call limits, and the message types |
 | `solid-ditto/styles.css` | all the CSS: the Katagami fonts, Sigil's `--s-*` variables and element defaults, and the styles of the core controls, the chat, and the charts |
 
 The root doesn't export the chat, the charts, or the plugin page protocol. The chat uses the
@@ -212,6 +212,7 @@ npm run typecheck
 npm run gallery                   # chat: http://localhost:5190/gallery/index.html, core: /gallery/core.html, viz: /gallery/viz.html
 npm run check:gallery             # axe with color contrast, keyboard paths, in Chrome and WebKit
 npm run build                     # dist/index.js, dist/chat.js, dist/viz.js, dist/plugin-page.js, dist/types
+node scripts/bench.mjs "scenario=diff&lazy=1"   # timings in Chrome and WebKit inside a plugin page's frame and CSP (bench/page.tsx lists the scenarios)
 ```
 
 After changing `theme.ts`, run `npx vitest run src/theme.test.ts -u` to rewrite

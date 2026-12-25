@@ -27,6 +27,33 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   `parsePatchFiles`, whose types (`FileDiffMetadata`, `DiffLineAnnotation`) Ditto
   exports, so an app's types match the `@pierre/diffs` Ditto pins. `css` adds rules inside the
   shadow DOM; select lines with `diffLineSelector`, the only selector Pierre's markup promises.
+  A change of styles alone (marks, `target`, `separators`, `folds`, `css`) swaps the styles inside
+  the shadow DOM without drawing the lines again.
+- **Big reviews with `Diff`.** A page that shows many files at once passes `lazy`: each file draws
+  once it comes within 1500 pixels of its scroller's view (`lazy={{ margin }}` to change it),
+  standing empty until then as tall as the file will likely be, and stays drawn. A `target` draws
+  a file at once, and so does turning `lazy` off. When a file that came near from above the view
+  draws taller or shorter than it stood, what the reader sees stays put: the browser's scroll
+  anchoring keeps it, once Diff has had WebKit lay out the file's lines first (without that,
+  WebKit misplaces the reader by hundreds of pixels), and where there is no anchoring Diff scrolls
+  by the difference itself. A file not yet drawn
+  has no lines on the page, so a find of the page's own searches the files' lines itself and turns
+  `lazy` off for a match (`onDraw` says when the lines are there). A page that reads the code's
+  structure, such as where functions start, passes `onTokens` instead of calling `highlightCode`
+  again: Diff hands it each drawn line's tokens with their scopes (`DiffTokens`), from the same
+  pass that colors the file. Such a Diff highlights on the main thread.
+- **Loading the highlighter.** The first Diff or code block waits for Shiki to load and to compile
+  the grammar's regexes: in WebKit, a TypeScript file's first colors take about 1.7 seconds.
+  `configureHighlighter`, called once before the first Diff draws, chooses how Ditto highlights:
+  `engine: "wasm"` runs the regexes in Oniguruma compiled to WebAssembly, which brings that first
+  file to about 0.2 seconds; it needs `'wasm-unsafe-eval'` in the page's Content Security Policy
+  and falls back to the JavaScript engine where the policy refuses it. `workers: { create }`
+  highlights Diff's files in Web Workers off the main thread; it needs the policy to allow the
+  worker (a `blob:` worker with `worker-src blob:`) and falls back to the main thread where it
+  doesn't. `warmHighlighter({ languages, paths })` loads Shiki and the grammars of Shiki's
+  language names or of the files' paths while the page is idle, such as just after it connects;
+  with the JavaScript engine the first file then still takes about 0.6 to 0.9 seconds in WebKit,
+  most of it compiling the regexes the file needs.
 - **`Markdown`** treats its text as untrusted: it can't run code, embed pages, or load images. It
   highlights code with the same Shiki highlighter and theme as `Diff`, which `highlightCode` also
   uses. `fences` draws a fence's language your way, as the charts do with `ditto-view` (see Viz).
@@ -90,6 +117,24 @@ There are two ways to build a chat:
   sends; if `send` or `steer` throws, rejects, or resolves to `false`, the message goes back in it.
 - **The parts alone**, as Prompting Time's timeline uses them: `Thread`, `Message`, `Steps`,
   `StreamingText`, `StatusLine`, `Composer`, `Queue`, `ApprovalCard`, and the small ones.
+
+**A long chat.** AgentChat draws the newest 80 rows (`windowSize`), each a message, a card, or a
+run of steps, and older ones 80 at a time as the reader scrolls near the top or presses "Show older
+messages", keeping the row the reader sees where it was. While the reader is above the end, rows
+that arrive add to those drawn; back at the end, it draws the newest 80 again. A page that reads
+only the newest items of a long chat, as eevee-chat's windowed read returns them (`first_seq`,
+`has_older`), passes `hasOlder` and `onLoadOlder`: once every item passed is drawn, AgentChat calls
+`onLoadOlder`, which reads the items before `first_seq` and passes them at the front of
+`state.items`, then resolves; AgentChat draws them above the reader's place. The page's later
+reads of the newest window keep the older items it holds in front.
+
+```tsx
+<AgentChat state={chat()} actions={actions} hasOlder={chat().has_older}
+  onLoadOlder={async () => {
+    const older = (await host.call("chat-read", [id, "--before", String(chat().first_seq)])) as ChatWindow; // eevee-chat's type
+    setChat((now) => ({ ...now, items: [...older.items, ...now.items], first_seq: older.first_seq, has_older: older.has_older }));
+  }} />
+```
 
 With the parts alone, draw the conversation inside `Thread` with a keyed `For`, so a refresh that
 hands new copies keeps each item's element, its focus, and its open folds. For history that loads
@@ -337,6 +382,18 @@ try {
   if (error instanceof CallError && error.failure.stage === "cancelled") return;
   throw error;
 }
+```
+
+A page that reads again on each `changed` notice reads through `createReader(host)`: its
+`read(action, args)` runs a read action as `host.call` does, but asked again while the same read
+runs, it runs once more after that read ends, and every ask in the meantime gets that run's answer.
+Ten notices during one read cost two reads, and the last answer reflects every change. Actions
+that change something go through `host.call` each time.
+
+```ts
+const host = connectHost(parentLink(), { changed: () => void refresh() });
+const reader = createReader(host);
+const refresh = async () => setTasks(await reader.read("tasks"));
 ```
 
 A page's tests pass `createFakeHost` in place of `parentLink()`. It refuses what Prompting Time

@@ -19,7 +19,7 @@ win over this skill:
 ## Install an exact version
 
 ```json
-"dependencies": { "solid-ditto": "0.16.3" }
+"dependencies": { "solid-ditto": "0.18.0" }
 ```
 
 Pin the exact version, no `^`. Peers: `solid-js` and `@solidjs/web` 2.0.1 or later; Solid 2
@@ -27,7 +27,7 @@ publishes almost daily, so pin Solid releases at least 7 days old, and pin `@sol
 `@solidjs/signals` to the same 2.0.x with `overrides` (as Ditto's own `package.json` does). Ditto
 is first-party, so its exact reviewed version may skip a package manager's release-age wait: with
 pnpm's `minimumReleaseAge`, list it in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`
-(`- solid-ditto@0.16.3`) with a comment saying when it turns a week old, and drop the entry then.
+(`- solid-ditto@0.18.0`) with a comment saying when it turns a week old, and drop the entry then.
 Third-party packages, Solid included, wait the full week.
 
 Import the CSS once per page: `import "solid-ditto/styles.css";`.
@@ -39,7 +39,7 @@ Import the CSS once per page: `import "solid-ditto/styles.css";`.
 | `solid-ditto` | Core controls (`Button`, `TextField`, `Select`, `Menu`, `Tabs`, `ConfirmDialog`, `CommandPalette`, `ListRow`, `SelectableList`, `BulkProgress`, `Markdown`, `Diff`, icons) and helpers below |
 | `solid-ditto/chat` | `AgentChat`, `Composer`, `AgentPicker`, `ChatHistory`, `SplitPane`, and the chat's parts |
 | `solid-ditto/viz` | `ViewFigure`, `ViewBlock`, `validateView`, `AGENT_GUIDE`, `VIEW_FENCE`, `Treemap` |
-| `solid-ditto/plugin-page` | Prompting Time's page protocol 2: `connectHost`, `parentLink`, `createFakeHost`, `CallError`, `readHostMessage` |
+| `solid-ditto/plugin-page` | Prompting Time's page protocol 2: `connectHost`, `parentLink`, `createReader`, `createFakeHost`, `CallError`, `readHostMessage` |
 
 The root exports none of the other three; import each from its own entry.
 
@@ -62,6 +62,10 @@ try {
   throw error;
 }
 ```
+
+A page that reads again on each `changed` notice reads through `createReader(host).read(action,
+args)`, which runs one read at a time per action and arguments and once more for asks made while
+it ran, so a burst of notices costs two reads, not one each.
 
 Never pass `--print` or `--expect` in `args`: Prompting Time adds them and refuses a call that
 holds them. Links go through `host.openUrl(url)`, images and PDFs through `host.openFile(path)`,
@@ -87,7 +91,17 @@ its controls inside: a side panel adds `header`, `composerToolbar` (`ComposerChi
 `composerToolbarEnd` (`<AgentPicker variant="compact" …>`), and the context ring's
 `contextBudgets` / `contextBudget` / `onContextBudget`. Use the parts alone (`Thread`, `Message`,
 `Steps`, `Composer`, …) only for a timeline that isn't an eevee-chat chat. Lay out a page beside its
-chat with `SplitPane`.
+chat with `SplitPane`. AgentChat draws the newest 80 rows and older ones as the reader scrolls up;
+a page that reads only a window of a long chat (eevee-chat's `first_seq` and `has_older`) passes
+`hasOlder` and an `onLoadOlder` that reads the items before `first_seq` and puts them in front.
+
+## Diffs
+
+`<Diff file={file} />` draws one file of `parsePatchFiles(patch)`. For a review of many files, pass
+`lazy` so each file draws as it nears the view, call `warmHighlighter({ paths })` once the page
+knows the files, and read the code's structure from `onTokens` rather than `highlightCode` again.
+`configureHighlighter({ engine: "wasm" })` is faster where the page's policy allows
+`'wasm-unsafe-eval'`, and falls back where it doesn't (docs/REFERENCE.md, Core).
 
 ## Charts
 
@@ -149,7 +163,7 @@ commit needs the plugin's eevee-chat at that commit or later.
 
 ## Common mistakes
 
-- `^0.16.3` or `latest`: pin exactly.
+- `^0.18.0` or `latest`: pin exactly.
 - Importing `AgentChat` or the viz from `solid-ditto`: each has its own entry.
 - Raw hex colors or a separate dark stylesheet: use `--s-*` variables.
 - Treating a cancelled confirmation as an error: check `failure.stage === "cancelled"`.
