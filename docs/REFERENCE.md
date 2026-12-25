@@ -31,7 +31,10 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   the shadow DOM without drawing the lines again.
 - **Big reviews with `Diff`.** A page that shows many files at once passes `lazy`: each file draws
   once it comes within 1500 pixels of its scroller's view (`lazy={{ margin }}` to change it),
-  standing empty until then as tall as the file will likely be, and stays drawn. A `target` draws
+  standing empty until then as tall as the file will likely be, and stays drawn. The scroller is
+  the nearest ancestor that scrolls, which Diff finds for the files mounted together once their
+  mount is done, reading each ancestor's style once; a page that knows it passes
+  `lazy={{ root: scroller }}` (null for the window), and Diff reads no style. A `target` draws
   a file at once, and so does turning `lazy` off. When a file that came near from above the view
   draws taller or shorter than it stood, what the reader sees stays put: the browser's scroll
   anchoring keeps it, once Diff has had WebKit lay out the file's lines first (without that,

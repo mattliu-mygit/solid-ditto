@@ -114,9 +114,11 @@ interface DiffOptions<T> {
    * once. Once drawn, it stays drawn. A file that draws above the view, as the reader scrolls
    * up, keeps what the reader sees in place. Until it draws, its lines aren't on the
    * page, so a find of the page's own that reads the page's text must search the file's lines
-   * itself and turn `lazy` off to show a match (see `onDraw`).
+   * itself and turn `lazy` off to show a match (see `onDraw`). A page that knows its scroller
+   * passes it as `root` (null for the window), which spares Diff reading the styles of the
+   * diff's ancestors to find it.
    */
-  lazy?: boolean | { margin?: number };
+  lazy?: boolean | { margin?: number; root?: Element | null };
   /** Called once, when Diff first draws the file: at once without `lazy`. */
   onDraw?: () => void;
   /**
@@ -322,12 +324,54 @@ function estimatedHeight(source: TokenSource, layout: "split" | "unified"): numb
   return HEADER + Math.min(lines(source.oldFile.contents), lines(source.newFile.contents), 200) * ROW;
 }
 
-/** The nearest ancestor of element that scrolls up and down, or null for the window. */
-function scrollerOf(element: Element): Element | null {
+/**
+ * The nearest ancestor of element that scrolls up and down, or null for the window. `known` holds
+ * the answer for ancestors met before, each with the nearest scroller at or above it, and takes the
+ * answers this walk finds.
+ */
+function scrollerOf(element: Element, known = new Map<Element, Element | null>()): Element | null {
+  const path: Element[] = [];
+  let scroller: Element | null = null;
   for (let at = element.parentElement; at; at = at.parentElement) {
-    if (/(auto|scroll|overlay)/.test(getComputedStyle(at).overflowY)) return at;
+    if (known.has(at)) {
+      scroller = known.get(at)!;
+      break;
+    }
+    path.push(at);
+    if (/(auto|scroll|overlay)/.test(getComputedStyle(at).overflowY)) {
+      scroller = at;
+      break;
+    }
   }
-  return null;
+  for (const at of path) known.set(at, scroller);
+  return scroller;
+}
+
+/** Lazy diffs waiting to learn their scroller, which lookUpScrollers finds for all of them together. */
+let lookups: { element: Element; found: (scroller: Element | null) => void; cancelled: boolean }[] = [];
+
+/**
+ * Calls `found` with element's scroller (see scrollerOf) once the update that mounted it is done,
+ * unless the returned function cancels it first. Reading an element's style makes the browser
+ * apply the styles changed since the last read, and a lookup per diff as it mounted came between
+ * one diff's writes and the next, and read the same ancestors again for each: a page of 200 files
+ * read thousands of styles. The diffs mounted together are looked up together, after their
+ * writes, and each ancestor's style is read once among them.
+ */
+function findScroller(element: Element, found: (scroller: Element | null) => void): () => void {
+  const lookup = { element, found, cancelled: false };
+  lookups.push(lookup);
+  if (lookups.length === 1) queueMicrotask(lookUpScrollers);
+  return () => {
+    lookup.cancelled = true;
+  };
+}
+
+function lookUpScrollers() {
+  const batch = lookups;
+  lookups = [];
+  const known = new Map<Element, Element | null>();
+  for (const lookup of batch) if (!lookup.cancelled) lookup.found(scrollerOf(lookup.element, known));
 }
 
 /**
@@ -393,6 +437,8 @@ export function Diff<T>(props: DiffProps<T>) {
   let standing: number | null = null;
   /** Whether the lazy diff came near the view from above it, as when the reader scrolls up, so drawing it moves what the reader sees. */
   let cameFromAbove = false;
+  /** The scroller whose view the lazy diff watched, null for the window, once known. */
+  let watchedScroller: Element | null | undefined;
 
   /**
    * Gives a lazy diff its drawn height once Pierre's first draw is on the page. Until here the
@@ -410,7 +456,7 @@ export function Diff<T>(props: DiffProps<T>) {
     const was = standing;
     standing = null;
     if (was !== null && cameFromAbove) {
-      const scroller = scrollerOf(wrapper);
+      const scroller = watchedScroller === undefined ? scrollerOf(wrapper) : watchedScroller;
       if (anchorsScroll(scroller)) wrapper.getBoundingClientRect();
       else {
         const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
@@ -599,9 +645,10 @@ export function Diff<T>(props: DiffProps<T>) {
     },
   );
 
-  // A lazy diff watches its wrapper until it comes near the view of its scroller. Without a
-  // scroller the root is the document, not the default (the top window's view), which ignores
-  // rootMargin in a cross-origin frame such as a plugin page's.
+  // A lazy diff watches its wrapper until it comes near the view of its scroller, the one the page
+  // names or the one found once the mount is done. Without a scroller the root is the document, not
+  // the default (the top window's view), which ignores rootMargin in a cross-origin frame such as a
+  // plugin page's.
   createEffect(
     () => !drawn(),
     (waiting) => {
@@ -612,18 +659,29 @@ export function Diff<T>(props: DiffProps<T>) {
       }
       const lazy = untrack(() => props.lazy);
       const margin = typeof lazy === "object" ? (lazy.margin ?? LAZY_MARGIN) : LAZY_MARGIN;
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const entry = entries.find((item) => item.isIntersecting);
-          if (!entry) return;
-          // The root's bounds take in the margin; the view starts `margin` below their top.
-          cameFromAbove = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) + margin;
-          setNear(true);
-        },
-        { root: scrollerOf(wrapper) ?? wrapper.ownerDocument, rootMargin: `${margin}px 0px` },
-      );
-      observer.observe(wrapper);
-      return () => observer.disconnect();
+      let observer: IntersectionObserver | undefined;
+      const watch = (scroller: Element | null) => {
+        watchedScroller = scroller;
+        observer = new IntersectionObserver(
+          (entries) => {
+            const entry = entries.find((item) => item.isIntersecting);
+            if (!entry) return;
+            // The root's bounds take in the margin; the view starts `margin` below their top.
+            cameFromAbove = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) + margin;
+            setNear(true);
+          },
+          { root: scroller ?? wrapper.ownerDocument, rootMargin: `${margin}px 0px` },
+        );
+        observer.observe(wrapper);
+      };
+      const root = typeof lazy === "object" ? lazy.root : undefined;
+      let cancel: (() => void) | undefined;
+      if (root === undefined) cancel = findScroller(wrapper, watch);
+      else watch(root);
+      return () => {
+        cancel?.();
+        observer?.disconnect();
+      };
     },
   );
 

@@ -1,6 +1,6 @@
 // The benchmark page: one scenario per load, chosen by the query, timed inside a sandboxed frame
 // with a page's CSP (scripts/bench.mjs serves it). It writes its result to window.__result.
-import { render } from "@solidjs/web";
+import { render, type JSX } from "@solidjs/web";
 import { createSignal, flush, For } from "solid-js";
 import "../src/styles.css";
 import * as ditto from "../src";
@@ -100,8 +100,24 @@ function hunkSides(file: FileDiffMetadata): { news: string[]; olds: string[] }[]
   });
 }
 
+/** Its children inside `depth` plain divs, as a page's layout puts a file's Diff some way below the scroller. */
+const Nest = (props: { depth: number; children: JSX.Element }): JSX.Element =>
+  props.depth > 0 ? (
+    <div>
+      <Nest depth={props.depth - 1}>{props.children}</Nest>
+    </div>
+  ) : (
+    props.children
+  );
+
 async function diffScenario() {
   const count = Number(params.get("count") ?? 200);
+  // How many elements stand between the scroller and the files, which they share, and between each
+  // file's section and its Diff, as a page's layout nests a Diff below its scroller.
+  const shared = Number(params.get("shared") ?? 0);
+  const depth = Number(params.get("depth") ?? 0);
+  // How many short paragraphs of the page's own stand above each file's Diff.
+  const extra = Array.from({ length: Number(params.get("extra") ?? 0) }, (_, n) => n);
   const regions = params.get("regions") ?? "none";
   const patch = bigPatch(count);
   const parseStart = performance.now();
@@ -140,7 +156,7 @@ async function diffScenario() {
   const watcher = watch();
   const mountStart = performance.now();
   let scroller!: HTMLDivElement;
-  const hosts: HTMLElement[] = [];
+  let hosts: HTMLElement[] = [];
   const separators = files.map(() => createSignal<readonly number[]>([]));
   const scanned: number[] = [];
   /** Wooper's regions: highlight each hunk again with scopes, then draw a separator from them. */
@@ -153,34 +169,57 @@ async function diffScenario() {
     separators[index][1]([file.hunks[0]?.additionStart ?? 1]);
     scanned.push(index);
   };
-  render(
-    () => (
-      <div ref={(element: HTMLDivElement) => (scroller = element)} style={{ height: "100vh", overflow: "auto" }}>
-        <For each={files}>
-          {(file, index) => (
-            <section ref={(element: HTMLElement) => hosts.push(element)} style={{ margin: "0 0 16px" }}>
-              <h3>{file.name}</h3>
-              <Diff
-                file={file}
-                layout="split"
-                separators={separators[index()][0]()}
-                {...(flag("lazy") ? { lazy: true } : {})}
-                {...(regions === "tokens"
-                  ? {
-                      onTokens: () => {
-                        separators[index()][1]([file.hunks[0]?.additionStart ?? 1]);
-                        scanned.push(index());
-                      },
-                    }
-                  : {})}
-              />
-            </section>
-          )}
-        </For>
-      </div>
-    ),
-    root,
-  );
+  // With `root`, each Diff is told its scroller rather than finding it; Diff reads it once mounted.
+  const lazy = () =>
+    flag("root")
+      ? {
+          get root() {
+            return scroller;
+          },
+        }
+      : true;
+  const review = () =>
+    render(
+      () => (
+        <div ref={(element: HTMLDivElement) => (scroller = element)} style={{ height: "100vh", overflow: "auto" }}>
+          <Nest depth={shared}>
+            <For each={files}>
+              {(file, index) => (
+                <section ref={(element: HTMLElement) => hosts.push(element)} style={{ margin: "0 0 16px" }}>
+                  <h3>{file.name}</h3>
+                  {/* A page's own content around each file, such as a review's notes and bars. */}
+                  <For each={extra}>
+                    {(n) => (
+                      <p>
+                        <span>{file.name}</span> note {n}
+                      </p>
+                    )}
+                  </For>
+                  <Nest depth={depth}>
+                    <Diff
+                      file={file}
+                      layout="split"
+                      separators={separators[index()][0]()}
+                      {...(flag("lazy") ? { lazy: lazy() } : {})}
+                      {...(regions === "tokens"
+                        ? {
+                            onTokens: () => {
+                              separators[index()][1]([file.hunks[0]?.additionStart ?? 1]);
+                              scanned.push(index());
+                            },
+                          }
+                        : {})}
+                    />
+                  </Nest>
+                </section>
+              )}
+            </For>
+          </Nest>
+        </div>
+      ),
+      root,
+    );
+  let close = review();
   result.mount = Math.round(performance.now() - mountStart);
   if (regions === "highlight") files.forEach((file, index) => void scan(file, index));
   const visible = () => hosts.filter((host) => inView(host, scroller));
@@ -190,6 +229,35 @@ async function diffScenario() {
     if (allDrawn === null && drawnHosts.length > 0 && drawnHosts.every(highlighted)) allDrawn = Math.round(performance.now() - mountStart);
     return visible().every(highlighted) && (regions === "none" || visible().every((host) => scanned.includes(hosts.indexOf(host))));
   });
+  if (flag("reopen")) {
+    // The reader leaves the review and opens it again, as a page does from its list: the same
+    // files, parsed and highlighted once already. `shown` is when the frame after the mount has
+    // been drawn, which pays for the mount and its style and layout work; `held` is when the files
+    // in view show colored. `styleReads` counts the page's getComputedStyle calls meanwhile, with
+    // the time each took to give its first value.
+    close();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    hosts = [];
+    const original = window.getComputedStyle;
+    const styleReads = { count: 0, ms: 0 };
+    window.getComputedStyle = function (this: Window, ...args: Parameters<typeof getComputedStyle>) {
+      const start = performance.now();
+      const style = original.apply(this, args);
+      void style.overflowY;
+      styleReads.ms += performance.now() - start;
+      styleReads.count += 1;
+      return style;
+    } as typeof getComputedStyle;
+    const reopening = watch();
+    const reopenStart = performance.now();
+    close = review();
+    const mounted = performance.now() - reopenStart;
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    const shown = performance.now() - reopenStart;
+    const read = await reopening.settled(() => visible().length > 0 && visible().every(highlighted), 500, 60_000);
+    window.getComputedStyle = original;
+    result.reopen = { mount: Math.round(mounted), shown: Math.round(shown), ...read, styleReads: { count: styleReads.count, ms: Math.round(styleReads.ms) } };
+  }
   if (flag("scroll")) {
     // The reader pages down through the whole review, four screens every 100 ms.
     const reading = watch();

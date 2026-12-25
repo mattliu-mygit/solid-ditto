@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/dom";
-import { createSignal, onCleanup } from "solid-js";
+import { createSignal, flush, onCleanup, Show } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { DIFF_THEME, diffTheme } from "./diffTheme";
 import type { FileContents } from "@pierre/diffs";
@@ -521,8 +521,11 @@ describe("Diff's lazy drawing", () => {
     // Pierre's header and one row of 20 pixels for each of the hunk's 33 rows in one column: 31 new lines and 2 removed.
     expect(stand.style.height).toBe(`${44 + 33 * 20}px`);
     expect(host()).toBeNull();
+    // The diff watches once the update that mounted it is done.
+    await Promise.resolve();
     // With no scroller around it, the document is the root, whose margin a cross-origin frame keeps.
-    expect(observers[0]!.options).toMatchObject({ root: document, rootMargin: "1500px 0px" });
+    expect(observers[0]!.options).toMatchObject({ rootMargin: "1500px 0px" });
+    expect(observers[0]!.options!.root).toBe(document);
 
     report(false);
     expect(host()).toBeNull();
@@ -535,14 +538,94 @@ describe("Diff's lazy drawing", () => {
     vi.unstubAllGlobals();
   });
 
-  it("watches the nearest scroller with the margin asked for", () => {
+  it("watches the nearest scroller with the margin asked for", async () => {
     const { observers } = stubIntersections();
     render(() => (
-      <div style={{ overflow: "auto", height: "100px" }} data-testid="scroller">
+      <div style={{ "overflow-y": "auto", height: "100px" }} data-testid="scroller">
         <Diff file={longFile()} lazy={{ margin: 200 }} />
       </div>
     ));
-    expect(observers[0]!.options).toMatchObject({ root: screen.getByTestId("scroller"), rootMargin: "200px 0px" });
+    await Promise.resolve();
+    expect(observers[0]!.options).toMatchObject({ rootMargin: "200px 0px" });
+    expect(observers[0]!.options!.root).toBe(screen.getByTestId("scroller"));
+    vi.unstubAllGlobals();
+  });
+
+  it("finds the scroller of diffs mounted together after their mount, reading each ancestor's style once", async () => {
+    const { observers } = stubIntersections();
+    /** Each diff's stand-in height when the first style was read. */
+    let standing: string[] | null = null;
+    const original = window.getComputedStyle.bind(window);
+    const read = vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      standing ??= [...document.querySelectorAll<HTMLElement>(".pt-diff > div")].map((stand) => stand.style.height);
+      return original(element, pseudo);
+    });
+    render(() => (
+      <div style={{ "overflow-y": "auto", height: "100px" }} data-testid="scroller">
+        <section>
+          <div>
+            <Diff file={longFile()} layout="unified" lazy />
+          </div>
+          <div>
+            <Diff file={helperFile()} layout="unified" lazy />
+          </div>
+          <Diff file={longFile()} layout="unified" lazy />
+        </section>
+      </div>
+    ));
+    expect(read).not.toHaveBeenCalled();
+    await Promise.resolve();
+    const elements = read.mock.calls.map(([element]) => element);
+    read.mockRestore();
+    // Every diff stood at its height before any style was read, so the reads made the browser
+    // apply the styles once.
+    expect(standing).toHaveLength(3);
+    expect(standing!.every((height) => /^\d+px$/.test(height))).toBe(true);
+    // Each diff's own element, the div around two of them, the section, and the scroller, once each.
+    expect(elements).toHaveLength(3 + 2 + 1 + 1);
+    expect(new Set(elements).size).toBe(elements.length);
+    expect(observers).toHaveLength(3);
+    for (const observer of observers) expect(observer.options!.root).toBe(screen.getByTestId("scroller"));
+    vi.unstubAllGlobals();
+  });
+
+  it("watches the scroller the page names, or the document for null, reading no style", async () => {
+    const { observers } = stubIntersections();
+    const read = vi.spyOn(window, "getComputedStyle");
+    let named!: HTMLDivElement;
+    render(() => (
+      <div ref={named} style={{ "overflow-y": "auto", height: "100px" }}>
+        <Diff file={longFile()} layout="unified" lazy={{ root: named }} />
+        <Diff file={helperFile()} layout="unified" lazy={{ root: null, margin: 300 }} />
+      </div>
+    ));
+    expect(observers.map((observer) => observer.options?.rootMargin)).toEqual(["1500px 0px", "300px 0px"]);
+    expect(observers[0]!.options!.root).toBe(named);
+    expect(observers[1]!.options!.root).toBe(document);
+    await Promise.resolve();
+    expect(observers).toHaveLength(2);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("doesn't watch a diff gone before its scroller was found", async () => {
+    const { observers } = stubIntersections();
+    const [shown, setShown] = createSignal(true);
+    render(() => (
+      <div style={{ "overflow-y": "auto", height: "100px" }}>
+        <Show when={shown()}>
+          <Diff file={longFile()} layout="unified" lazy />
+        </Show>
+        <Diff file={helperFile()} layout="unified" lazy />
+      </div>
+    ));
+    setShown(false);
+    flush();
+    await Promise.resolve();
+    expect(observers).toHaveLength(1);
+    expect(document.querySelectorAll(".pt-diff")).toHaveLength(1);
+    expect(observers[0]!.targets).toEqual([document.querySelector(".pt-diff > div")]);
     vi.unstubAllGlobals();
   });
 

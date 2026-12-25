@@ -98,7 +98,8 @@ a page that reads only a window of a long chat (eevee-chat's `first_seq` and `ha
 ## Diffs
 
 `<Diff file={file} />` draws one file of `parsePatchFiles(patch)`. For a review of many files, pass
-`lazy` so each file draws as it nears the view, call `warmHighlighter({ paths })` once the page
+`lazy` so each file draws as it nears the view (`lazy={{ root: scroller }}` when the page knows
+its scroller, which spares Diff finding it), call `warmHighlighter({ paths })` once the page
 knows the files, and read the code's structure from `onTokens` rather than `highlightCode` again.
 `configureHighlighter({ engine: "wasm" })` is faster where the page's policy allows
 `'wasm-unsafe-eval'`, and falls back where it doesn't (docs/REFERENCE.md, Core).
