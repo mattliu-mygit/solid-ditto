@@ -1,8 +1,10 @@
-import { FileDiff, type DiffLineAnnotation, type DiffTokenEventBaseProps, type FileContents, type FileDiffMetadata, type FileDiffOptions } from "@pierre/diffs";
+import { type DiffLineAnnotation, type DiffTokenEventBaseProps, type FileContents, type FileDiffMetadata, type FileDiffOptions } from "@pierre/diffs";
 import { createEffect, createMemo, createSignal, Errored, For, onSettled, Show, untrack } from "solid-js";
 import { Portal, type JSX } from "@solidjs/web";
 import { DIFF_THEME, registerDiffTheme } from "./diffTheme";
+import { TokenFileDiff, type DiffTokens, type TokenSource } from "./diffTokens";
 import { excerptFile, type LineRange } from "./excerpt";
+import { diffWorkers, highlighterType } from "./highlight";
 
 /** What Diff draws: a file's old and new contents, or one file of a parsed patch. */
 export type DiffSource =
@@ -105,6 +107,24 @@ interface DiffOptions<T> {
   highlights?: readonly DiffHighlight[];
   /** Called for a click on a word of the code, unless the click ends a text selection. */
   onTokenClick?: (token: DiffToken) => void;
+  /**
+   * Draws the file only once it comes within `margin` pixels (default 1500) of the view of its
+   * scroller, the nearest ancestor that scrolls, or of the window; until then it stands empty, as
+   * tall as the file is likely to be. A `target`, or `lazy` turning false, draws it at
+   * once. Once drawn, it stays drawn. A file that draws above the view, as the reader scrolls
+   * up, keeps what the reader sees in place. Until it draws, its lines aren't on the
+   * page, so a find of the page's own that reads the page's text must search the file's lines
+   * itself and turn `lazy` off to show a match (see `onDraw`).
+   */
+  lazy?: boolean | { margin?: number };
+  /** Called once, when Diff first draws the file: at once without `lazy`. */
+  onDraw?: () => void;
+  /**
+   * Called with the tokens of the lines Diff draws, with their scopes, each time Pierre highlights
+   * the file, for a page that reads the code's structure without highlighting it again with
+   * highlightCode. Pass it from the first draw: Pierre highlights a file once.
+   */
+  onTokens?: (tokens: DiffTokens) => void;
 }
 
 /** The gutter cell of line `line`, in one column or split: the new file's, or the old file's for a deleted file. */
@@ -262,6 +282,62 @@ interface Kept {
   selection: { start: number; end: number; direction: "forward" | "backward" | "none" } | null;
 }
 
+/** What makes Pierre draw the file anew rather than only change its styles. */
+interface Drawing<T> {
+  source: TokenSource;
+  layout: "split" | "unified";
+  annotations: readonly DiffLineAnnotation<T>[];
+  excerpted: boolean;
+  clicks: { marks: boolean; folds: boolean; tokens: boolean };
+}
+
+const sameDrawing = <T,>(a: Drawing<T>, b: Drawing<T>) =>
+  a.layout === b.layout &&
+  a.annotations === b.annotations &&
+  a.excerpted === b.excerpted &&
+  a.clicks.marks === b.clicks.marks &&
+  a.clicks.folds === b.clicks.folds &&
+  a.clicks.tokens === b.clicks.tokens &&
+  ("fileDiff" in a.source && "fileDiff" in b.source
+    ? a.source.fileDiff === b.source.fileDiff
+    : "oldFile" in a.source && "oldFile" in b.source && a.source.oldFile === b.source.oldFile && a.source.newFile === b.source.newFile);
+
+/** How near the view, in pixels, a lazy diff comes before it draws. */
+const LAZY_MARGIN = 1500;
+
+/** Pierre's row height and the height of its file header and of the bar between hunks, for a lazy diff's height until it draws. */
+const ROW = 20;
+const HEADER = 44;
+const BETWEEN_HUNKS = 32;
+
+/** How tall the drawn file is likely to be: Pierre's rows of the layout, its header, and a bar between hunks. */
+function estimatedHeight(source: TokenSource, layout: "split" | "unified"): number {
+  if ("fileDiff" in source) {
+    const file = source.fileDiff;
+    const rows = file.hunks.reduce((sum, hunk) => sum + (layout === "split" ? hunk.splitLineCount : hunk.unifiedLineCount), 0);
+    return HEADER + rows * ROW + Math.max(0, file.hunks.length - 1) * BETWEEN_HUNKS;
+  }
+  // Whole files: Pierre folds unchanged lines, so this guesses high for a small change to a big file.
+  const lines = (contents: string) => contents.split("\n").length;
+  return HEADER + Math.min(lines(source.oldFile.contents), lines(source.newFile.contents), 200) * ROW;
+}
+
+/** The nearest ancestor of element that scrolls up and down, or null for the window. */
+function scrollerOf(element: Element): Element | null {
+  for (let at = element.parentElement; at; at = at.parentElement) {
+    if (/(auto|scroll|overlay)/.test(getComputedStyle(at).overflowY)) return at;
+  }
+  return null;
+}
+
+/**
+ * Whether the browser keeps the reading position in scroller (or the page, for null) itself when
+ * content above it changes height: it supports scroll anchoring, which WebKit before Safari 27
+ * doesn't, and the page hasn't turned it off there.
+ */
+const anchorsScroll = (scroller: Element | null) =>
+  typeof CSS !== "undefined" && CSS.supports("overflow-anchor", "auto") && getComputedStyle(scroller ?? document.documentElement).overflowAnchor !== "none";
+
 /**
  * A file diff drawn by @pierre/diffs, from whole files or from one file of a patch, with comment threads drawn by this component's own Solid
  * tree. Pierre asks for an element per annotation and may ask again, for example when a thread is
@@ -271,15 +347,17 @@ interface Kept {
  * stops every update in the app.
  *
  * Moving an element out of the page takes the focus from it, and WebKit starts code it draws anew
- * at its left edge, so each draw Diff asks for gives back the sideways scroll and a thread's focus
- * and selection once Pierre has drawn. Pierre's own draws (Shiki done loading, a theme change, an
- * expanded hunk) keep each thread's element in place but give back no scroll; WebKit starts them at
- * the left edge too. If that matters, read the scroll as it changes rather than before each draw.
+ * at its left edge, so each draw Diff asks for gives back the sideways scroll, which Diff follows
+ * from the code's scroll events, and a thread's focus and selection once Pierre has drawn. Pierre's
+ * own draws (Shiki done loading, a theme change, an expanded hunk) keep each thread's element in
+ * place but give back no scroll; WebKit starts them at the left edge too. A change of styles alone
+ * (marks, the target, separators, folds, `css`) changes the styles inside Pierre's shadow DOM
+ * without drawing the file again.
  */
 export function Diff<T>(props: DiffProps<T>) {
   registerDiffTheme();
   let wrapper!: HTMLDivElement;
-  let instance: FileDiff<T> | undefined;
+  let instance: TokenFileDiff<T> | undefined;
   /** This diff, as the owner of its ranges in the page's shared highlights. */
   const owner = {};
   const [placed, setPlaced] = createSignal<ReadonlyMap<string, Placed<T>>>(new Map());
@@ -287,11 +365,68 @@ export function Diff<T>(props: DiffProps<T>) {
   const elements = new Map<string, HTMLElement>();
   /** What the draw Diff asked for last should give back, until Pierre has drawn. */
   let kept: Kept | null = null;
+  /**
+   * How far each code column was last scrolled sideways, from its scroll events, so a draw needn't
+   * read it, which makes the browser lay out the page. A split diff's columns scroll together, but
+   * one with less room stops short, so the draw gives back the furthest, as Pierre's own
+   * getCodeScrollLeft reads it.
+   */
+  const scrolled = new Map<Element, number>();
+  /** The shadow root whose scroll events Diff follows. */
+  let watched: ShadowRoot | null = null;
   /** The patch file Pierre draws: the excerpt's lines when there is an excerpt, or null when none of its lines are in the patch. */
   const file = createMemo(() => (props.file && props.excerpt ? excerptFile(props.file, props.excerpt) : props.file ?? null));
   const deleted = () => props.file?.type === "deleted";
   /** The target to scroll to once Pierre has drawn its lines, which may wait for Shiki. */
   let pending: DiffTarget | null = null;
+  /** Whether the lazy diff has come near the view; a diff without lazy draws at once. */
+  const [near, setNear] = createSignal(false);
+  /** Whether Pierre draws the file: once it isn't lazy, has a target, or came near the view, and from then on. */
+  const drawn = createMemo((was: boolean | undefined) => was === true || !props.lazy || !!props.target || near());
+  /** Whether the diff started lazy, and so stands empty, as tall as the file will likely be, until it draws. */
+  const startsLazy = untrack(() => !!props.lazy);
+  /** Whether Pierre's first draw has reached the page, which takes the stand-in height's place. */
+  const [shown, setShown] = createSignal(false);
+  /** The height the lazy diff stands at until it draws, in pixels, or null. */
+  let standing: number | null = null;
+  /** Whether the lazy diff came near the view from above it, as when the reader scrolls up, so drawing it moves what the reader sees. */
+  let cameFromAbove = false;
+
+  /**
+   * Gives a lazy diff its drawn height once Pierre's first draw is on the page. Until here the
+   * wrapper keeps its stand-in height and clips what Pierre draws into it, so the page doesn't
+   * shrink while Shiki loads and nothing moves while Pierre draws. A diff that stood above the view
+   * then moves what the reader sees by how much taller it drew than it stood. The browser's scroll
+   * anchoring makes up for that, but WebKit's does so only if the page is laid out with Pierre's
+   * lines before the height changes, and misplaces the reader by hundreds of pixels otherwise; where
+   * there is no anchoring, as before Safari 27, this scrolls by the difference itself. Either way
+   * the browser lays out Pierre's lines there and then, which costs WebKit a quarter of a second a
+   * file, so only a diff that came near from above the view pays it.
+   */
+  function settleHeight() {
+    if (untrack(shown)) return;
+    const was = standing;
+    standing = null;
+    if (was !== null && cameFromAbove) {
+      const scroller = scrollerOf(wrapper);
+      if (anchorsScroll(scroller)) wrapper.getBoundingClientRect();
+      else {
+        const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+        const above = wrapper.getBoundingClientRect().top + was <= viewTop;
+        stand(null);
+        const grew = above ? wrapper.getBoundingClientRect().height - was : 0;
+        if (grew !== 0) (scroller ?? wrapper.ownerDocument.scrollingElement)?.scrollBy(0, grew);
+      }
+    }
+    stand(null);
+    setShown(true);
+  }
+
+  /** Fixes the wrapper at `height` pixels, clipping what it holds, or with null lets it take its content's height. */
+  function stand(height: number | null) {
+    wrapper.style.height = height === null ? "" : `${height}px`;
+    wrapper.style.overflow = height === null ? "" : "clip";
+  }
 
   /**
    * Scrolls the pending target's first line into view, and with `done` forgets the target. Pierre
@@ -305,13 +440,29 @@ export function Diff<T>(props: DiffProps<T>) {
     cell.scrollIntoView?.({ block: "center" });
   }
 
+  /** Follows the code's sideways scroll in Pierre's shadow root, which its scroll events don't leave. */
+  function watchScroll() {
+    const root = wrapper.querySelector("diffs-container")?.shadowRoot ?? null;
+    if (!root || root === watched) return;
+    watched = root;
+    root.addEventListener(
+      "scroll",
+      (event) => {
+        const target = event.target;
+        if (target instanceof Element && target.matches("code, [data-code]")) scrolled.set(target, target.scrollLeft);
+      },
+      { capture: true, passive: true },
+    );
+  }
+
   /** Reads what a draw may lose. */
   function keep(): Kept {
     const active = wrapper.ownerDocument.activeElement;
     const focused = active instanceof HTMLElement && wrapper.contains(active) ? active : null;
     const field = focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement ? focused : null;
     const selection = field && field.selectionStart !== null && field.selectionEnd !== null ? { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection ?? "none" } : null;
-    return { scrollLeft: instance?.getCodeScrollLeft() ?? 0, focused, selection };
+    for (const column of scrolled.keys()) if (!column.isConnected) scrolled.delete(column);
+    return { scrollLeft: Math.max(0, ...scrolled.values()), focused, selection };
   }
 
   /** Gives back what Pierre's draw lost: the sideways scroll, and a thread's focus while nothing else has it. */
@@ -335,6 +486,7 @@ export function Diff<T>(props: DiffProps<T>) {
     themeType: "dark",
     diffStyle: layout,
     unsafeCSS: css,
+    preferredHighlighter: highlighterType(),
     // Between an excerpt's hunks, the lines left out may hold changes too, so they get a plain
     // separator rather than Pierre's "10 unmodified lines".
     ...(excerpted ? { hunkSeparators: "simple" as const } : {}),
@@ -385,6 +537,8 @@ export function Diff<T>(props: DiffProps<T>) {
     onPostRender: () => {
       for (const [key, element] of elements) if (!element.isConnected) elements.delete(key);
       setPlaced((map) => new Map([...map].filter(([, entry]) => entry.element.isConnected)));
+      watchScroll();
+      settleHeight();
       if (kept) restore(kept);
       kept = null;
       scrollToPending(true);
@@ -392,24 +546,79 @@ export function Diff<T>(props: DiffProps<T>) {
     },
   });
 
+  /** What Pierre last drew, and the styles it has. */
+  let last: { drawing: Drawing<T>; css: string } | null = null;
   // Drive Pierre from an effect, not onSettled: with Shiki loaded, Pierre draws annotations
   // synchronously, and Solid's dev build throws if that happens inside onSettled.
   createEffect(
     () => ({
+      drawn: drawn(),
       // A patch file none of whose lines are in the excerpt draws nothing.
       source: props.file ? (file() ? { fileDiff: file()! } : null) : { oldFile: props.oldFile, newFile: props.newFile },
       layout: props.layout ?? "split",
-      annotations: props.annotations ?? [],
+      annotations: props.annotations ?? NO_ANNOTATIONS,
       css: [markStyles(props.marks?.ranges ?? [], props.target ?? null, deleted()), sectionStyles(file(), props.separators ?? [], props.folds?.ranges ?? [], props.folds?.onClick !== undefined), props.css ?? ""].filter(Boolean).join("\n"),
       excerpted: props.excerpt !== undefined,
       clicks: { marks: props.marks?.onClick !== undefined, folds: props.folds?.onClick !== undefined && props.folds.ranges.length > 0, tokens: props.onTokenClick !== undefined },
+      onTokens: props.onTokens ?? null,
     }),
-    ({ source, layout, annotations, css, excerpted, clicks }) => {
-      if (!source) return;
+    ({ drawn, source, layout, annotations, css, excerpted, clicks, onTokens }) => {
+      if (!source || !drawn) return;
+      const drawing: Drawing<T> = { source, layout, annotations, excerpted, clicks };
+      if (instance && last && sameDrawing(last.drawing, drawing)) {
+        if (last.css === css) return;
+        // Only the styles changed: Pierre takes them without drawing the file again.
+        instance.setOptions(options(layout, css, excerpted, clicks));
+        (instance as unknown as { injectUnsafeCSS(): void }).injectUnsafeCSS();
+        last = { drawing, css };
+        return;
+      }
+      const first = !instance;
       kept = keep();
+      // A diff that hands over its tokens highlights on the main thread, where they are made.
       if (instance) instance.setOptions(options(layout, css, excerpted, clicks));
-      else instance = new FileDiff<T>(options(layout, css, excerpted, clicks));
+      else instance = new TokenFileDiff<T>(options(layout, css, excerpted, clicks), onTokens ? undefined : diffWorkers());
+      instance.setTokenTarget(onTokens, source);
+      last = { drawing, css };
       instance.render({ ...source, lineAnnotations: [...annotations], containerWrapper: wrapper, forceRender: true });
+      if (first) untrack(() => props.onDraw)?.();
+    },
+  );
+
+  // Until it draws, a lazy diff stands as tall as the file will likely be.
+  createEffect(
+    () => (startsLazy && !shown() && (props.file ? file() : props.oldFile) ? estimatedHeight(props.file ? { fileDiff: file()! } : { oldFile: props.oldFile!, newFile: props.newFile! }, props.layout ?? "split") : null),
+    (height) => {
+      standing = height;
+      stand(height);
+    },
+  );
+
+  // A lazy diff watches its wrapper until it comes near the view of its scroller. Without a
+  // scroller the root is the document, not the default (the top window's view), which ignores
+  // rootMargin in a cross-origin frame such as a plugin page's.
+  createEffect(
+    () => !drawn(),
+    (waiting) => {
+      if (!waiting) return;
+      if (typeof IntersectionObserver === "undefined") {
+        setNear(true);
+        return;
+      }
+      const lazy = untrack(() => props.lazy);
+      const margin = typeof lazy === "object" ? (lazy.margin ?? LAZY_MARGIN) : LAZY_MARGIN;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries.find((item) => item.isIntersecting);
+          if (!entry) return;
+          // The root's bounds take in the margin; the view starts `margin` below their top.
+          cameFromAbove = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) + margin;
+          setNear(true);
+        },
+        { root: scrollerOf(wrapper) ?? wrapper.ownerDocument, rootMargin: `${margin}px 0px` },
+      );
+      observer.observe(wrapper);
+      return () => observer.disconnect();
     },
   );
 
@@ -426,8 +635,9 @@ export function Diff<T>(props: DiffProps<T>) {
   }
   createEffect(() => props.highlights, paintHighlights);
 
-  // After the render above, which the same change runs first; a new target changes Diff's styles, so
-  // Pierre draws again, and its onPostRender scrolls once more, after it draws.
+  // After the render above, which the same change runs first. A new target changes only Diff's
+  // styles, so this scrolls now; the target stays pending for Pierre's next draw, such as once
+  // Shiki loads, which empties the file for a moment.
   createEffect(() => props.target, (target) => {
     pending = target ?? null;
     scrollToPending(false);
@@ -460,3 +670,6 @@ export function Diff<T>(props: DiffProps<T>) {
     </div>
   );
 }
+
+/** The annotations of a diff that has none, one array, so a draw with none again matches the last. */
+const NO_ANNOTATIONS: readonly never[] = [];

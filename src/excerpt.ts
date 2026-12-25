@@ -65,18 +65,25 @@ export function excerptFile(file: FileDiffMetadata, ranges: readonly LineRange[]
   const hunks: PatchLine[][] = [];
   for (const hunk of file.hunks) {
     const lines = hunkLines(file, hunk);
+    // The number on this side of the first line at or after each line that has one, read backward once.
+    const after: (number | null)[] = new Array(lines.length);
+    for (let index = lines.length - 1, next: number | null = null; index >= 0; index -= 1) {
+      next = lines[index][key] ?? next;
+      after[index] = next;
+    }
+    let before: number | null = null;
     let run: PatchLine[] = [];
-    lines.forEach((line, index) => {
+    for (const [index, line] of lines.entries()) {
       // A line of the other side has no number on this one: it goes with its neighbors on this side.
-      const keep = line[key] !== null
-        ? near(line[key])
-        : near(lines.slice(index + 1).find((next) => next[key] !== null)?.[key] ?? null) || near(lines.slice(0, index).reverse().find((previous) => previous[key] !== null)?.[key] ?? null);
+      const number = line[key];
+      const keep = number !== null ? near(number) : near(after[index]) || near(before);
+      if (number !== null) before = number;
       if (keep) run.push(line);
       else if (run.length > 0) {
         hunks.push(run);
         run = [];
       }
-    });
+    }
     if (run.length > 0) hunks.push(run);
   }
   if (hunks.length === 0) return null;

@@ -3,7 +3,8 @@ import { createSignal, onCleanup } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { DIFF_THEME, diffTheme } from "./diffTheme";
 import type { FileContents } from "@pierre/diffs";
-import { Diff, diffLineSelector, excerptFile, parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from "./index";
+import { Diff, diffLineSelector, excerptFile, highlightCode, parsePatchFiles, type DiffLineAnnotation, type DiffTokens, type FileDiffMetadata } from "./index";
+import { TokenFileDiff } from "./diffTokens";
 import { axeViolations, render } from "./test/render";
 
 const oldFile: FileContents = { name: "score.go", contents: 'package score\n\n// Pass is the lowest passing score.\nconst Pass = 0.5\n\nfunc Name() string {\n\treturn "old"\n}\n' };
@@ -203,6 +204,26 @@ describe("excerptFile", () => {
     expect(excerpt.deletionLines.join("")).toContain("errTooMany");
   });
 
+  it("keeps removed lines with a range that holds the line before them or the line after them", () => {
+    // New lines 1 to 10, three removed lines, then new lines 11 to 40.
+    const patch = [
+      "diff --git a/a.txt b/a.txt",
+      "--- a/a.txt",
+      "+++ b/a.txt",
+      "@@ -1,43 +1,40 @@",
+      ...Array.from({ length: 10 }, (_, index) => ` line ${index + 1}`),
+      ...Array.from({ length: 3 }, (_, index) => `-gone ${index + 1}`),
+      ...Array.from({ length: 30 }, (_, index) => ` line ${index + 11}`),
+      "",
+    ].join("\n");
+    const file = parsePatchFiles(patch).flatMap((parsed) => parsed.files)[0]!;
+    const removed = (ranges: { start: number; end: number }[]) => excerptFile(file, ranges)!.deletionLines.filter((line) => line.startsWith("gone")).length;
+    // Lines 4 to 10 hold line 10, the line before the removed lines; lines 11 to 17 hold line 11, the one after.
+    expect(removed([{ start: 7, end: 7 }])).toBe(3);
+    expect(removed([{ start: 14, end: 14 }])).toBe(3);
+    expect(removed([{ start: 30, end: 30 }])).toBe(0);
+  });
+
   it("makes one hunk per range far apart, and none for a range outside the patch", () => {
     expect(numbers(excerptFile(longFile(), [{ start: 4, end: 4 }, { start: 25, end: 26 }])!)).toEqual([[1, 7], [22, 8]]);
     expect(excerptFile(longFile(), [{ start: 200, end: 210 }])).toBeNull();
@@ -250,8 +271,7 @@ describe("Diff's excerpts, marks, and target", () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalledWith("25"), { timeout: 10_000 });
     setTarget({ start: 4, end: 4 });
     await waitFor(() => expect(scrolled).toHaveBeenLastCalledWith("4"));
-    // A new target changes the diff's styles, so Pierre draws its lines again, emptying the file for
-    // a moment, which drops a scroll to the line it drew before.
+    // A new target changes only the diff's styles, so the line scrolled to is the one still drawn.
     await waitFor(() => expect(elements.at(-1)?.isConnected).toBe(true));
     // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
     delete Element.prototype.scrollIntoView;
@@ -380,5 +400,195 @@ describe("Diff's css, folds, highlights, and token clicks", () => {
     vi.unstubAllGlobals();
     // @ts-expect-error jsdom has no CSS.highlights; the test put one in for itself.
     delete CSS.highlights;
+  });
+});
+
+/** A stand-in IntersectionObserver that records what each observer watches and reports what the test says. */
+function stubIntersections() {
+  const observers: { callback: IntersectionObserverCallback; options: IntersectionObserverInit | undefined; targets: Element[]; disconnected: boolean }[] = [];
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      entry: (typeof observers)[number];
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        this.entry = { callback, options, targets: [], disconnected: false };
+        observers.push(this.entry);
+      }
+      observe(target: Element) {
+        this.entry.targets.push(target);
+      }
+      disconnect() {
+        this.entry.disconnected = true;
+      }
+      unobserve() {}
+      takeRecords() {
+        return [];
+      }
+    },
+  );
+  /** Reports each live observer's targets as in or out of view. */
+  const report = (isIntersecting: boolean) => {
+    for (const observer of observers.filter((item) => !item.disconnected)) {
+      const entries = observer.targets.map((target) => ({ target, isIntersecting, boundingClientRect: new DOMRect(0, 0, 100, 100), rootBounds: new DOMRect(0, -1500, 100, 3100) }) as unknown as IntersectionObserverEntry);
+      observer.callback(entries, observer as unknown as IntersectionObserver);
+    }
+  };
+  return { observers, report };
+}
+
+describe("Diff's lazy drawing", () => {
+  it("stands empty, as tall as the file will likely be, until the file comes near the view, then draws it once", async () => {
+    const { observers, report } = stubIntersections();
+    const onDraw = vi.fn();
+    const container = render(() => <Diff file={longFile()} layout="unified" lazy onDraw={onDraw} />);
+    const stand = container.querySelector<HTMLElement>(".pt-diff > div")!;
+    // Pierre's header and one row of 20 pixels for each of the hunk's 33 rows in one column: 31 new lines and 2 removed.
+    expect(stand.style.height).toBe(`${44 + 33 * 20}px`);
+    expect(host()).toBeNull();
+    // With no scroller around it, the document is the root, whose margin a cross-origin frame keeps.
+    expect(observers[0]!.options).toMatchObject({ root: document, rootMargin: "1500px 0px" });
+
+    report(false);
+    expect(host()).toBeNull();
+    report(true);
+    await waitFor(() => expect(host()?.shadowRoot?.querySelector('[data-column-number="25"]')).not.toBeNull(), { timeout: 10_000 });
+    expect(stand.querySelector("diffs-container")).toBe(host());
+    await waitFor(() => expect(stand.style.height).toBe(""));
+    expect(observers.every((observer) => observer.disconnected)).toBe(true);
+    expect(onDraw).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it("watches the nearest scroller with the margin asked for", () => {
+    const { observers } = stubIntersections();
+    render(() => (
+      <div style={{ overflow: "auto", height: "100px" }} data-testid="scroller">
+        <Diff file={longFile()} lazy={{ margin: 200 }} />
+      </div>
+    ));
+    expect(observers[0]!.options).toMatchObject({ root: screen.getByTestId("scroller"), rootMargin: "200px 0px" });
+    vi.unstubAllGlobals();
+  });
+
+  it("draws at once for a target or for lazy turning false, out of view", async () => {
+    stubIntersections();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute("data-column-number"));
+    };
+    const [target, setTarget] = createSignal<{ start: number; end: number } | null>(null);
+    const [lazy, setLazy] = createSignal(true);
+    render(() => (
+      <>
+        <Diff file={longFile()} layout="unified" lazy target={target()} />
+        <Diff file={helperFile()} layout="unified" lazy={lazy()} />
+      </>
+    ));
+    expect(document.querySelectorAll("diffs-container")).toHaveLength(0);
+    setTarget({ start: 25, end: 25 });
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith("25"), { timeout: 10_000 });
+    expect(document.querySelectorAll("diffs-container")).toHaveLength(1);
+    setLazy(false);
+    await waitFor(() => expect(document.querySelectorAll("diffs-container")).toHaveLength(2));
+    // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
+    delete Element.prototype.scrollIntoView;
+    vi.unstubAllGlobals();
+  });
+
+  it("draws a diff without lazy at once, with no stand-in height", async () => {
+    const onDraw = vi.fn();
+    const container = render(() => <Diff file={longFile()} onDraw={onDraw} />);
+    expect(container.querySelector<HTMLElement>(".pt-diff > div")!.style.height).toBe("");
+    expect(host()).not.toBeNull();
+    expect(onDraw).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Diff's draws", () => {
+  it("changes only the styles for new marks or css, without drawing the lines again", async () => {
+    const [css, setCss] = createSignal("");
+    render(() => <Diff file={helperFile()} layout="unified" css={css()} />);
+    await waitFor(() => expect(shadow()?.querySelector('[data-line="8"]')).not.toBeNull(), { timeout: 10_000 });
+    const row = shadow()!.querySelector('[data-line="8"]');
+    setCss(`${diffLineSelector(8)}{outline:1px solid red}`);
+    await waitFor(() => expect(cssOf(shadow()!)).toContain("outline:1px solid red"));
+    expect(shadow()!.querySelector('[data-line="8"]')).toBe(row);
+    setCss("");
+    await waitFor(() => expect(cssOf(shadow()!)).not.toContain("outline:1px solid red"));
+    expect(shadow()!.querySelector('[data-line="8"]')).toBe(row);
+  });
+
+  it("gives back the sideways scroll it followed from the code's scroll events, without reading the scroll before a draw", async () => {
+    const read = vi.spyOn(TokenFileDiff.prototype, "getCodeScrollLeft");
+    const set = vi.spyOn(TokenFileDiff.prototype, "setCodeScrollLeft");
+    const [layout, setLayout] = createSignal<"split" | "unified">("split");
+    render(() => <Diff file={helperFile()} layout={layout()} />);
+    await waitFor(() => expect(shadow()?.querySelector("code")).not.toBeNull(), { timeout: 10_000 });
+    setLayout("unified");
+    await waitFor(() => expect(shadow()!.querySelector("[data-unified]")).not.toBeNull());
+    // Nothing scrolled: nothing to give back.
+    expect(set).not.toHaveBeenCalled();
+    const code = shadow()!.querySelector("code")!;
+    code.scrollLeft = 40;
+    code.dispatchEvent(new Event("scroll"));
+    setLayout("split");
+    await waitFor(() => expect(set).toHaveBeenCalledWith(40));
+    // Split, the columns scroll together, and one with less room stops short: the furthest counts.
+    // Pierre keeps the columns together with scrollTo, which jsdom lacks.
+    Element.prototype.scrollTo ??= () => {};
+    const [left, right] = shadow()!.querySelectorAll("code");
+    left!.scrollLeft = 60;
+    left!.dispatchEvent(new Event("scroll"));
+    right!.scrollLeft = 25;
+    right!.dispatchEvent(new Event("scroll"));
+    setLayout("unified");
+    await waitFor(() => expect(set).toHaveBeenLastCalledWith(60));
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    set.mockRestore();
+  });
+});
+
+describe("Diff's onTokens", () => {
+  it("hands over each drawn line's tokens with their scopes, as highlightCode gives them for the hunk's lines", async () => {
+    const onTokens = vi.fn<(tokens: DiffTokens) => void>();
+    render(() => <Diff file={helperFile()} layout="split" onTokens={onTokens} />);
+    await waitFor(() => expect(onTokens).toHaveBeenCalled(), { timeout: 10_000 });
+    const tokens = onTokens.mock.lastCall![0];
+    expect(tokens.language).toBe("go");
+    const file = helperFile();
+    const side = (lines: string[]) => lines.join("").replace(/\n$/, "");
+    const expectedNew = await highlightCode(side(file.additionLines), "go", { scopes: true });
+    const expectedOld = await highlightCode(side(file.deletionLines), "go", { scopes: true });
+    expect([...tokens.new.keys()]).toEqual(Array.from({ length: 12 }, (_, index) => index + 1));
+    expect([...tokens.new.values()]).toEqual(expectedNew);
+    expect([...tokens.old.values()]).toEqual(expectedOld);
+    expect(tokens.new.get(10)!.find((token) => token.content === "limit")!.scopes!.at(-1)).toBe("entity.name.function.go");
+    // The removed line, old line 8, has its own tokens.
+    expect(tokens.old.get(8)!.map((token) => token.content).join("")).toBe('var errTooMany = errors.New("too many")');
+  });
+
+  it("numbers a hunk's lines from where the hunk starts", async () => {
+    const patch = ["diff --git a/score.go b/score.go", "--- a/score.go", "+++ b/score.go", "@@ -3,3 +3,3 @@ package score", " // Pass is the lowest passing score.", "-const Pass = 0.5", "+const Pass = 0.6", " ", ""].join("\n");
+    const onTokens = vi.fn<(tokens: DiffTokens) => void>();
+    render(() => <Diff file={parsePatchFiles(patch).flatMap((parsed) => parsed.files)[0]!} onTokens={onTokens} />);
+    await waitFor(() => expect(onTokens).toHaveBeenCalled(), { timeout: 10_000 });
+    const tokens = onTokens.mock.lastCall![0];
+    expect([...tokens.new].map(([line, words]) => [line, words.map((token) => token.content).join("")])).toEqual([
+      [3, "// Pass is the lowest passing score."],
+      [4, "const Pass = 0.6"],
+      [5, ""],
+    ]);
+    expect(tokens.old.get(4)!.map((token) => token.content).join("")).toBe("const Pass = 0.5");
+  });
+
+  it("hands over the tokens of whole files too, by line number", async () => {
+    const onTokens = vi.fn<(tokens: DiffTokens) => void>();
+    render(() => <Diff oldFile={oldFile} newFile={newFile} onTokens={onTokens} />);
+    await waitFor(() => expect(onTokens).toHaveBeenCalled(), { timeout: 10_000 });
+    const tokens = onTokens.mock.lastCall![0];
+    expect(tokens.new.get(7)!.map((token) => token.content).join("")).toBe('\treturn "new"');
+    expect(tokens.old.get(7)!.map((token) => token.content).join("")).toBe('\treturn "old"');
+    expect(tokens.new.get(7)!.find((token) => token.content === "return")!.scopes).toContain("keyword.control.go");
   });
 });
