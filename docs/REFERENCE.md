@@ -428,13 +428,14 @@ render(() => <App host={connectHost(fake, handlers)} />);
 
 `openUrl`, `openFile`, and `start` handlers see each allowed request; the fake answers once the
 handler settles, with its error when it throws, so a promise that never settles leaves the page
-waiting, as for a test of `ANSWER_TIMEOUT_MS`.
+waiting, as Prompting Time does while it opens or starts; `host.close()` rejects what still waits.
 
 Prompting Time's host imports the same module: the message types (`PageMessage`, `HostMessage`,
 `HostUpdate`, `ActionFailure`, `ActionStage`), `PROTOCOL_VERSION`, the limits (`MAX_CALL_ARGS`,
 `MAX_CALL_ARGS_LENGTH`, `MAX_CALLS_IN_FLIGHT`, `MAX_CALLS_QUEUED`), `readPageMessage`, which it
 runs on every message before it runs anything, `callArgsRefusal` and `confirmFlagsRefusal`, whose
-words the page hears as the call's `error`, and `CallError` to carry what an `error` adds. So both
+words the page hears as the call's `error`, `allowedUrl(url, { title, openUrls })`, which gives the
+URL to open or throws the refusal of one `page.open_urls` doesn't allow, and `CallError` to carry what an `error` adds. So both
 sides read one definition, and the fake host refuses exactly what the real one does. A page that
 keeps its own link or fake host, rather than `connectHost` and `createFakeHost`, checks what the
 host sends with `readHostMessage`, the check `connectHost` runs.

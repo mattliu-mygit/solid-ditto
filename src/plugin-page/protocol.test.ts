@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callArgsRefusal, confirmFlagsRefusal, MAX_CALL_ARGS, MAX_CALL_ARGS_LENGTH, readHostMessage, readPageMessage } from "./protocol";
+import { allowedUrl, callArgsRefusal, confirmFlagsRefusal, MAX_CALL_ARGS, MAX_CALL_ARGS_LENGTH, readHostMessage, readPageMessage } from "./protocol";
 
 describe("page protocol 2", () => {
   it("reads a host message only at version 2 with exactly its type's fields", () => {
@@ -98,5 +98,24 @@ describe("page protocol 2", () => {
     for (const args of [["--print"], ["--expect", "d".repeat(64)], ["--item", `--expect=${"d".repeat(64)}`], ["--print=yes"]]) {
       expect(confirmFlagsRefusal("send", args)).toBe("send asks to confirm first, so Prompting Time adds --print and --expect itself.");
     }
+  });
+
+  it("allows an https URL only of an origin page.open_urls lists exactly, and gives it normalized", () => {
+    const rotom = { title: "Rotom", openUrls: ["https://github.com", "https://example.com:8443"] };
+    expect(allowedUrl("https://github.com/org/repo/pull/7", rotom)).toBe("https://github.com/org/repo/pull/7");
+    expect(allowedUrl("https://GitHub.com/org/a b", rotom)).toBe("https://github.com/org/a%20b");
+    expect(allowedUrl("https://github.com:443/org", rotom)).toBe("https://github.com/org");
+    expect(allowedUrl("https://example.com:8443/x", rotom)).toBe("https://example.com:8443/x");
+    const refusals: [string, string][] = [
+      ["https://gist.github.com/x", "Rotom's manifest does not list https://gist.github.com in page.open_urls, so Prompting Time did not open it."],
+      ["https://example.com/x", "Rotom's manifest does not list https://example.com in page.open_urls, so Prompting Time did not open it."],
+      ["https://github.com.evil.test/x", "Rotom's manifest does not list https://github.com.evil.test in page.open_urls"],
+      ["http://github.com/org", "Prompting Time opens only https URLs, not http: ones."],
+      ["javascript:alert(1)", "Prompting Time opens only https URLs, not javascript: ones."],
+      ["github.com/org", 'Prompting Time opens only a full https URL, and "github.com/org" is not a URL.'],
+      [`/${"a".repeat(300)}`, `Prompting Time opens only a full https URL, and "/${"a".repeat(199)}" is not a URL.`],
+    ];
+    for (const [url, refusal] of refusals) expect(() => allowedUrl(url, rotom), url).toThrow(refusal);
+    expect(() => allowedUrl("https://github.com/org", { title: "Rotom", openUrls: [] })).toThrow("Rotom's manifest does not list https://github.com in page.open_urls");
   });
 });

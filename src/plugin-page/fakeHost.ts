@@ -1,6 +1,6 @@
 import type { ThemeMode } from "../themeMode";
 import type { HostLink } from "./host";
-import { CallError, callArgsRefusal, confirmFlagsRefusal, PROTOCOL_VERSION, readPageMessage, type HostUpdate, type PageMessage } from "./protocol";
+import { allowedUrl, CallError, callArgsRefusal, confirmFlagsRefusal, PROTOCOL_VERSION, readPageMessage, type HostUpdate, type PageMessage } from "./protocol";
 
 export interface FakeHostOptions {
   /** The manifest's actions and what each prints for args. Throw a CallError to refuse as the
@@ -48,19 +48,6 @@ export type FakeHost = HostLink & {
 
 /** The file types Prompting Time opens for a page (OPENABLE_EXTENSIONS in its plugins/page.rs). */
 const OPENABLE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "tif", "tiff", "bmp", "pdf"];
-
-/** text as an https URL whose origin is one of origins, or the refusal in Prompting Time's words. */
-function allowedUrl(text: string, origins: readonly string[], title: string): string {
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    throw new Error(`Prompting Time opens only a full https URL, and ${JSON.stringify(text.slice(0, 200))} is not a URL.`);
-  }
-  if (url.protocol !== "https:") throw new Error(`Prompting Time opens only https URLs, not ${url.protocol} ones.`);
-  if (!origins.includes(url.origin)) throw new Error(`${title}'s manifest does not list ${url.origin} in page.open_urls, so Prompting Time did not open it.`);
-  return url.href;
-}
 
 /** Why Prompting Time opens no file at path for a page whose manifest names folders, in its words,
  * or null when it opens it. The fake has no files, so it resolves `.` and `..` but no symlinks. */
@@ -120,7 +107,7 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
 
   async function openUrl(text: string): Promise<null> {
     // Checked before the call: `options.openUrl?.(…)` would skip the check without a handler.
-    const url = allowedUrl(text, options.openUrls ?? [], title);
+    const url = allowedUrl(text, { title, openUrls: options.openUrls ?? [] });
     await options.openUrl?.(url);
     return null;
   }

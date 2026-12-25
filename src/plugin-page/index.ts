@@ -4,6 +4,7 @@
 // reads (createReader); and a fake host for a page's tests. It holds no
 // plugin's data types.
 export {
+  allowedUrl,
   callArgsRefusal,
   CallError,
   confirmFlagsRefusal,

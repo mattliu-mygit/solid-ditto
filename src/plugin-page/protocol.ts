@@ -11,7 +11,7 @@
 //   call {id, action, args}    Runs one of the manifest's actions with args after its command. An action
 //                              marked confirm runs only after the user confirms it in Prompting Time,
 //                              which adds --print and --expect itself (confirmFlagsRefusal).
-//   open_url {id, url}         Opens an https URL whose origin the manifest's page.open_urls lists.
+//   open_url {id, url}         Opens an https URL whose origin the manifest's page.open_urls lists (allowedUrl).
 //   open_file {id, path}       Opens an image or PDF in a folder of the state folder that page.open_files lists.
 //   start {id}                 Starts the page's own plugin's start command, as the user's Start does.
 // Each of the last four is answered with `result` or `error`, with the message's id as reply_to.
@@ -171,4 +171,23 @@ export function confirmFlagsRefusal(action: string, args: readonly string[]): st
   return args.some((arg) => CONFIRM_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`)))
     ? `${action} asks to confirm first, so Prompting Time adds ${CONFIRM_FLAGS.join(" and ")} itself.`
     : null;
+}
+
+/**
+ * The URL to open for a page's open_url: `text` as an https URL whose origin `plugin.openUrls` (the
+ * manifest's `page.open_urls`) lists exactly, normalized as `URL.href`. Throws an Error with the
+ * refusal, naming `plugin.title`, for anything else: `https://github.com` allows
+ * `https://github.com/org/repo/pull/7` and not `https://gist.github.com/…` or `http://github.com/…`.
+ * Prompting Time's host and createFakeHost both check with it.
+ */
+export function allowedUrl(text: string, plugin: { title: string; openUrls: readonly string[] }): string {
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error(`Prompting Time opens only a full https URL, and ${JSON.stringify(text.slice(0, 200))} is not a URL.`);
+  }
+  if (url.protocol !== "https:") throw new Error(`Prompting Time opens only https URLs, not ${url.protocol} ones.`);
+  if (!plugin.openUrls.includes(url.origin)) throw new Error(`${plugin.title}'s manifest does not list ${url.origin} in page.open_urls, so Prompting Time did not open it.`);
+  return url.href;
 }
