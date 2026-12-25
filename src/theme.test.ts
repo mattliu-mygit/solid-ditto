@@ -59,14 +59,14 @@ describe("theme", () => {
     );
   });
 
-  it("keeps Sigil's light colors, except the muted text and the syntax colors", () => {
+  it("keeps Sigil's light colors, except the muted and subtle text and the syntax colors", () => {
     // A color that has one value in Sigil, such as success or a code color, becomes light-dark() of
     // Sigil's color and the night one; any other color has a light and a dark value.
     const light = (value: string | { light: string }, sigil: string) =>
       typeof value === "object" ? value.light : value.startsWith(`light-dark(${sigil}, `) ? sigil : value;
     const sigilColors = defaultPreset.tokens.colors as unknown as Record<string, string | { light: string }>;
     for (const [name, value] of Object.entries(theme.tokens.colors as Record<string, string | { light: string }>)) {
-      if (name === "text-muted") continue;
+      if (name === "text-muted" || name === "text-subtle") continue;
       const sigil = sigilColors[name];
       const sigilLight = typeof sigil === "object" ? sigil.light : sigil;
       expect([name, light(value, sigilLight)]).toEqual([name, sigilLight]);
@@ -117,6 +117,23 @@ describe("theme", () => {
         ["primary-contrast", "primary-hover"],
       ];
       for (const [text, under] of pairs) expect({ text, under, ok: contrast(color(text), color(under)) >= 4.5 }).toEqual({ text, under, ok: true });
+    });
+
+    // Quiet text, Ditto's and the pages', sits on the background and every surface: cards and code
+    // on the surface, menus and hovered rows on the elevated one, wells and included draft comments
+    // on the sunken one. Muted text also sits on a button's fill and on a hovered button's or a
+    // highlighted menu item's, the darkest fill in light mode and the lightest in dark mode. Each
+    // stays lighter than the text above it, so the hierarchy holds.
+    it(`keeps muted and subtle text at 4.5:1 or more on every surface they sit on in ${mode}`, () => {
+      const surfaces = ["background", "surface", "surface-elevated", "surface-sunken", "code-bg"];
+      const under = { "text-muted": [...surfaces, "secondary", "secondary-hover"], "text-subtle": surfaces };
+      const low = Object.entries(under).flatMap(([text, fills]) =>
+        fills.map((fill) => [text, fill, Math.round(contrast(color(text), color(fill)) * 100) / 100] as const).filter(([, , ratio]) => ratio < 4.5),
+      );
+      expect(low).toEqual([]);
+      const ratio = (text: string) => contrast(color(text), color("background"));
+      expect(ratio("text-secondary")).toBeGreaterThan(ratio("text-muted"));
+      expect(ratio("text-muted")).toBeGreaterThan(ratio("text-subtle"));
     });
 
     it(`keeps the focus ring at 3:1 or more on the background in ${mode}`, () => {

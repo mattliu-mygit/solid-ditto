@@ -435,19 +435,23 @@ host sends with `readHostMessage`, the check `connectHost` runs.
 `styles.css` defines Sigil's `--s-*` variables on the root element (`src/theme/sigil.css`), and
 the core, the chat, and the charts read only those, so your app's own CSS can read them too.
 `theme.ts` builds them from Sigil's `default` preset with Katagami Text and Katagami Mono, a night
-palette for dark mode, darker syntax and muted text colors in light mode, and the charts' palette in
-Sigil's `--s-chart-*` group; `npx vitest run src/theme.test.ts -u` writes the file again after a
-change. The Katagami fonts and their license are in `fonts/`, so pages work offline.
+palette for dark mode, darker syntax, muted, and subtle text colors in light mode, and the charts'
+palette in Sigil's `--s-chart-*` group; `npx vitest run src/theme.test.ts -u` writes the file again
+after a change. The Katagami fonts and their license are in `fonts/`, so pages work offline.
 
 Every color that differs in dark mode is `light-dark()` of its two values, written once. The page's
 `color-scheme` picks the value: light or dark as `data-theme` says on the root element, which
 `applyTheme(mode)` sets (with transitions off while the colors change), or as the system says while
 the root has neither. `data-theme` on any other element makes its subtree light or dark the same
 way; give that element its own `background` and `color`, which would otherwise come from the root.
+`--s-text-muted` keeps 4.5:1 or more on the background, every surface, and a button's fills, hovered
+or not, and `--s-text-subtle` on the background and every surface, in both modes, so small quiet
+text needs no override of its own.
 
 To restyle, set a variable on `:root` or an ancestor, such as `--s-primary`, after `styles.css`. To
-change only its light or its dark value, set it as `light-dark()` of both. In the chat, color
-carries three meanings at most: danger, the primary button, and neutrals; running work brightens
-instead of taking a color. The charts add their series palette and tone words, always with shapes,
+change only its light or its dark value, set it as `light-dark()` of both: a plain value replaces
+both, so a light color set on `:root` shows in dark mode too. In the chat, color carries three
+meanings at most: danger, the primary button, and neutrals; running work brightens instead of
+taking a color. The charts add their series palette and tone words, always with shapes,
 numbers, or words beside them. `src/theme.test.ts` and `src/viz/theme.test.ts` check the contrast
 of the text and marks against what they are drawn on, in both modes.

@@ -97,6 +97,11 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   layout's separate text buttons stayed beside it until `solid-ditto` 0.16.0.
 - 2026-12-23, `solid-ditto` 0.16.0: the composer box is the Composer's only layout. Its `layout`
   prop, the row of text buttons, and `keyHint`, which only that row showed, are gone.
+- 2026-12-25, `solid-ditto` 0.18.1: quiet text reads on every fill it sits on. Muted text was 4.2:1
+  (light) and 4.1:1 (dark) on a hovered button or a highlighted menu item, and Sigil's light subtle
+  text, which pages write counts and metadata in, 2.4:1 on white. Muted text is now 4.5:1 or more
+  on the background, every surface, and both button fills in both modes, and subtle text on the
+  background and every surface, each still lighter than the text above it.
 
 ## Follow the frontier agents
 
@@ -365,8 +370,9 @@ as the core does, so the chat follows the page's one theme and its light and dar
 
 Color has three meanings at most: danger (failed, beside the word "Failed"), accent (the primary
 button), and neutrals. Running work brightens the text instead of taking a color. The theme keeps
-text, muted text, and danger at 4.5:1 or more on the background and the surface
-(`src/theme.test.ts`).
+text and danger at 4.5:1 or more on the background and the surface, muted text on the background,
+every surface, and a button's fills, hovered or not, and subtle text on the background and every
+surface (`src/theme.test.ts`).
 
 ## Behavior rules (from the designing-ux skill)
 

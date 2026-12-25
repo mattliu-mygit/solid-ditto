@@ -16,8 +16,8 @@
   --s-accent-muted: light-dark(oklch(0.9674 0.0013 286.3748 / 0.6), oklch(0.3442 0.007 95.2622 / 0.6));
   --s-text: light-dark(oklch(0.1473 0.0107 285.0074), oklch(0.9502 0.0176 73.0745));
   --s-text-secondary: light-dark(oklch(0.4132 0.0182 285.5764), oklch(0.8041 0.013 75.3456));
-  --s-text-muted: light-dark(oklch(0.53 0.0163 285.9285), oklch(0.7392 0.0108 58.1594));
-  --s-text-subtle: light-dark(oklch(0.735 0.0157 286.0072), oklch(0.683 0.0112 67.6385));
+  --s-text-muted: light-dark(oklch(0.51 0.0163 285.9285), oklch(0.77 0.0108 58.1594));
+  --s-text-subtle: light-dark(oklch(0.535 0.0157 286.0072), oklch(0.683 0.0112 67.6385));
   --s-text-disabled: light-dark(oklch(0.8352 0.011 286.1583), oklch(0.4694 0.0108 78.222));
   --s-text-inverse: light-dark(oklch(0.9851 0 0), oklch(0.1871 0.0043 84.5917));
   --s-border: light-dark(oklch(0.638 0.0207 285.7973), oklch(0.4208 0.007 84.5858));

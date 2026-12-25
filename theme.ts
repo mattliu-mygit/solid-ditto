@@ -1,11 +1,11 @@
 // Ditto's theme, which the core, the chat, and the charts all read: Sigil's `default` preset with
 // these overrides: Katagami Text for all text and Katagami Mono for code; a night palette for dark
 // mode (warm near-neutral grays, body text at 16.0:1 on the background instead of Sigil's 18.9:1,
-// and syntax colors in rose, sage, gold, and peach); syntax colors in light mode darker than
-// Sigil's, for contrast; a card border that names its color; and the charts' palette in Sigil's
-// chart tokens. Light mode keeps Sigil's other colors. Every color that differs in dark mode is
-// light-dark() of its two values, so each is written once. src/theme.test.ts checks that
-// src/theme/sigil.css equals what this produces; `npx vitest run src/theme.test.ts -u` rewrites it.
+// and syntax colors in rose, sage, gold, and peach); muted and subtle text and syntax colors in
+// light mode darker than Sigil's, for contrast; a card border that names its color; and the charts'
+// palette in Sigil's chart tokens. Light mode keeps Sigil's other colors. Every color that differs
+// in dark mode is light-dark() of its two values, so each is written once. src/theme.test.ts checks
+// that src/theme/sigil.css equals what this produces; `npx vitest run src/theme.test.ts -u` rewrites it.
 import { compileToCss, mergePresets, type ColorTokens, type DeepPartial } from "@sigil-ui/tokens";
 import { defaultPreset } from "@sigil-ui/presets";
 
@@ -24,7 +24,9 @@ const night = {
   text: "oklch(0.9502 0.0176 73.0745)", // #f6ede2, 16.0:1 on the background
   "primary-hover": "oklch(0.9813 0.0175 81.3328)", // #fff8ec
   "text-secondary": "oklch(0.8041 0.013 75.3456)", // #c4beb6, 10.1:1
-  "text-muted": "oklch(0.7392 0.0108 58.1594)", // #b0a9a4, 8.0:1
+  // Muted text keeps 4.5:1 on every fill Ditto draws it on, a hovered button's or a highlighted menu
+  // item's included (4.55:1); subtle text on the background and every surface (4.70:1 or more).
+  "text-muted": "oklch(0.77 0.0108 58.1594)", // #bab3ae, 8.9:1
   "text-subtle": "oklch(0.683 0.0112 67.6385)", // #9e9892, 6.5:1
   "text-disabled": "oklch(0.4694 0.0108 78.222)", // #5e5a54
   border: "oklch(0.4208 0.007 84.5858)", // #4f4d49, 2.2:1
@@ -62,10 +64,16 @@ const darkColors: Record<string, string> = {
   highlight: alpha(night.warning, 0.15),
 };
 
-// Sigil's light muted text is 3.4:1 on the background, under the 4.5:1 small text needs, and the
-// chat, the charts, and the controls write hints, metadata, and step lists in it. This one is
-// 5.3:1 on the background and 4.6:1 on the sunken surface, still lighter than the secondary text.
-const lightColors: Record<string, string> = { "text-muted": "oklch(0.53 0.0163 285.9285)" };
+// Sigil's light muted and subtle text are 3.4:1 and 2.4:1 on the background, under the 4.5:1 small
+// text needs, and the chat, the charts, the controls, and pages write hints, metadata, counts, and
+// step lists in them. Muted text here is 5.8:1 on the background and 4.56:1 on the darkest fill it
+// sits on, a hovered button's or a highlighted menu item's; subtle text, a little lighter, 5.2:1 on
+// the background and 4.56:1 on the sunken surface. Both stay lighter than the secondary text, 8.7:1.
+// src/theme.test.ts checks each on every surface.
+const lightColors: Record<string, string> = {
+  "text-muted": "oklch(0.51 0.0163 285.9285)", // #65656f
+  "text-subtle": "oklch(0.535 0.0157 286.0072)", // #6c6c76
+};
 
 // Each color keeps Sigil's light value, except those above, and takes the dark one above. Sigil allows only one value for
 // success, warning, error, and info, so its dark mode had no red, orange, or green of its own; those

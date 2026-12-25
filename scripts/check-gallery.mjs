@@ -290,6 +290,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await ask.waitFor();
     if ((await permissionMenu.getByRole("menuitemradio", { name: /^Auto/ }).getAttribute("aria-checked")) !== "true" || !(await ask.textContent())?.includes("Asks before anything but reads"))
       fail(`${name} ${mode}: the permission chip's menu doesn't check Auto and say what Ask does`);
+    // Highlighted, Ask draws its muted description on the hover fill, which axe checks too.
+    await ask.hover();
+    if ((await ask.getAttribute("data-highlighted")) === null) fail(`${name} ${mode}: hovering Ask in the permission chip's menu doesn't highlight it`);
     const chipViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
     if (chipViolations.length) fail(`${name} ${mode} axe, the permission menu open: ${chipViolations.join("; ")}`);
     await paneShot(idle, permissionMenu, `ditto-side-pane-${name}-${mode}-chip.png`);
@@ -463,16 +466,14 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.goto(`${coreUrl}?theme=${mode}`);
     await page.getByRole("heading", { name: "Diff", exact: true }).waitFor();
     await page.addScriptTag({ content: axeSource });
-    // Known defects, left out until their own fixes: ListRow's meta line is Sigil's light subtle
-    // text (2.4:1 on white), which fails color contrast, and @pierre/diffs's shadow DOM has a
-    // nameless expand button, unfocusable scrolling code, and line numbers under 4.5:1. Dark mode's
-    // colors are checked.
-    const coreViolations = await page.evaluate(async (mode) => {
-      const result = await window.axe.run({ exclude: [["diffs-container"]] }, { rules: { region: { enabled: false }, "color-contrast": { enabled: mode === "dark" } } });
+    // A known defect, left out until its own fix: @pierre/diffs's shadow DOM has a nameless expand
+    // button, unfocusable scrolling code, and line numbers under 4.5:1.
+    const coreViolations = await page.evaluate(async () => {
+      const result = await window.axe.run({ exclude: [["diffs-container"]] }, { rules: { region: { enabled: false } } });
       return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
-    }, mode);
+    });
     if (coreViolations.length) fail(`${name} core ${mode} axe: ${coreViolations.join("; ")}`);
-    else console.log(`ok ${name} core ${mode} axe: no violations${mode === "dark" ? ", color contrast included" : ""}`);
+    else console.log(`ok ${name} core ${mode} axe: no violations, color contrast included`);
   }
   // Tabs move with the arrow keys; a menu opens on click and Esc gives the focus back to its
   // button; the command palette picks with the arrow keys and Enter.
