@@ -121,8 +121,8 @@ function watchPool(pool: WorkerPoolManager) {
     ask(instance, diff);
   };
   // The pool's one initialization, which creating it may already have started, so this gets the
-  // promise it runs rather than wrapping the method.
-  pool.initialize().catch(() => {
+  // promise it runs rather than wrapping the method. A pool that already failed would start again.
+  if (pool.isWorkingPool()) pool.initialize().catch(() => {
     for (const [renderer, owner] of askedWorkers) {
       askedWorkers.delete(renderer);
       owner.rerender();
