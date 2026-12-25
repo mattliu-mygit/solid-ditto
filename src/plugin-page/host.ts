@@ -43,21 +43,17 @@ export interface HostConnection {
   call(action: string, args?: readonly string[]): Promise<unknown>;
   /** Opens an https URL whose origin the manifest's page.open_urls lists. */
   openUrl(url: string): Promise<void>;
-  /** Opens an image or PDF from a folder page.open_files lists; gives up after ANSWER_TIMEOUT_MS. */
+  /** Opens an image or PDF from a folder page.open_files lists. */
   openFile(path: string): Promise<void>;
-  /** Starts the plugin's start command; gives up after ANSWER_TIMEOUT_MS. */
+  /** Starts the plugin's start command. */
   start(): Promise<void>;
   /** Stops listening, and rejects every request still waiting for its answer. */
   close(): void;
 }
 
-/** How long openFile and start wait for an answer: a Prompting Time from before open_file or start
- * drops the message without one. */
-export const ANSWER_TIMEOUT_MS = 5000;
-
 const CLOSED = "The page stopped listening to Prompting Time before the answer came.";
 
-type Waiting = { resolve(json: unknown): void; reject(error: CallError): void; timer?: ReturnType<typeof setTimeout> };
+type Waiting = { resolve(json: unknown): void; reject(error: CallError): void };
 
 /**
  * The page's side of page protocol 2 over link: each request takes the next id and settles with the
@@ -69,31 +65,21 @@ export function connectHost(link: HostLink, on: HostHandlers = {}): HostConnecti
   let lastId = 0;
   let closed = false;
 
-  /** Posts the message build makes with the next id; with gaveUp, rejects with it after ANSWER_TIMEOUT_MS. */
-  function ask(build: (id: number) => PageMessage, gaveUp?: string): Promise<unknown> {
+  /** Posts the message build makes with the next id; settles with the host's answer to it. */
+  function ask(build: (id: number) => PageMessage): Promise<unknown> {
     if (closed) return Promise.reject(new CallError(CLOSED));
     const id = ++lastId;
     return new Promise((resolve, reject) => {
-      const entry: Waiting = { resolve, reject };
-      if (gaveUp !== undefined)
-        entry.timer = setTimeout(() => {
-          waiting.delete(id);
-          reject(new CallError(gaveUp));
-        }, ANSWER_TIMEOUT_MS);
-      waiting.set(id, entry);
+      waiting.set(id, { resolve, reject });
       try {
         link.post(build(id));
       } catch (error) {
         // Such as a message the browser can't copy; the promise rejects with it.
         waiting.delete(id);
-        clearTimeout(entry.timer);
         throw error;
       }
     });
   }
-
-  const unanswered = (type: string) =>
-    `Prompting Time did not answer ${type} in ${ANSWER_TIMEOUT_MS / 1000} s; a Prompting Time from before ${type} drops it without an answer.`;
 
   const stop = link.listen((data) => {
     const message = readHostMessage(data);
@@ -114,7 +100,6 @@ export function connectHost(link: HostLink, on: HostHandlers = {}): HostConnecti
         const entry = message.reply_to === undefined ? undefined : waiting.get(message.reply_to);
         if (!entry) return;
         waiting.delete(message.reply_to!);
-        clearTimeout(entry.timer);
         if (message.type === "result") entry.resolve(message.json);
         else {
           const { version, type, reply_to, message: text, ...failure } = message;
@@ -133,19 +118,16 @@ export function connectHost(link: HostLink, on: HostHandlers = {}): HostConnecti
       await ask((id) => ({ version: PROTOCOL_VERSION, type: "open_url", id, url }));
     },
     openFile: async (path) => {
-      await ask((id) => ({ version: PROTOCOL_VERSION, type: "open_file", id, path }), unanswered("open_file"));
+      await ask((id) => ({ version: PROTOCOL_VERSION, type: "open_file", id, path }));
     },
     start: async () => {
-      await ask((id) => ({ version: PROTOCOL_VERSION, type: "start", id }), unanswered("start"));
+      await ask((id) => ({ version: PROTOCOL_VERSION, type: "start", id }));
     },
     close: () => {
       if (closed) return;
       closed = true;
       stop();
-      for (const entry of waiting.values()) {
-        clearTimeout(entry.timer);
-        entry.reject(new CallError(CLOSED));
-      }
+      for (const entry of waiting.values()) entry.reject(new CallError(CLOSED));
       waiting.clear();
     },
   };

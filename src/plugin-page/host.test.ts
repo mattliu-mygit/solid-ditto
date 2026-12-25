@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ANSWER_TIMEOUT_MS, connectHost, type HostLink } from "./host";
+import { connectHost, type HostLink } from "./host";
 import { CallError } from "./protocol";
 
 /** A link the test drives: what the page posted, and deliver() for what the host sends. */
@@ -119,34 +119,20 @@ describe("connectHost", () => {
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   });
 
-  it("gives up on openFile and start after ANSWER_TIMEOUT_MS, since an older Prompting Time never answers", async () => {
+  it("waits for openFile's and start's answers however long they take, as for a call", async () => {
     vi.useFakeTimers();
     const { link, deliver } = stubLink();
     const host = connectHost(link);
-    const file = expect(host.openFile("/state/runs/1.png")).rejects.toThrow("Prompting Time did not answer open_file in 5 s");
-    const start = expect(host.start()).rejects.toThrow("Prompting Time did not answer start in 5 s");
-    const call = host.call("tasks");
-    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
-    await file;
-    await start;
-    // A late answer goes nowhere; a call has no timeout, since an action may run for minutes.
-    deliver({ version: 2, type: "result", reply_to: 1, json: null });
-    deliver({ version: 2, type: "result", reply_to: 3, json: "done" });
-    await expect(call).resolves.toBe("done");
-  });
-
-  it("settles openFile and start when the answer comes in time", async () => {
-    vi.useFakeTimers();
-    const { link, deliver } = stubLink();
-    const host = connectHost(link);
-    const file = expect(host.openFile("/state/runs/1.png")).resolves.toBeUndefined();
+    const settled: string[] = [];
+    const file = host.openFile("/state/runs/1.png").then(() => settled.push("file"));
     const start = expect(host.start()).rejects.toThrow("Prompting Time did not start Rotom: Missing gh.");
-    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS - 1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(settled).toEqual([]);
     deliver({ version: 2, type: "result", reply_to: 1, json: null });
     deliver({ version: 2, type: "error", reply_to: 2, message: "Prompting Time did not start Rotom: Missing gh." });
-    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
     await file;
     await start;
+    expect(settled).toEqual(["file"]);
   });
 
   it("close stops listening and rejects what still waits, and later requests", async () => {

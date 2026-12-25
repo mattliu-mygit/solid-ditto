@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANSWER_TIMEOUT_MS } from "./host";
 import { CallError, connectHost, createFakeHost, MAX_CALL_ARGS } from "./index";
 
 describe("createFakeHost", () => {
@@ -162,15 +161,18 @@ describe("createFakeHost", () => {
       }),
     );
     let urlOpened = false;
+    let fileSettled = false;
     const url = host.openUrl("https://github.com/org").then(() => (urlOpened = true));
-    const file = expect(host.openFile("/state/runs/1.png")).rejects.toThrow("Prompting Time did not answer open_file");
+    const file = host.openFile("/state/runs/1.png").finally(() => (fileSettled = true));
     await expect(host.start()).rejects.toThrow("Prompting Time did not start Rotom: Missing gh.");
-    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
-    await file;
-    expect(urlOpened).toBe(false);
+    // The page waits for the answer however long the handler takes; only close gives up.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([urlOpened, fileSettled]).toEqual([false, false]);
     finish();
     await url;
     expect(urlOpened).toBe(true);
+    host.close();
+    await expect(file).rejects.toThrow("stopped listening");
     vi.useRealTimers();
   });
 
