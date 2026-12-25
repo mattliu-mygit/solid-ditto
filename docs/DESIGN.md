@@ -194,6 +194,11 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
     (AgentChat's `contextBudgets` and `onContextBudget`) is now drawn empty, named "Context: no
     turn has reported yet", and its popover says so and offers "Compacts at"; the first turn's
     usage fills the same ring. Without them a null context still draws nothing.
+  - An approval's title with a long path and no space to break at, such as "GET
+    repos/acme/app/pulls/12/comments", overflowed its card in a 320-pixel column (Golem measured
+    230 pixels of contents in a 196-pixel card). The approval's title, source, scope, and status,
+    and a question and its options, now wrap anywhere, as the detail already did; check:gallery
+    draws such an approval at 320 pixels.
   - `readableModel` and `shortModel`, which the compact AgentPicker's face names a model with, are
     exported from solid-ditto/chat, so a page names a model as the face does.
   check:gallery checks a Button's icon size, a column with a text field narrowing in Chrome and

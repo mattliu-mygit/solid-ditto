@@ -1116,11 +1116,15 @@
   color: var(--s-text);
 }
 
+/* The title, who asks, and the scope often hold a path or a command with no space to break at,
+   such as "GET repos/acme/app/pulls/12/comments"; they wrap anywhere rather than overflow a
+   narrow column. The detail is .sc-plain, which already does. */
 .sc-approval-header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--s-space-4) var(--s-space-8);
+  overflow-wrap: anywhere;
 }
 
 .sc-approval-title {
@@ -1162,13 +1166,16 @@
 
 .sc-approval-status {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* AgentChat's questions: a choice of options, or a text box, for each */
 
+/* A question and its options may name a path too, and wrap anywhere as the approval's title does. */
 .sc-questions {
   display: grid;
   gap: var(--s-space-12);
+  overflow-wrap: anywhere;
 }
 
 .sc-question {

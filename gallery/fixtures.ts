@@ -265,6 +265,22 @@ export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState; 
     state: chat({}),
   },
   {
+    name: "approval",
+    title: "an approval whose title is a long API path, with no space or hyphen to break at: it wraps inside the 320-pixel column",
+    state: chat({
+      status: "needs_you",
+      items: [
+        ASKED,
+        {
+          ...DU,
+          id: "p-path",
+          title: "GET repos/acme/app/pulls/12/comments/reactions/summary",
+          detail: "gh api repos/acme/app/pulls/12/comments/reactions/summary",
+        },
+      ],
+    }),
+  },
+  {
     name: "long-chip",
     title: "a long permission chip, as Wooper's \"Full, in the review's sandbox\": its words end in \"…\", and the ring, the picker, and Send keep their places",
     state: chat({

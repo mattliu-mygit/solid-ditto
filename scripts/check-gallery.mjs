@@ -549,6 +549,18 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await paneShot(fresh, freshPopover, `ditto-side-pane-${name}-${mode}-new-context.png`);
     await page.keyboard.press("Escape");
     await freshPopover.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${name} ${mode}: Esc didn't close the new chat's context popover`));
+    // An approval whose title is a long path wraps inside the 320-pixel column: the card stays in the
+    // conversation, and its contents are no wider than the card.
+    const approvalPane = theme.locator('[data-side-pane="approval"]');
+    await approvalPane.scrollIntoViewIfNeeded();
+    const card = await approvalPane.evaluate((el) => {
+      const article = el.querySelector(".sc-approval");
+      const box = article.getBoundingClientRect();
+      const column = el.querySelector(".sc-thread, [role='log']").getBoundingClientRect();
+      return { card: Math.round(box.width), contents: article.scrollWidth, past: Math.round(box.right - column.right) };
+    });
+    if (card.contents > card.card + 0.5 || card.past > 0.5) fail(`${name} ${mode}: at 320 pixels the approval with a long path doesn't fit its column (${JSON.stringify(card)})`);
+    await paneShot(approvalPane, null, `ditto-side-pane-${name}-${mode}-approval.png`);
     // The composer's row at 320 and 240 pixels, idle and with a long permission chip, in AgentChat and
     // in a page's own Composer with the exported ContextRing before the picker in toolbarEnd: the
     // chips, the context ring, the picker's button, and Send stay inside the row and off each other,
