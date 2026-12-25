@@ -97,7 +97,7 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   layout's separate text buttons stayed beside it until `solid-ditto` 0.16.0.
 - 2026-12-23, `solid-ditto` 0.16.0: the composer box is the Composer's only layout. Its `layout`
   prop, the row of text buttons, and `keyHint`, which only that row showed, are gone.
-- 2026-12-25, `solid-ditto` 0.18.1: quiet text reads on every fill it sits on. Muted text was 4.2:1
+- 2026-12-24, `solid-ditto` 0.18.1: quiet text reads on every fill it sits on. Muted text was 4.2:1
   (light) and 4.1:1 (dark) on a hovered button or a highlighted menu item, and Sigil's light subtle
   text, which pages write counts and metadata in, 2.4:1 on white. Muted text is now 4.5:1 or more
   on the background, every surface, and both button fills in both modes, and subtle text on the
