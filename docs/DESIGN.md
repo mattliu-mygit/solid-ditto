@@ -141,6 +141,17 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   product with the picker sees the row. `title` is the compact face's tooltip in place of the whole
   name, such as why a pinned AI is the one it is, and the row's group title; the order is
   `auto.detail` while Auto is chosen, else `title`, else the whole name.
+- 2026-12-25, `solid-ditto` 0.19.2: a long chip no longer pushes the composer's ring and picker
+  over it and Send. `toolbarEnd` took the room the toolbar left (flex-basis 0, no minimum), so a
+  chip as long as Wooper's "Full, in the review's sandbox" at 320 pixels left it none, and the
+  ContextRing and the compact picker spilled out of it onto the chip and Send (the idle side pane
+  did too at 220 pixels). `toolbarEnd` is now a grid whose narrowest is its controls' narrowest,
+  the ring's 24 pixels and the compact picker's 4rem, so past that the toolbar gives way: it wraps
+  and the chip's words end in "…". check:gallery draws a side pane with that chip and checks the
+  row at 320 and 240 pixels in Chrome and WebKit. `auto.disabled`, with `disabledReason`, shows
+  Auto and its "Routes by" profiles disabled and calls neither `onChoose` nor `onProfile`, as a
+  disabled AI in `ais`, for a product that can't switch now, such as Prompting Time while a turn's
+  interruption is pending.
 
 ## Follow the frontier agents
 

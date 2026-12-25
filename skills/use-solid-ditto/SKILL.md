@@ -19,7 +19,7 @@ win over this skill:
 ## Install an exact version
 
 ```json
-"dependencies": { "solid-ditto": "0.19.1" }
+"dependencies": { "solid-ditto": "0.19.2" }
 ```
 
 Pin the exact version, no `^`. Peers: `solid-js` and `@solidjs/web` 2.0.1 or later; Solid 2
@@ -27,7 +27,7 @@ publishes almost daily, so pin Solid releases at least 7 days old, and pin `@sol
 `@solidjs/signals` to the same 2.0.x with `overrides` (as Ditto's own `package.json` does). Ditto
 is first-party, so its exact reviewed version may skip a package manager's release-age wait: with
 pnpm's `minimumReleaseAge`, list it in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`
-(`- solid-ditto@0.19.1`) with a comment saying when it turns a week old, and drop the entry then.
+(`- solid-ditto@0.19.2`) with a comment saying when it turns a week old, and drop the entry then.
 Third-party packages, Solid included, wait the full week.
 
 Import the CSS once per page: `import "solid-ditto/styles.css";`.
@@ -180,7 +180,7 @@ commit needs the plugin's eevee-chat at that commit or later.
 
 ## Common mistakes
 
-- `^0.19.1` or `latest`: pin exactly.
+- `^0.19.2` or `latest`: pin exactly.
 - Importing `AgentChat` or the viz from `solid-ditto`: each has its own entry.
 - Raw hex colors or a separate dark stylesheet: use `--s-*` variables.
 - Treating a cancelled confirmation as an error: check `failure.stage === "cancelled"`.
