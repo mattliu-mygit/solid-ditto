@@ -379,6 +379,8 @@ export function Diff<T>(props: DiffProps<T>) {
   const deleted = () => props.file?.type === "deleted";
   /** The target to scroll to once Pierre has drawn its lines, which may wait for Shiki. */
   let pending: DiffTarget | null = null;
+  /** Whether Pierre has a draw Diff asked for still to finish, as while Shiki loads. */
+  let drawPending = false;
   /** Whether the lazy diff has come near the view; a diff without lazy draws at once. */
   const [near, setNear] = createSignal(false);
   /** Whether Pierre draws the file: once it isn't lazy, has a target, or came near the view, and from then on. */
@@ -541,6 +543,7 @@ export function Diff<T>(props: DiffProps<T>) {
       settleHeight();
       if (kept) restore(kept);
       kept = null;
+      drawPending = false;
       scrollToPending(true);
       paintHighlights();
     },
@@ -580,6 +583,7 @@ export function Diff<T>(props: DiffProps<T>) {
       else instance = new TokenFileDiff<T>(options(layout, css, excerpted, clicks), onTokens ? undefined : diffWorkers());
       instance.setTokenTarget(onTokens, source);
       last = { drawing, css };
+      drawPending = true;
       instance.render({ ...source, lineAnnotations: [...annotations], containerWrapper: wrapper, forceRender: true });
       if (first) untrack(() => props.onDraw)?.();
     },
@@ -636,11 +640,12 @@ export function Diff<T>(props: DiffProps<T>) {
   createEffect(() => props.highlights, paintHighlights);
 
   // After the render above, which the same change runs first. A new target changes only Diff's
-  // styles, so this scrolls now; the target stays pending for Pierre's next draw, such as once
-  // Shiki loads, which empties the file for a moment.
+  // styles, so this scrolls now. Only while a draw is still to finish, such as once Shiki loads,
+  // which empties the file for a moment, does the target stay pending for it; otherwise a later
+  // draw, such as for a new comment thread, would scroll back to it.
   createEffect(() => props.target, (target) => {
     pending = target ?? null;
-    scrollToPending(false);
+    scrollToPending(!drawPending);
   });
   onSettled(() => () => {
     instance?.cleanUp();

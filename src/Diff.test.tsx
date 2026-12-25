@@ -277,6 +277,33 @@ describe("Diff's excerpts, marks, and target", () => {
     delete Element.prototype.scrollIntoView;
   });
 
+  it("scrolls to a target set after the file is drawn once, not again when a later draw, such as for a new thread, comes", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute("data-column-number"));
+    };
+    const [target, setTarget] = createSignal<{ start: number; end: number } | null>(null);
+    const [annotations, setAnnotations] = createSignal<DiffLineAnnotation<Thread>[]>([]);
+    render(() => (
+      <Diff
+        file={longFile()}
+        layout="unified"
+        target={target()}
+        annotations={annotations()}
+        annotationKey={(annotation) => annotation.metadata.id}
+        renderAnnotation={(annotation) => <ThreadView annotation={annotation} />}
+      />
+    ));
+    await waitFor(() => expect(host()?.shadowRoot?.querySelector('[data-column-number="25"]')).not.toBeNull(), { timeout: 10_000 });
+    setTarget({ start: 4, end: 4 });
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith("4"));
+    setAnnotations([{ side: "additions", lineNumber: 28, metadata: { id: "t28", text: "Later thread" } }]);
+    await screen.findByRole("checkbox", { name: "Include Later thread" });
+    expect(scrolled).toHaveBeenCalledOnce();
+    // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
+    delete Element.prototype.scrollIntoView;
+  });
+
   it("highlights and scrolls to a removed line of a file the change keeps, for a target that counts old lines", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = function (this: Element) {
