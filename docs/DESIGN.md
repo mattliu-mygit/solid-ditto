@@ -132,6 +132,15 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   - New: `AgentPickerAuto`, `auto`'s type, from solid-ditto/chat.
   - The gallery draws a routing picker, row and compact, and check:gallery opens its menu in Chrome
     and WebKit, inside the window, on Auto and on Devin's whole list.
+- 2026-12-25, `solid-ditto` 0.19.1: AgentPicker can go back to the AI's own model. Once a listed
+  model was chosen, the compact menu had no way back to none, and the row's Model select showed
+  "Default model" only while no listed model was chosen. Both now list "Default" first among the
+  models ("The AI's own default model" under it in the compact menu, under Model before the
+  makers' groups), checked while the choice has no model; choosing it calls `onChoose` with no
+  `model`, keeping `context_budget` and an extra effort and dropping a model's own effort. Every
+  product with the picker sees the row. `title` is the compact face's tooltip in place of the whole
+  name, such as why a pinned AI is the one it is, and the row's group title; the order is
+  `auto.detail` while Auto is chosen, else `title`, else the whole name.
 
 ## Follow the frontier agents
 
