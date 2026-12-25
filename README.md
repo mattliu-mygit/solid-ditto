@@ -210,7 +210,7 @@ npm install
 npm test                          # vitest: behavior, keys, ARIA, axe, theme contrast, theme files
 npm run typecheck
 npm run gallery                   # chat: http://localhost:5190/gallery/index.html, core: /gallery/core.html, viz: /gallery/viz.html
-npm run check:gallery             # axe with color contrast, keyboard paths, in Chrome and WebKit
+npm run check:gallery             # axe with color contrast, keyboard paths, forced colors, in Chrome and WebKit
 npm run build                     # dist/index.js, dist/chat.js, dist/viz.js, dist/plugin-page.js, dist/types
 node scripts/bench.mjs "scenario=diff&lazy=1"   # timings in Chrome and WebKit inside a plugin page's frame and CSP (bench/page.tsx lists the scenarios)
 ```

@@ -164,16 +164,37 @@ const linesOf = (range: LineRange) => Array.from({ length: Math.max(0, range.end
  * Pierre would fix it to the themeType it is given.
  */
 function markStyles(marks: readonly DiffMark[], target: DiffTarget | null, deleted: boolean): string {
-  const rules = [
-    ":host{color-scheme:inherit}",
-    ...marks.flatMap((mark) => [
-      `${linesOf(mark).map((line) => numberCell(line, deleted)).join(",")}{color:var(--s-warning);background-color:color-mix(in oklch,var(--s-warning) 16%,transparent);box-shadow:inset 2px 0 0 var(--s-warning)}`,
+  const rules = [":host{color-scheme:inherit}", FORCED_LINE_SIGNS];
+  for (const mark of marks) {
+    const cells = linesOf(mark).map((line) => numberCell(line, deleted)).join(",");
+    rules.push(
+      `${cells}{color:var(--s-warning);background-color:color-mix(in oklch,var(--s-warning) 16%,transparent);box-shadow:inset 2px 0 0 var(--s-warning)}`,
+      `@media (forced-colors:active){${cells}{border-inline-start:2px solid Highlight}}`,
       `${numberCell(mark.start, deleted)}::before{content:${JSON.stringify(mark.label)};margin-inline-end:auto;padding-inline:4px;font-weight:600}`,
-    ]),
-  ];
-  if (target) rules.push(`${linesOf(target).map((line) => codeRow(line, deleted || target.old === true)).join(",")}{background-color:color-mix(in oklch,var(--s-text) 9%,var(--diffs-bg))}`);
+    );
+  }
+  if (target) {
+    const rows = linesOf(target).map((line) => codeRow(line, deleted || target.old === true)).join(",");
+    rules.push(`${rows}{background-color:color-mix(in oklch,var(--s-text) 9%,var(--diffs-bg))}`, `@media (forced-colors:active){${rows}{outline:1px solid Highlight;outline-offset:-1px}}`);
+  }
   return rules.join("\n");
 }
+
+/**
+ * Forced colors (Windows' contrast themes) draw none of Pierre's backgrounds, so its bars and tints
+ * vanish and an added line looks like a deleted one. There, each changed line starts with "+" or "-"
+ * as Pierre's own `diffIndicators: "classic"` draws them, in the text color; a mark's line numbers
+ * get a border and the target an outline, both in the selection color.
+ */
+const FORCED_LINE_SIGNS = [
+  "@media (forced-colors:active){",
+  // Every line moves over by the sign's width, so changed and unchanged code stay lined up.
+  "[data-line],[data-no-newline]{padding-inline-start:2ch}",
+  ":is([data-line-type=change-addition],[data-line-type=change-deletion]):is([data-line],[data-no-newline])::before{position:absolute;top:0;left:0;display:inline-block;width:1ch;height:1lh;user-select:none}",
+  '[data-line-type=change-addition]:is([data-line],[data-no-newline])::before{content:"+"}',
+  '[data-line-type=change-deletion]:is([data-line],[data-no-newline])::before{content:"-"}',
+  "}",
+].join("");
 
 /**
  * Pierre's row index of each row of a patch file, "<row in one column>,<row in a split diff>", the

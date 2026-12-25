@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
+import { fireEvent, screen, waitFor } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary } from "./ChatHistory";
@@ -47,7 +47,7 @@ function setup(more: Partial<ChatHistoryProps> = {}) {
 }
 
 describe("ChatHistory", () => {
-  it("opens from its clock button: newest first, each with its title, time, AI and model, a dot while running", async () => {
+  it("opens from its clock button: newest first, each with its title, time, AI and model, a dot and words while running", async () => {
     const { trigger, open, options } = setup();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -55,12 +55,13 @@ describe("ChatHistory", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("dialog", { name: "Chat history" })).toBeInTheDocument();
     expect(options().map((option) => option.textContent)).toEqual([
-      "Clean the cargo targets5 min · Devin · Opus Medium",
+      "Clean the cargo targetsRunning · 5 min · Devin · Opus Medium",
       "What fills ~/Library?Open3 h · Claude Code",
       "New chat3 d · Devin · Opus Medium",
     ]);
-    expect(within(options()[0]).getByRole("img", { name: "Running" })).toBeInTheDocument();
-    expect(within(options()[1]).queryByRole("img")).toBeNull();
+    // The dot says nothing the words beside it don't.
+    expect(options()[0].querySelector(".pt-status-dot")).toHaveAttribute("aria-hidden", "true");
+    expect(options()[1].querySelector(".pt-status-dot")).toBeNull();
     expect(await axeViolations()).toEqual([]);
   });
 

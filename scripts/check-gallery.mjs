@@ -64,6 +64,159 @@ const hiddenTextEscapes = (page) =>
     return { grew, view: Boolean(view), unstyled };
   });
 
+/**
+ * What forced colors (Windows' contrast themes) would hide: they draw no backgrounds or shadows, so a
+ * status dot, a selected row's bar, a highlighted menu item, or a Diff's added line drawn only that
+ * way vanishes. Each check flips one state on the page (hides a dot, takes a row's aria-current
+ * away, makes an added line a context line) and fails when the pixels where it shows don't change.
+ * Playwright's emulation sets the media query in both engines, but only Chrome draws in forced
+ * colors; WebKit draws the page's own colors, so there the checks show only that Ditto's rules for
+ * the mode keep each state visible. Chrome sometimes leaves part of a page drawn in its own colors
+ * after the emulation starts, so each page emulates after it loads, and Chrome first checks that a
+ * red square on the page draws nothing.
+ */
+async function checkForcedColors(browser, name) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const missing = [];
+  const frame = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  /** Whether running flip (then flipping back) changes the pixels in what's box, in viewport pixels. */
+  const shows = async (what, box, flip) => {
+    const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.max(1, Math.ceil(box.width)), height: Math.max(1, Math.ceil(box.height)) };
+    // The pixels once two frames in a row draw the same, so a list still opening or a caret's blink
+    // isn't taken for the state's change.
+    const settled = async () => {
+      let last = await page.screenshot({ clip });
+      for (let tries = 0; tries < 10; tries += 1) {
+        await frame();
+        const next = await page.screenshot({ clip });
+        if (next.equals(last)) return next;
+        last = next;
+      }
+      return last;
+    };
+    const before = await settled();
+    await flip(true);
+    const after = await settled();
+    await flip(false);
+    await frame();
+    if (before.equals(after)) missing.push(what);
+  };
+  /** The box of the element sel finds, inside the shadow roots of the hosts shadow finds with shadow, scrolled into view unless still. */
+  const boxOf = (sel, shadow = null, still = false) =>
+    page.evaluate(([sel, shadow, still]) => {
+      const roots = shadow ? [...document.querySelectorAll(shadow)].map((host) => host.shadowRoot) : [document];
+      const el = roots.map((root) => root.querySelector(sel)).find(Boolean);
+      if (!still) el.scrollIntoView({ block: "center" });
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    }, [sel, shadow, still]);
+  /** Sets attr on the element sel finds (maybe in a shadow root) to on's value, then back to off's; null removes it. */
+  const attrFlip = (sel, attr, [on, off], shadow = null) => {
+    let el;
+    return (flipped) =>
+      page.evaluate(([sel, attr, value, shadow, first]) => {
+        const roots = shadow ? [...document.querySelectorAll(shadow)].map((host) => host.shadowRoot) : [document];
+        // The same element both times, though the attribute sel matched it by is gone.
+        if (first) window.__flipped = roots.map((root) => root.querySelector(sel)).find(Boolean);
+        if (value === null) window.__flipped.removeAttribute(attr);
+        else window.__flipped.setAttribute(attr, value);
+      }, [sel, attr, flipped ? on : off, shadow, flipped]);
+  };
+  const load = async (url, ready) => {
+    await page.emulateMedia({ forcedColors: "none" });
+    await page.goto(url);
+    await ready();
+    await page.emulateMedia({ forcedColors: "active" });
+    await frame();
+    if (name !== "chromium") return true;
+    // A red square draws nothing in forced colors; if it draws, Chrome isn't drawing in them.
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div id="forced-probe" style="position:fixed;inset:0 auto auto 0;inline-size:16px;block-size:16px;background:rgb(255,0,0)"></div>'));
+    const probe = await page.screenshot({ clip: { x: 0, y: 0, width: 16, height: 16 } });
+    await page.evaluate(() => document.getElementById("forced-probe").remove());
+    await frame();
+    const blank = await page.screenshot({ clip: { x: 0, y: 0, width: 16, height: 16 } });
+    if (!probe.equals(blank)) fail(`${name} forced colors: Chrome drew ${url} in the page's own colors`);
+    return probe.equals(blank);
+  };
+
+  if (await load(`${coreUrl}?theme=light`, () => page.getByRole("heading", { name: "Diff", exact: true }).waitFor())) {
+    // A status dot of each status, filled, and running work as a ring, unlike them.
+    const dots = [];
+    for (const status of ["error", "attention", "success", "running"]) {
+      const sel = `section[aria-labelledby="status-heading"] .pt-status-dot[data-status="${status}"]`;
+      const box = await boxOf(sel);
+      await shows(`the ${status} StatusDot`, box, (on) => page.evaluate(([sel, on]) => (document.querySelector(sel).style.visibility = on ? "hidden" : ""), [sel, on]));
+      dots.push(await page.screenshot({ clip: box }));
+    }
+    if (dots[3].equals(dots[1])) missing.push("running's StatusDot, unlike attention's");
+    // The selected ListRow's bar, and a current SelectableList row's.
+    const row = await boxOf('.pt-list-row[aria-current="true"]');
+    await shows("the selected ListRow's bar", { ...row, width: 4 }, attrFlip('.pt-list-row[aria-current="true"]', "aria-current", ["false", "true"]));
+    const item = await boxOf(".pt-selectable-row");
+    await shows("a current SelectableList row's bar", { ...item, width: 4 }, attrFlip(".pt-selectable-row", "aria-current", ["true", null]));
+    // A Diff's added and deleted lines, unified, against the same line as context, and each other.
+    await page.getByRole("button", { name: "Unified" }).click();
+    await page.waitForFunction(() => document.querySelector("diffs-container")?.shadowRoot?.querySelector("[data-unified] [data-line-type=change-addition][data-line]"));
+    const signs = [];
+    for (const type of ["change-addition", "change-deletion"]) {
+      const sel = `[data-line-type=${type}][data-line]`;
+      const line = await boxOf(sel, "diffs-container");
+      const sign = { ...line, width: 12 };
+      await shows(`a Diff's ${type} line`, sign, attrFlip(sel, "data-line-type", ["context", type], "diffs-container"));
+      signs.push(await page.screenshot({ clip: sign }));
+    }
+    if (signs[0].equals(signs[1])) missing.push("a Diff's added line, unlike a deleted one");
+    await page.getByRole("button", { name: "Split" }).click();
+    // A mark's line numbers: line 11 of the decorated Diff's mark, against unmarked line 13.
+    const decorated = 'section[aria-labelledby="decorated-heading"] diffs-container';
+    await page.waitForFunction((host) => document.querySelector(host)?.shadowRoot?.querySelector("[data-additions] [data-column-number='13']"), decorated);
+    const plain = await boxOf("[data-additions] [data-column-number='13']", decorated);
+    const marked = await boxOf("[data-additions] [data-column-number='11']", decorated, true);
+    const strip = (box) => page.screenshot({ clip: { x: Math.floor(box.x), y: Math.floor(box.y), width: 3, height: Math.floor(box.height) } });
+    if ((await strip(marked)).equals(await strip(plain))) missing.push("a Diff mark's line numbers");
+    // A highlighted menu item.
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Skip PR" }).hover();
+    await page.waitForFunction(() => document.querySelector(".pt-menu-item[data-highlighted]"));
+    await shows("a highlighted menu item", await boxOf(".pt-menu-item[data-highlighted]"), attrFlip(".pt-menu-item[data-highlighted]", "data-highlighted", [null, ""]));
+    await page.keyboard.press("Escape");
+  }
+
+  if (await load(url, () => page.getByRole("log").first().waitFor())) {
+    // The streaming cursor, the line between a SplitPane's panes, and ChatHistory's active chat.
+    await shows("StreamingText's cursor", await boxOf("[data-sc-cursor]"), attrFlip("[data-sc-cursor]", "data-sc-cursor", [null, ""]));
+    const handle = await boxOf(".sc-split-handle");
+    await shows("SplitPane's line", { ...handle, x: handle.x - 1, width: 3 }, (on) => page.evaluate((on) => (document.querySelector(".sc-split-handle").style.visibility = on ? "hidden" : ""), on));
+    await page.getByRole("button", { name: "Chat history" }).first().click();
+    await page.getByRole("dialog", { name: "Chat history" }).first().waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelector('.sc-history-item[aria-selected="true"]'));
+    await frame();
+    await shows("ChatHistory's active chat", await boxOf('.sc-history-item[aria-selected="true"]', null, true), attrFlip('.sc-history-item[aria-selected="true"]', "aria-selected", ["false", "true"]));
+    await page.keyboard.press("Escape");
+  }
+
+  if (await load(vizUrl, () => page.locator(".dt-heat-cell").first().waitFor())) {
+    // A heatmap cell's color, which is its value, and a picked row's bar.
+    // The cell of the strongest color; one at the median has none.
+    await page.evaluate(() => {
+      const strength = (td) => Number(/(\d+)%/.exec(td.style.backgroundColor)?.[1] ?? 0);
+      [...document.querySelectorAll(".dt-heat td[style]")].reduce((best, td) => (strength(td) > strength(best) ? td : best)).setAttribute("data-colored", "");
+    });
+    await shows("a heatmap cell's color", await boxOf(".dt-heat td[data-colored]"), (on) => page.evaluate((on) => {
+      const td = document.querySelector(".dt-heat td[data-colored]");
+      if (on) (td.dataset.fill = td.style.backgroundColor), (td.style.backgroundColor = "transparent");
+      else td.style.backgroundColor = td.dataset.fill;
+    }, on));
+    const picked = await boxOf('.dt-row[aria-pressed="false"]');
+    await shows("a picked chart row's bar", { ...picked, width: 4 }, attrFlip('.dt-row[aria-pressed="false"]', "aria-pressed", ["true", "false"]));
+  }
+
+  if (missing.length) fail(`${name} forced colors: nothing shows of ${missing.join("; ")}`);
+  else console.log(`ok ${name} forced colors: status dots, selected rows' bars, a Diff's signs and mark, a highlighted menu item and chat, the streaming cursor, SplitPane's line, and a chart's colors and picked row show${name === "chromium" ? "" : " (WebKit draws the page's own colors)"}`);
+  await page.close();
+}
+
 for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   // Chromium through the installed Google Chrome, so the check needs no browser download.
   const browser = await engine.launch(name === "chromium" ? { channel: "chrome" } : {});
@@ -857,6 +1010,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   if (!narrowMode) fail(`${name} viz: a full figure 400 pixels wide didn't draw compact`);
   if (errors.length) fail(`${name} viz compact page errors: ${errors.join("; ")}`);
   else console.log(`ok ${name} viz compact: first rows, Maximize and Esc, narrow figures compact, axe clean`);
+  await checkForcedColors(browser, name);
   await browser.close();
 }
 await server.close();

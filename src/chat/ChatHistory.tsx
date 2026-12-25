@@ -32,7 +32,7 @@ export interface ChatHistoryProps {
   class?: string;
 }
 
-/** Statuses whose chat has a turn going: the list draws them with a dot. */
+/** Statuses whose chat has a turn going: the list draws them with a dot and the words. */
 const ACTIVE: Partial<Record<ChatStatus, { dot: "running" | "attention"; words: string }>> = {
   waiting: { dot: "running", words: "Starting" },
   running: { dot: "running", words: "Running" },
@@ -51,8 +51,8 @@ const px = (value: number | undefined) => (value === undefined ? undefined : `${
 
 /**
  * A clock button for a chat's header that opens the past chats: a search box over a list, newest
- * first, each with its title, how long ago it last spoke, its AI and model, and a dot while a turn
- * runs. The focus stays in the search box: ↑ and ↓ move through the list, Enter opens the chat, and
+ * first, each with its title, how long ago it last spoke, its AI and model, and a dot and words
+ * ("Running", "Waiting for you") while a turn runs. The focus stays in the search box: ↑ and ↓ move through the list, Enter opens the chat, and
  * Esc closes the list and gives the focus back to the button, as does a click outside it. The list
  * is fixed to the window, so a pane that scrolls or clips its content doesn't cut it: under the
  * button, or over it when there is more room above, no taller than the room, with the open chat in
@@ -227,13 +227,15 @@ export function ChatHistory(props: ChatHistoryProps) {
                     onClick={() => pick(chat())}
                   >
                     <span class="sc-history-title">
-                      <Show when={running()}>{(on) => <StatusDot status={on().dot} label={on().words} />}</Show>
+                      <Show when={running()}>{(on) => <StatusDot status={on().dot} />}</Show>
                       <span class="sc-history-name">{title(chat())}</span>
                       <Show when={chat().id === props.current}>
                         <span class="sc-history-current">Open</span>
                       </Show>
                     </span>
                     <span class="sc-history-meta">
+                      {/* The dot's status in words too, so it isn't told by color alone. */}
+                      <Show when={running()}>{(on) => <>{on().words} · </>}</Show>
                       <time datetime={new Date(chat().last_at).toISOString()}>{formatAgo(chat().last_at, now())}</time>
                       {runsOn(chat())}
                     </span>

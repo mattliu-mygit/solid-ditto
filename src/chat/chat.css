@@ -229,6 +229,13 @@
   opacity: 0.45;
 }
 
+/* Forced colors draw no backgrounds, so there the cursor is a border in the text color. */
+@media (forced-colors: active) {
+  .sc-streaming [data-sc-cursor]::after {
+    border-inline-start: 0.45em solid CanvasText;
+  }
+}
+
 /* Steps */
 
 .sc-steps {
@@ -1292,6 +1299,14 @@
   background: var(--s-secondary-hover);
 }
 
+/* Forced colors drop the fill, so the highlighted segment gets an outline in the selection color. */
+@media (forced-colors: active) {
+  .sc-agent-menu-segment[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .sc-agent-menu-segment[data-disabled] {
   color: var(--s-text-disabled);
   cursor: not-allowed;
@@ -1399,6 +1414,14 @@
 /* Muted text is too faint on the active row's background, so the row's small text takes the text color. */
 .sc-history-item[aria-selected="true"] :is(.sc-history-current, .sc-history-meta) {
   color: var(--s-text);
+}
+
+/* Forced colors drop the fill, so the active chat gets an outline in the selection color. */
+@media (forced-colors: active) {
+  .sc-history-item[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .sc-history-title {
@@ -1538,4 +1561,15 @@
 .sc-split-handle:focus-visible {
   outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 2px;
+}
+
+/* Forced colors draw no backgrounds, so the line between the panes and its grip are borders there. */
+@media (forced-colors: active) {
+  .sc-split-handle {
+    border-inline-start: 1px solid CanvasText;
+  }
+
+  .sc-split-handle::after {
+    border: 2px solid CanvasText;
+  }
 }

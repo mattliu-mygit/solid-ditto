@@ -286,6 +286,18 @@
   background: var(--s-error);
 }
 
+/* Forced colors (Windows' contrast themes) draw no backgrounds, so there the dot is a border in the
+   text color: filled for a status, a ring for running work. The words beside it say which status. */
+@media (forced-colors: active) {
+  .pt-status-dot:not([data-status="idle"]) {
+    border: calc(var(--s-space-12) / 4) solid CanvasText;
+  }
+
+  .pt-status-dot[data-status="running"] {
+    border-width: 1px;
+  }
+}
+
 /* ListRow */
 .pt-list-row {
   display: grid;
@@ -317,6 +329,15 @@
 .pt-list-row[aria-current="true"],
 .pt-list-row[aria-selected="true"] {
   box-shadow: inset 3px 0 0 var(--s-primary);
+}
+
+/* Forced colors drop the fill and the bar's shadow; the bar is a border there, in the selection color. */
+@media (forced-colors: active) {
+  .pt-list-row[aria-current="true"],
+  .pt-list-row[aria-selected="true"] {
+    border-inline-start: 3px solid Highlight;
+    padding-inline-start: calc(var(--s-space-8) - 3px);
+  }
 }
 
 .pt-list-row-icon,
@@ -449,6 +470,15 @@
 
 .pt-menu-item[data-highlighted] {
   background: var(--s-secondary-hover);
+}
+
+/* Forced colors drop the fill, so the highlighted item gets an outline in the selection color. A
+   Highlight fill would put the text on the backplate Chrome draws behind it, in Canvas. */
+@media (forced-colors: active) {
+  .pt-menu-item[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .pt-menu-item[data-disabled] {
@@ -829,6 +859,13 @@
   background: var(--s-secondary-hover);
 }
 
+@media (forced-colors: active) {
+  .pt-palette-option[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .pt-palette-option[aria-disabled="true"] {
   color: var(--s-text-disabled);
   cursor: not-allowed;
@@ -925,6 +962,13 @@
 
 .pt-selectable-row[aria-current="true"] {
   box-shadow: inset 3px 0 0 var(--s-primary);
+}
+
+@media (forced-colors: active) {
+  .pt-selectable-row[aria-current="true"] {
+    border-inline-start: 3px solid Highlight;
+    padding-inline-start: calc(var(--s-space-12) - 3px);
+  }
 }
 
 .pt-selectable-content {

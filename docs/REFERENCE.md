@@ -260,7 +260,8 @@ tooltip. An icon alone, such as ＋, needs `label`.
 
 **`ChatHistory`** is a clock button for the header that opens the past chats over the page: a
 search box over a list, newest first by `last_at`, each with its title ("New chat" while it has none), how
-long ago it last spoke, its AI and model, and a dot while a turn runs. The AI reads as `ais` names
+long ago it last spoke, its AI and model, and, while a turn runs, a dot and its words ("Running ·
+5 min · Devin", "Waiting for you · 1 d · Codex"), so the status isn't told by color alone. The AI reads as `ais` names
 it, or "Claude Code", "Codex", or "Devin", each only when the chat names one; the model as `modelLabel(ai, model)` returns, or its id
 in words ("claude-opus-5-5-medium" reads "Claude Opus 5.5 Medium"). The focus stays in the search
 box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each opening starts with the
@@ -465,3 +466,17 @@ meanings at most: danger, the primary button, and neutrals; running work brighte
 taking a color. The charts add their series palette and tone words, always with shapes,
 numbers, or words beside them. `src/theme.test.ts` and `src/viz/theme.test.ts` check the contrast
 of the text and marks against what they are drawn on, in both modes.
+
+**Forced colors.** Windows' contrast themes (`forced-colors: active`) draw no backgrounds or
+shadows, so Ditto draws what those carried another way there: a StatusDot as a border in the text
+color, filled for a status and a ring for running work; a selected ListRow's or current
+SelectableList row's bar, and a picked chart row's, as a border in `Highlight`; a highlighted menu
+item, ChatHistory's active chat, and a picked heatmap cell or tile with a `Highlight` outline; a
+Diff's changed lines with a `+` or `-` before them, and a mark's line numbers with a border; the
+streaming cursor and SplitPane's line as borders. A heatmap's cells and an outcome bar's parts keep
+their own colors (`forced-color-adjust: none`), which are the data. Your own state drawn only as a
+background or a shadow needs the same: in `@media (forced-colors: active)`, a border or outline in a
+system color (`CanvasText`, `Highlight`). A `Highlight` fill under text doesn't work in Chrome, which
+draws a Canvas backplate behind the text. `npm run check:gallery` checks each of these in Chrome's
+forced colors; WebKit applies the media query but draws the page's own colors. `prefers-contrast:
+more` changes nothing: muted text already keeps 4.5:1.

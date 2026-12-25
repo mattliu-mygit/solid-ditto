@@ -150,7 +150,10 @@ it breaks dark mode and the contrast tests' guarantees. Use `--s-text`, `--s-tex
 Restyle by setting a variable on `:root` or an ancestor after `styles.css`, as `light-dark()` of
 both values; a plain value replaces both, so a light color shows in dark mode too. Muted and subtle
 text already keep 4.5:1 on every surface, so don't override them for contrast. In the chat, color carries at most three meanings: danger, the primary button, and
-neutrals; running work brightens instead of taking a color.
+neutrals; running work brightens instead of taking a color. A state the page draws only as a background or a
+shadow (a selected row's fill, a colored dot) vanishes in Windows' contrast themes: give it a
+border or outline in a system color (`CanvasText`, `Highlight`) inside `@media (forced-colors:
+active)`, as Ditto's own components do.
 
 ## Taking a new version
 

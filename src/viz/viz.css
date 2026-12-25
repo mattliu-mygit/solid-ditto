@@ -1323,8 +1323,32 @@
   background: var(--s-chart-fill-success);
 }
 
+/* Forced colors (Windows' contrast themes) draw no backgrounds or shadows. A picked row's bar is a
+   border there, and a picked cell or tile an outline, in the selection color. A heatmap's cells and
+   an outcome bar's parts keep their colors, which are the data; their text was chosen to read on them. */
 @media (forced-colors: active) {
   .dt-tile {
     border-color: CanvasText;
+  }
+
+  .dt-row[aria-pressed="true"],
+  .dt-legend-item[aria-pressed="true"],
+  .dt-outcome-row[aria-pressed="true"] {
+    border-inline-start: 3px solid Highlight;
+    padding-inline-start: calc(var(--s-space-4) - 3px);
+  }
+
+  .dt-heat-row[aria-pressed="true"],
+  .dt-heat-cell[aria-pressed="true"],
+  .dt-tile[aria-current="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .dt-heat td,
+  .dt-heat-swatch,
+  .dt-outcome-part,
+  .dt-outcome-swatch {
+    forced-color-adjust: none;
   }
 }

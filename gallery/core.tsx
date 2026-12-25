@@ -512,13 +512,14 @@ function DecoratedDiff(props: { layout: "split" | "unified" }) {
     ].join("\n");
   return (
     <section class="gallery-section" aria-labelledby="decorated-heading">
-      <h2 id="decorated-heading">Diff with folds and highlights</h2>
+      <h2 id="decorated-heading">Diff with folds, a mark, and highlights</h2>
       <p class="gallery-note">Click the imports' first line to {folded() ? "unfold" : "fold"} them; click cacheKey to {picked() ? "clear" : "underline"} it.</p>
       <Diff
         file={file!}
         layout={props.layout}
         folds={{ ranges: [{ start: 1, end: 4, label: folded() ? "▸ 3 more lines · Imports" : "▾ Fold", open: !folded() }], onClick: () => setFolded((now) => !now) }}
         highlights={picked() ? names : []}
+        marks={{ ranges: [{ id: "load", start: 10, end: 12, label: "1" }] }}
         onTokenClick={(token: DiffToken) => {
           if (token.text.includes("cacheKey")) setPicked((now) => !now);
         }}
