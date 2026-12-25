@@ -300,6 +300,17 @@ describe("AgentChat", () => {
     expect(onContextBudget).toHaveBeenCalledExactlyOnceWith(200_000);
   });
 
+  it("draws an empty ring before any turn reports when it offers contextBudgets, Compacts at already in its popover", async () => {
+    const onContextBudget = vi.fn();
+    setup(chat([]), { contextBudgets: [200_000, 500_000], contextDefaultBudget: 500_000, onContextBudget });
+    fireEvent.click(screen.getByRole("button", { name: "Context: no turn has reported yet" }));
+    const popover = await screen.findByRole("dialog", { name: "Context" });
+    expect(popover).toHaveTextContent("No turn has reported its context yet.");
+    fireEvent.click(within(popover).getByRole("radio", { name: "200k" }));
+    expect(onContextBudget).toHaveBeenCalledExactlyOnceWith(200_000);
+    expect(within(popover).getByRole("radio", { name: "Default (500k)" })).toBeInTheDocument();
+  });
+
   it("puts a message back in the composer when its send fails, before anything typed since", async () => {
     const { actions, box, type } = setup(chat([USER]));
     let fail!: (error: Error) => void;

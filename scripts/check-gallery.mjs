@@ -535,11 +535,25 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await running.getByRole("textbox", { name: "Message", exact: true }).fill("Skip ~/Library");
     if ((await buttons()).join() !== "Steer,Stop") fail(`${name} ${mode}: with text, the running chat doesn't show Steer beside Stop (${await buttons()})`);
     await paneShot(running, null, `ditto-side-pane-${name}-${mode}-running.png`);
+    // A new chat's ring, before any turn reports: empty, and its popover offers Compacts at already.
+    const fresh = theme.locator('[data-side-pane="new"]');
+    await fresh.scrollIntoViewIfNeeded();
+    await fresh.getByRole("button", { name: "Context: no turn has reported yet" }).click();
+    const freshPopover = fresh.getByRole("dialog", { name: "Context" });
+    await freshPopover.waitFor();
+    const freshText = await freshPopover.textContent();
+    if (!freshText.includes("No turn has reported its context yet.") || !freshText.includes("Default (500k)") || (await freshPopover.getByRole("radio").count()) !== 6)
+      fail(`${name} ${mode}: the new chat's empty ring doesn't say no turn has reported and offer Default (500k) and Devin's 5 sizes (${freshText})`);
+    const freshViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="new"]`);
+    if (freshViolations.length) fail(`${name} ${mode} axe, the new chat's context popover open: ${freshViolations.join("; ")}`);
+    await paneShot(fresh, freshPopover, `ditto-side-pane-${name}-${mode}-new-context.png`);
+    await page.keyboard.press("Escape");
+    await freshPopover.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${name} ${mode}: Esc didn't close the new chat's context popover`));
     // The composer's row at 320 and 240 pixels, idle and with a long permission chip, in AgentChat and
     // in a page's own Composer with the exported ContextRing before the picker in toolbarEnd: the
     // chips, the context ring, the picker's button, and Send stay inside the row and off each other,
     // the long chip's words ending in "…" rather than pushing the ring and the picker over it and Send.
-    for (const pane of ["idle", "long-chip", "composer-ring"]) {
+    for (const pane of ["idle", "new", "long-chip", "composer-ring"]) {
       const side = theme.locator(`[data-side-pane="${pane}"]`);
       await side.scrollIntoViewIfNeeded();
       for (const width of [320, 240]) {
@@ -563,7 +577,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
           el.style.inlineSize = "";
           return result;
         }, width);
-        if (fit.problems.length || fit.modelWidth < 48 || fit.modelToSend > 12 || (pane !== "idle" && !fit.chipCut) || !fit.ring)
+        if (fit.problems.length || fit.modelWidth < 48 || fit.modelToSend > 12 || (!["idle", "new"].includes(pane) && !fit.chipCut) || !fit.ring)
           fail(`${name} ${mode}: the ${pane} composer's row at ${width} pixels doesn't keep the context ring, its controls inside it and off each other, the picker's words beside Send, and a long chip's words cut short (${JSON.stringify(fit)})`);
       }
     }

@@ -72,7 +72,7 @@ describe("ContextRing", () => {
     expect(filled()).toBe("100 100");
   });
 
-  it("hides only while context is null: empty right after a compaction or with no limit known", () => {
+  it("without budgets, hides while context is null: empty right after a compaction or with no limit known", () => {
     const { ring, filled, set } = setup(null);
     expect(ring()).toBeNull();
     set(context({ used: 0, window: 1_000_000, compacts_at: 500_000 }));
@@ -137,6 +137,28 @@ describe("ContextRing", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it("before any turn reports, with budgets and onBudget, draws an empty ring whose popover offers Compacts at", async () => {
+    const { ring, filled, open, onBudget, set } = setup(null, { budgets: [200_000, 500_000], defaultBudget: 500_000 });
+    expect(screen.getByRole("button", { name: "Context: no turn has reported yet" })).toHaveAttribute("title", "No turn has reported its context yet");
+    expect(filled()).toBe("0 100");
+    expect(ring()).not.toHaveAttribute("data-level");
+    const popover = await open();
+    expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["No turn has reported its context yet."]);
+    expect(popover.querySelector(".sc-context-bar")).toBeNull();
+    expect(legend()).toEqual([]);
+    const sizes = within(within(popover).getByRole("group", { name: "Compacts at" }));
+    expect(sizes.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["Default (500k)", "200k", "500k"]);
+    expect(sizes.getByRole("radio", { name: "Default (500k)" })).toBeChecked();
+    fireEvent.click(sizes.getByRole("radio", { name: "200k" }));
+    expect(onBudget).toHaveBeenLastCalledWith(200_000);
+    expect(await axeViolations()).toEqual([]);
+    // The first turn's usage fills the same ring, the popover still open.
+    set(context({ used: 46_000, window: 1_000_000, compacts_at: 200_000 }));
+    expect(screen.getByRole("button", { name: "Context: 46k of 200k tokens before it compacts" })).toBe(ring());
+    expect(filled()).toBe("23 100");
+    expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["46k of 200k before it compacts · window 1M"]);
+  });
+
   it("names Default's size when defaultBudget says it", async () => {
     const { open, onBudget } = setup(context({ used: 100_000, window: 1_000_000, compacts_at: 200_000 }), { budgets: [200_000, 500_000], budget: 200_000, defaultBudget: 500_000 });
     const sizes = within(within(await open()).getByRole("group", { name: "Compacts at" }));
@@ -181,10 +203,10 @@ describe("ContextRing from solid-ditto/chat, in a page's own Composer", () => {
     expect(onBudget).toHaveBeenLastCalledWith(undefined);
   });
 
-  it("draws nothing while the context is null", () => {
+  it("draws an empty ring while the context is null, its Compacts at already there", () => {
     const { setContext } = page(null);
-    expect(document.querySelector(".sc-context-root")).toBeNull();
-    expect(screen.getByRole("button", { name: "Agent" })).toBeInTheDocument();
+    const end = document.querySelector<HTMLElement>(".sc-composer-toolbar-end")!;
+    expect(within(end).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Context: no turn has reported yet", "Agent"]);
     setContext(context({ used: 0, window: 1_000_000, compacts_at: null }));
     flush();
     expect(screen.getByRole("button", { name: "Context: 0 of 1M tokens" })).toBeInTheDocument();

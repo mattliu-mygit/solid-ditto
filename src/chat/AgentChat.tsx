@@ -75,11 +75,12 @@ export interface AgentChatProps {
   placeholder?: string;
   /** Controls on the left of the composer's bottom row, such as ComposerChips for how the agent runs. */
   composerToolbar?: JSX.Element;
-  /** Controls on the right of the composer's bottom row, just before the send button, such as `<AgentPicker variant="compact" …/>`. AgentChat puts a ContextRing from `state.context` before them. */
+  /** Controls on the right of the composer's bottom row, just before the send button, such as `<AgentPicker variant="compact" …/>`. AgentChat puts a ContextRing from `state.context` before them, empty while it is null when `contextBudgets` and `onContextBudget` are given. */
   composerToolbarEnd?: JSX.Element;
   /**
    * The sizes, in tokens, the ContextRing's popover offers under "Compacts at", such as
-   * `CONTEXT_BUDGETS[choice.ai]`; shown with `onContextBudget`. Pass these here rather than
+   * `CONTEXT_BUDGETS[choice.ai]`; shown with `onContextBudget`. With both, the ring is drawn empty
+   * before any turn reports the context, so a new chat can set it. Pass these here rather than
    * AgentPicker's `budgets`, so the size sits with the context it limits.
    */
   contextBudgets?: readonly number[];
@@ -452,7 +453,7 @@ function Conversation(props: AgentChatProps) {
       placeholder={props.placeholder}
       toolbar={props.composerToolbar}
       toolbarEnd={
-        props.state.context || props.composerToolbarEnd ? (
+        props.state.context || props.composerToolbarEnd || (props.contextBudgets && props.onContextBudget) ? (
           <>
             <ContextRing
               context={props.state.context}

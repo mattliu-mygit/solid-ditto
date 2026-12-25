@@ -6,7 +6,11 @@ import type { ContextTokens, Tokens } from "./agentChat.gen";
 import { budgetSizes, formatTokens } from "./names";
 
 export interface ContextRingProps {
-  /** How full the session's context is; null hides the ring. */
+  /**
+   * How full the session's context is; null before any turn has reported it. Null hides the ring,
+   * but with `budgets` and `onBudget` the ring is drawn empty, so "Compacts at" can be set before
+   * the first turn.
+   */
   context: ContextTokens | null | undefined;
   /**
    * The sizes, in tokens, the popover offers under "Compacts at", after "Default", such as
@@ -35,6 +39,9 @@ const WARNED = 0.9;
  */
 const OUTLINE = { r: 7, width: 1.25 };
 const WEDGE = 2.75;
+
+/** The ring's tooltip, and its name after "Context: ", while no turn has reported the context. */
+const NO_TURN = "No turn has reported its context yet";
 
 /** "312k of 500k tokens before it compacts", "312k of 1M tokens", or "312k tokens" with no limit known. */
 function ringWords(context: ContextTokens) {
@@ -92,8 +99,10 @@ function barParts(context: ContextTokens) {
  * before it compacts" that opens a popover upward: the same in words with the window; a bar of the
  * context used, the room left before it compacts, and the rest of the window, with a key naming
  * each and its tokens; the last turn's tokens and the chat's when known; and, with `budgets` and
- * `onBudget`, a "Compacts at" choice. Hidden only while `context` is null; right after a
- * compaction, `used` 0, it is an empty circle.
+ * `onBudget`, a "Compacts at" choice. While `context` is null, before any turn has reported it,
+ * it is hidden, or, with `budgets` and `onBudget`, an empty circle named "Context: no turn has
+ * reported yet" whose popover says so and offers "Compacts at". Right after a compaction, `used`
+ * 0, it is an empty circle too.
  */
 export function ContextRing(props: ContextRingProps) {
   const id = createUniqueId();
@@ -106,87 +115,92 @@ export function ContextRing(props: ContextRingProps) {
   };
   const sizes = () => (props.budgets && props.onBudget ? budgetSizes(props.budgets, props.budget) : undefined);
   return (
-    <Show when={props.context}>
-      {(context) => (
-        <span class="sc-context-root">
-          <button
-            ref={spread(() => api().getTriggerProps())}
-            type="button"
-            class="sc-context-ring"
-            aria-label={`Context: ${ringWords(context())}`}
-            title={ringWords(context())}
-            data-level={fraction() >= WARNED ? "warning" : fraction() >= NOTICED ? "noticed" : undefined}
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <circle class="sc-context-ring-track" cx="8" cy="8" r={OUTLINE.r} stroke-width={OUTLINE.width} />
-              {/* pathLength 100 makes the dash's length the percent filled; it starts at 12 o'clock. */}
-              <circle
-                class="sc-context-ring-fill"
-                cx="8"
-                cy="8"
-                r={WEDGE}
-                stroke-width={2 * WEDGE}
-                pathLength="100"
-                stroke-dasharray={`${fraction() * 100} 100`}
-                transform="rotate(-90 8 8)"
-              />
-            </svg>
-          </button>
-          {/* Beside the button rather than in a portal, so it keeps the theme of the page part around it;
-              fixed to the window, so a pane that scrolls or clips doesn't cut it. */}
-          <div ref={spread(() => api().getPositionerProps())} class="pt-menu-positioner">
-            <div ref={spread(() => api().getContentProps())} class="sc-context-popover">
-              <div ref={spread(() => api().getTitleProps())} class="sc-context-title">
-                Context
-              </div>
-              <p class="sc-context-summary">{summaryWords(context())}</p>
-              <div class="sc-context-bar" aria-hidden="true">
-                <span class="sc-context-bar-used" style={{ "inline-size": `${barParts(context()).used}%` }} />
-                <span class="sc-context-bar-left" style={{ "inline-size": `${barParts(context()).left}%` }} />
-                <span class="sc-context-bar-rest" style={{ "inline-size": `${barParts(context()).rest}%` }} />
-              </div>
-              <Show when={legendParts(context()).length}>
-                <ul class="sc-context-legend">
-                  <For each={legendParts(context())}>
-                    {(entry) => (
-                      <li>
-                        <i class={`sc-context-swatch sc-context-bar-${entry.part}`} aria-hidden="true" />
-                        {entry.words} <span class="sc-context-legend-tokens">{formatTokens(entry.tokens)}</span>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-              {/* Until a turn says its usage, last_turn is null and turns_total all zeros, so neither shows. */}
-              <Show when={context().last_turn}>
-                {(turn) => (
-                  <>
-                    <p class="sc-context-turn">Last turn: {turnWords(turn())}</p>
-                    <p class="sc-context-turn">This chat: {turnWords(context().turns_total)}</p>
-                  </>
-                )}
-              </Show>
-              <Show when={sizes()}>
-                {(shown) => (
-                  <fieldset class="sc-context-budgets">
-                    <legend class="sc-context-budgets-label">Compacts at</legend>
-                    <div class="sc-context-segments">
-                      <For each={[undefined, ...shown()]}>
-                        {(size) => (
-                          <label class="sc-context-segment">
-                            <input type="radio" class="sc-visually-hidden" name={`${id}-budget`} checked={size === props.budget} onChange={() => props.onBudget?.(size)} />
-                            {size === undefined ? (props.defaultBudget ? `Default (${formatTokens(props.defaultBudget)})` : "Default") : formatTokens(size)}
-                          </label>
+    // Kept while the context arrives, so the first turn's usage fills the same ring, its popover open.
+    <Show when={props.context || sizes()}>
+      <span class="sc-context-root">
+        <button
+          ref={spread(() => api().getTriggerProps())}
+          type="button"
+          class="sc-context-ring"
+          aria-label={props.context ? `Context: ${ringWords(props.context)}` : "Context: no turn has reported yet"}
+          title={props.context ? ringWords(props.context) : NO_TURN}
+          data-level={fraction() >= WARNED ? "warning" : fraction() >= NOTICED ? "noticed" : undefined}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <circle class="sc-context-ring-track" cx="8" cy="8" r={OUTLINE.r} stroke-width={OUTLINE.width} />
+            {/* pathLength 100 makes the dash's length the percent filled; it starts at 12 o'clock. */}
+            <circle
+              class="sc-context-ring-fill"
+              cx="8"
+              cy="8"
+              r={WEDGE}
+              stroke-width={2 * WEDGE}
+              pathLength="100"
+              stroke-dasharray={`${fraction() * 100} 100`}
+              transform="rotate(-90 8 8)"
+            />
+          </svg>
+        </button>
+        {/* Beside the button rather than in a portal, so it keeps the theme of the page part around it;
+            fixed to the window, so a pane that scrolls or clips doesn't cut it. */}
+        <div ref={spread(() => api().getPositionerProps())} class="pt-menu-positioner">
+          <div ref={spread(() => api().getContentProps())} class="sc-context-popover">
+            <div ref={spread(() => api().getTitleProps())} class="sc-context-title">
+              Context
+            </div>
+            <Show when={props.context} fallback={<p class="sc-context-summary">{NO_TURN}.</p>}>
+              {(context) => (
+                <>
+                  <p class="sc-context-summary">{summaryWords(context())}</p>
+                  <div class="sc-context-bar" aria-hidden="true">
+                    <span class="sc-context-bar-used" style={{ "inline-size": `${barParts(context()).used}%` }} />
+                    <span class="sc-context-bar-left" style={{ "inline-size": `${barParts(context()).left}%` }} />
+                    <span class="sc-context-bar-rest" style={{ "inline-size": `${barParts(context()).rest}%` }} />
+                  </div>
+                  <Show when={legendParts(context()).length}>
+                    <ul class="sc-context-legend">
+                      <For each={legendParts(context())}>
+                        {(entry) => (
+                          <li>
+                            <i class={`sc-context-swatch sc-context-bar-${entry.part}`} aria-hidden="true" />
+                            {entry.words} <span class="sc-context-legend-tokens">{formatTokens(entry.tokens)}</span>
+                          </li>
                         )}
                       </For>
-                    </div>
-                  </fieldset>
-                )}
-              </Show>
-            </div>
+                    </ul>
+                  </Show>
+                  {/* Until a turn says its usage, last_turn is null and turns_total all zeros, so neither shows. */}
+                  <Show when={context().last_turn}>
+                    {(turn) => (
+                      <>
+                        <p class="sc-context-turn">Last turn: {turnWords(turn())}</p>
+                        <p class="sc-context-turn">This chat: {turnWords(context().turns_total)}</p>
+                      </>
+                    )}
+                  </Show>
+                </>
+              )}
+            </Show>
+            <Show when={sizes()}>
+              {(shown) => (
+                <fieldset class="sc-context-budgets">
+                  <legend class="sc-context-budgets-label">Compacts at</legend>
+                  <div class="sc-context-segments">
+                    <For each={[undefined, ...shown()]}>
+                      {(size) => (
+                        <label class="sc-context-segment">
+                          <input type="radio" class="sc-visually-hidden" name={`${id}-budget`} checked={size === props.budget} onChange={() => props.onBudget?.(size)} />
+                          {size === undefined ? (props.defaultBudget ? `Default (${formatTokens(props.defaultBudget)})` : "Default") : formatTokens(size)}
+                        </label>
+                      )}
+                    </For>
+                  </div>
+                </fieldset>
+              )}
+            </Show>
           </div>
-        </span>
-      )}
+        </div>
+      </span>
     </Show>
   );
 }

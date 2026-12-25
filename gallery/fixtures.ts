@@ -260,6 +260,11 @@ export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState; 
     }),
   },
   {
+    name: "new",
+    title: "a new chat: no turn has reported its context, so the ring is empty, its popover already offering Compacts at",
+    state: chat({}),
+  },
+  {
     name: "long-chip",
     title: "a long permission chip, as Wooper's \"Full, in the review's sandbox\": its words end in \"…\", and the ring, the picker, and Send keep their places",
     state: chat({
