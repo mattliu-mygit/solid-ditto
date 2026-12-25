@@ -1,7 +1,7 @@
 // solid-ditto/chat: plain Solid 2 components for an agent chat. Import "solid-ditto/styles.css"
 // once per page; the chat reads Sigil's --s-* variables, as the core controls do.
 export { AgentChat, type AgentChatActions, type AgentChatProps, type ChatItem, type ChatProposal, type ChatReply, type ChatState, type ChatStatus } from "./AgentChat";
-export { AgentPicker, CONTEXT_BUDGETS, type AgentChoice, type AgentChoiceOption, type AgentChoices, type AgentPickerProps } from "./AgentPicker";
+export { AgentPicker, CONTEXT_BUDGETS, type AgentChoice, type AgentChoiceOption, type AgentChoices, type AgentPickerAuto, type AgentPickerProps } from "./AgentPicker";
 export type { Ai, ChatList, ChatWindow, ContextTokens } from "./agentChat.gen";
 export { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard";
 export { ChatHistory, NewChatButton, type ChatHistoryProps, type ChatSummary, type NewChatButtonProps } from "./ChatHistory";

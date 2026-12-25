@@ -147,6 +147,36 @@ describe("AgentPicker", () => {
     expect(screen.queryByRole("combobox", { name: "Effort" })).toBeNull();
   });
 
+  it("lists Auto first in the AI select, and hides the Model while it is chosen", () => {
+    const [chosen, setChosen] = createSignal(false);
+    const auto = {
+      label: "Auto · Best fit",
+      get chosen() {
+        return chosen();
+      },
+      onChoose: vi.fn(),
+      efforts: ["medium", "high"],
+    };
+    const { onNewChat, onChoose, select, pick, shown } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto });
+    expect(shown("AI")).toEqual(["Auto", "Claude Code", "Codex", "Devin"]);
+    expect(select("AI").value).toBe("claude");
+    expect(shown("Model")).toEqual(["Opus 5.5", "Haiku 4.5"]);
+    pick("AI", "auto");
+    expect(auto.onChoose).toHaveBeenCalledOnce();
+    expect(onNewChat).not.toHaveBeenCalled();
+    setChosen(true);
+    flush();
+    expect(select("AI").value).toBe("auto");
+    expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Fast" })).toBeNull();
+    // Auto's own efforts, in place of the model's.
+    expect(shown("Effort")).toEqual(["Medium", "High"]);
+    pick("Effort", "high");
+    expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "opus", effort: "high" });
+    pick("AI", "claude");
+    expect(onNewChat).toHaveBeenCalledExactlyOnceWith("claude");
+  });
+
   it("is axe-clean, loaded and not", async () => {
     setup({ ai: "devin", model: "opus-medium" }, DEVIN, { loading: true });
     setup({ ai: "claude" }, undefined, { label: "Second agent" });
@@ -377,6 +407,90 @@ describe("AgentPicker", () => {
       fireEvent.keyDown(search, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       await waitFor(() => expect(trigger).toHaveFocus());
+    });
+
+    it("lists Auto first and calls onChoose for it", async () => {
+      const onChoose = vi.fn();
+      const { open, group, onNewChat } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, {
+        auto: { label: "Auto · Best fit", description: "Picks the AI for each turn", chosen: false, onChoose },
+      });
+      const list = await open();
+      const first = list.querySelector("[role^=menuitem]")!;
+      expect(first).toHaveAccessibleName("Auto");
+      expect(first).toHaveAccessibleDescription("Picks the AI for each turn");
+      expect(first).toHaveAttribute("aria-checked", "false");
+      // Not chosen, the AI and its models show as before.
+      expect(group("AI").getByRole("menuitemradio", { name: "Claude Code" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Model").getByRole("menuitemradio", { name: "Opus 5.5" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Auto" }));
+      await waitFor(() => expect(onChoose).toHaveBeenCalledOnce());
+      expect(onNewChat).not.toHaveBeenCalled();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("while Auto is chosen shows its label and detail and hides the models", async () => {
+      const auto = { label: "Auto · Best fit", chosen: true, onChoose: vi.fn(), detail: "Last turn ran Codex · GPT-6 Sol high", efforts: ["low", "medium", "high"] };
+      const { open, group, trigger, onChoose, onNewChat } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { auto, showAi: true, budgets: [200_000] });
+      expect(trigger).toHaveTextContent(/^Auto · Best fit$/);
+      expect(trigger).toHaveAccessibleName("Agent: Auto · Best fit");
+      expect(trigger).toHaveAttribute("title", auto.detail);
+      const list = await open();
+      // With no search box, the focus starts in the list.
+      await waitFor(() => expect(list).toHaveFocus());
+      expect(screen.getByRole("menuitemradio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
+      // No AI is checked while Auto routes, and no model, search, or Fast shows: the router picks them.
+      expect(group("AI").getAllByRole("menuitemradio").filter((item) => item.getAttribute("aria-checked") === "true")).toEqual([]);
+      expect(screen.queryByRole("menuitemradio", { name: /Opus/ })).toBeNull();
+      expect(screen.queryByRole("group", { name: "Model" })).toBeNull();
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(screen.queryByRole("menuitemcheckbox", { name: "Fast" })).toBeNull();
+      expect(group("Effort").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Low", "Medium", "High"]);
+      expect(group("Effort").getByRole("menuitemradio", { name: "Low" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Compacts at").getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Default", "200k"]);
+      fireEvent.click(group("Effort").getByRole("menuitemradio", { name: "High" }));
+      await waitFor(() => expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: "opus", effort: "high" }));
+      // Choosing the AI Auto last ran leaves Auto.
+      fireEvent.click(group("AI").getByRole("menuitemradio", { name: "Claude Code" }));
+      await waitFor(() => expect(onNewChat).toHaveBeenCalledExactlyOnceWith("claude"));
+      expect(auto.onChoose).not.toHaveBeenCalled();
+      cleanup();
+      // Without detail, the tooltip is the label.
+      const { trigger: second } = compact({ ai: "claude" }, CLAUDE, { auto: { label: "Auto · Balanced", chosen: true, onChoose: vi.fn() } });
+      expect(second).toHaveAttribute("title", "Auto · Balanced");
+    });
+
+    it("switches the routing profile", async () => {
+      const onProfile = vi.fn();
+      const profiles = [
+        { value: "bestFit", label: "Best fit", description: "The AI that suits the turn" },
+        { value: "balanced", label: "Balanced" },
+        { value: "usage", label: "Usage balance" },
+      ];
+      const { open, group } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, {
+        auto: { label: "Auto · Best fit", chosen: true, onChoose: vi.fn(), profiles, profile: "bestFit", onProfile },
+      });
+      await open();
+      const labels = [...document.querySelectorAll(".sc-agent-menu-group > .sc-agent-menu-label")].map((label) => label.textContent);
+      expect(labels).toEqual(["Route", "Routes by", "AI · a new AI starts a new chat"]);
+      const rows = group("Routes by").getAllByRole("menuitemradio");
+      expect(["Best fit", "Balanced", "Usage balance"].map((name) => group("Routes by").getByRole("menuitemradio", { name }))).toEqual(rows);
+      expect(group("Routes by").getByRole("menuitemradio", { name: "Best fit" })).toHaveAttribute("aria-checked", "true");
+      expect(group("Routes by").getByRole("menuitemradio", { name: "Best fit" })).toHaveAccessibleDescription("The AI that suits the turn");
+      fireEvent.click(group("Routes by").getByRole("menuitemradio", { name: "Best fit" }));
+      fireEvent.click(group("Routes by").getByRole("menuitemradio", { name: "Balanced" }));
+      await waitFor(() => expect(onProfile).toHaveBeenCalledExactlyOnceWith("balanced"));
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("without auto, nothing changes", async () => {
+      const { open, trigger } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE);
+      expect(trigger).toHaveAttribute("title", "Claude Code · Opus 5.5 low");
+      await open();
+      const groups = [...document.querySelectorAll(".sc-agent-menu-group, .sc-agent-menu-line")].map((group) => group.getAttribute("id")?.split(":").at(-1));
+      expect(groups).toEqual(["ai", "model", "effort"]);
+      expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Claude Code", "Codex", "Devin", "Opus 5.5", "Haiku 4.5", "Low", "High"]);
+      expect(screen.getByRole("searchbox", { name: "Search models" })).toBeInTheDocument();
     });
 
     it("calls onRefresh from Refresh models", async () => {

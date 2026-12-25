@@ -1316,6 +1316,11 @@
   margin-inline-start: auto;
 }
 
+/* Auto's and its profiles' descriptions wrap rather than widening the menu past its models. */
+.sc-agent-menu .pt-menu-item-text {
+  max-inline-size: 16rem;
+}
+
 .sc-agent-menu-label {
   padding: var(--s-space-4) var(--s-space-8);
   color: var(--s-text-muted);
