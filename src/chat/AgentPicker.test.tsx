@@ -529,6 +529,15 @@ describe("AgentPicker", () => {
       await waitFor(() => expect(onProfile).toHaveBeenCalledExactlyOnceWith("balanced"));
       expect(screen.getByRole("menu")).toBeInTheDocument();
       expect(await axeViolations()).toEqual([]);
+      cleanup();
+      // While an AI is chosen, Auto doesn't route, so its profiles don't show.
+      const off = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, {
+        auto: { label: "Auto · Best fit", chosen: false, onChoose: vi.fn(), profiles, profile: "bestFit", onProfile },
+      });
+      await off.open();
+      expect(screen.queryByRole("group", { name: "Routes by" })).toBeNull();
+      expect(screen.queryByRole("menuitemradio", { name: "Balanced" })).toBeNull();
+      expect(screen.getByRole("menuitemradio", { name: "Auto" })).toHaveAttribute("aria-checked", "false");
     });
 
     it("without auto, nothing changes", async () => {

@@ -189,7 +189,7 @@ that passes none of them sees no change.
   turn, else `label`. Choosing Auto calls `auto.onChoose()`; choosing an AI, even the one Auto ran
   last, leaves it. In the compact menu Auto, with `description` under it, sits in a "Route" group,
   and `profiles` (`{ value, label, description? }`), the ways Auto can route, in a "Routes by" group
-  after it, `profile` checked; choosing another calls `onProfile(value)`. The row has no profiles.
+  after it while Auto is chosen, `profile` checked; choosing another calls `onProfile(value)`. The row has no profiles.
 - **`extraEfforts`** (`{ value, label, description? }`) are the product's own efforts, listed first
   in Effort before the model's, or Auto's: one the product picks each turn, or the CLI's own
   setting. Choosing one calls `onChoose` with `choice` at that `value`; a later model or Fast keeps

@@ -121,8 +121,8 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   product that passes none of these props sees no change:
   - `auto` lists an "Auto" entry before the AIs. While it is chosen, the face is its `label`
     ("Auto · Best fit") with `detail` as the tooltip, no AI is checked, the models, the search, and
-    Fast go, and Effort lists `auto.efforts`. In the compact menu, `auto.profiles` are a "Routes by"
-    group after Auto, calling `auto.onProfile`.
+    Fast go, and Effort lists `auto.efforts`. In the compact menu, `auto.profiles` are then a "Routes
+    by" group after Auto, calling `auto.onProfile`.
   - `extraEfforts` are the product's own efforts, listed first in Effort, such as "Auto" and
     "Provider default"; a model or Fast change keeps one. Their values must not be a model effort's.
   - An `ais` entry may be `disabled`, with its `description`, such as why the AI can't run, under

@@ -524,8 +524,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   // efforts before Auto's. The compact menu opens upward inside the window with Route, Routes by,
   // and the AIs, which say a new one applies from the next turn, and no search or models while
   // Auto is chosen; Codex can't be chosen and says why. Balanced calls onProfile; Devin calls
-  // onSwitchAi and closes the menu, which opens again inside the window with Devin's whole list
-  // and the product's Auto still checked. Each open menu passes axe and is saved.
+  // onSwitchAi and closes the menu, which opens again inside the window with Devin's whole list,
+  // no profiles, and the product's Auto still checked. Each open menu passes axe and is saved.
   for (const mode of ["light", "dark"]) {
     const theme = page.getByRole("group", { name: `${mode} theme` });
     const pane = theme.locator("[data-routing-picker]");
@@ -584,7 +584,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${where}: choosing Devin didn't close the menu`));
     fit = await openMenu("Agent: Default model · Auto");
     if (!fit.inside || !fit.overButton || !fit.footerWhole) fail(`${where}: on Devin the menu isn't over its button inside the window with Effort and Refresh whole at its bottom (${JSON.stringify(fit)})`);
-    if (fit.search !== 1 || !fit.groups.includes("Cognition") || fit.lines[0]?.split(" ")[0] !== "Auto*") fail(`${where}: on Devin the menu doesn't search Devin's models with the product's Auto still checked (${JSON.stringify(fit)})`);
+    if (fit.search !== 1 || !fit.groups.includes("Cognition") || fit.groups.includes("Routes by") || fit.lines[0]?.split(" ")[0] !== "Auto*")
+      fail(`${where}: on Devin the menu doesn't search Devin's models, without Auto's profiles, with the product's Auto still checked (${JSON.stringify(fit)})`);
     const devinViolations = await paneAxe(`[data-theme="${mode}"] [data-routing-picker]`);
     if (devinViolations.length) fail(`${where} axe, the menu open on Devin: ${devinViolations.join("; ")}`);
     await paneShot(pane, menu, `ditto-routing-picker-${name}-${mode}-devin.png`);

@@ -36,7 +36,7 @@ export interface AgentPickerAuto {
   detail?: string;
   /** The efforts offered while Auto is chosen, such as ["low", "high"]; choosing one calls onChoose with `choice` at that effort. */
   efforts?: readonly string[];
-  /** compact: the ways Auto can route, listed under "Routes by" after Auto, such as Best fit and Balanced. */
+  /** compact: the ways Auto can route, listed under "Routes by" after Auto while it is chosen, such as Best fit and Balanced. */
   profiles?: readonly { value: string; label: string; description?: string }[];
   /** The `value` of the profile Auto routes by now, checked among `profiles`. */
   profile?: string;
@@ -299,8 +299,8 @@ const listsModels = (group: MenuGroup) => group.id === "model" || group.id.start
  * `budgets` the sizes it compacts at on another; then Refresh models. In a short window the models
  * scroll, the search staying at the top and the lines and Refresh models at the bottom.
  *
- * With `auto`, a Route group with Auto, and then a Routes by group with its profiles, come before
- * the AIs. While Auto is chosen the face is its label, no AI is checked, the search box, the models,
+ * With `auto`, a Route group with Auto comes before the AIs. While Auto is chosen a Routes by group
+ * with its profiles follows it, the face is its label, no AI is checked, the search box, the models,
  * and Fast go, and the effort line lists Auto's efforts. With `extraEfforts`, the effort line starts
  * with them.
  *
@@ -359,7 +359,8 @@ function CompactPicker(props: AgentPickerProps) {
     const route: MenuGroup[] = auto
       ? [
           { id: "route", label: "Route", rows: [{ value: AUTO, label: "Auto", description: auto.description, checked: auto.chosen }] },
-          { id: "profile", label: "Routes by", rows: (auto.profiles ?? []).map((p) => ({ value: `profile:${p.value}`, label: p.label, description: p.description, checked: p.value === auto.profile })) },
+          // The profile is how Auto routes, so it shows only while Auto is chosen.
+          { id: "profile", label: "Routes by", rows: (auto.chosen ? (auto.profiles ?? []) : []).map((p) => ({ value: `profile:${p.value}`, label: p.label, description: p.description, checked: p.value === auto.profile })) },
         ]
       : [];
     const ais: MenuGroup = {
