@@ -246,6 +246,9 @@ the size sits with the context it limits. Its composer is the Composer below.
 `Composer` puts the text box and a row under it in one rounded box: `toolbar` on the left, and on
 the right `toolbarEnd`, then one icon button named by `submitLabel` ("Send"). The toolbar keeps its
 width and `toolbarEnd` takes the room left, so in a narrow row the picker's words end in "…" first.
+`toolbarEnd` gets no narrower than its controls' narrowest, the context ring's 24 pixels and the
+compact picker's 4rem: past that the toolbar gives way, wrapping its controls and ending a long
+chip's words in "…", so nothing in the row covers another control or Send.
 While `running` with `onStop` that button is Stop; once the box holds text, the button that steers
 or queues (by the table under Keys) comes back beside it, so a mouse can still do either; the
 other of the two is only its key. The box starts one line tall (`rows`) and grows with the text.

@@ -229,7 +229,7 @@ const IDLE_CONTEXT: ContextTokens = {
   turns_total: { input: 96_000, cache_read: 1_240_000, cache_write: 31_000, output: 14_000 },
 };
 
-export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }[] = [
+export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState; longChip?: boolean }[] = [
   {
     name: "idle",
     title: "idle, the send button waiting for text, the context 60% of the way to compacting",
@@ -257,6 +257,15 @@ export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }
       // 92%: the ring turns to the warning color.
       context: { used: 460_000, window: 1_000_000, compacts_at: 500_000, last_turn: { input: 9_000, cache_read: 446_000, cache_write: 3_000, output: 1_500 }, turns_total: { input: 120_000, cache_read: 2_900_000, cache_write: 40_000, output: 21_000 } },
     }),
+  },
+  {
+    name: "long-chip",
+    title: "a long permission chip, as Wooper's \"Full, in the review's sandbox\": its words end in \"…\", and the ring, the picker, and Send keep their places",
+    state: chat({
+      items: [ASKED, { kind: "assistant", id: "a1", text: FOUND, streaming: false }],
+      context: IDLE_CONTEXT,
+    }),
+    longChip: true,
   },
 ];
 

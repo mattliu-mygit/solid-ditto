@@ -502,7 +502,8 @@
 }
 
 /* The toolbar keeps its width and toolbarEnd takes the room left, so toolbarEnd's words end in "…"
-   first; a toolbar wider than the row wraps its controls. */
+   first; a toolbar wider than the row wraps its controls, and its chips' words end in "…" once
+   toolbarEnd is as narrow as its controls go. */
 .sc-composer-toolbar {
   display: flex;
   flex: 0 1 auto;
@@ -512,13 +513,22 @@
   min-inline-size: 0;
 }
 
+/* A grid rather than a flex row, so its narrowest is the sum of its controls' narrowest (the
+   ContextRing's 24 pixels, the compact picker's 4rem), not 0 and not their whole words: a long chip
+   in the toolbar can't push the ring and the picker out of it, over the chip and Send. */
 .sc-composer-toolbar-end {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
   flex: 1 1 0;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: end;
   gap: var(--s-space-4);
-  min-inline-size: 0;
+}
+
+/* The compact picker's face keeps a few letters and "…" beside Send, its button at the end. */
+.sc-composer-toolbar-end .sc-agent-picker-compact {
+  justify-content: flex-end;
+  min-inline-size: 4rem;
 }
 
 /* Stop and Send keep to the row's end. */

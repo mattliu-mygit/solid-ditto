@@ -384,6 +384,12 @@ const FULL_OR_ASK = [
   { value: "ask", label: "Ask", description: "Asks before each command that writes" },
 ];
 
+/** A level whose words outgrow a 320-pixel composer's row, as Wooper's chip has them for a review in a sandbox. */
+const SANDBOX_PERMISSIONS = [
+  { value: "full", label: "Full, in the review's sandbox", description: "Runs any command in the review's sandbox without asking" },
+  { value: "ask", label: "Ask", description: "Asks before each command that writes" },
+];
+
 /** ComposerChip menus: each level with what it lets the agent do, the one in effect checked and on the chip. */
 function ChipMenus() {
   const [trubbish, setTrubbish] = createSignal("auto");
@@ -426,7 +432,8 @@ function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
   const [chats, setChats] = createSignal(CHAT_SUMMARIES[0]!);
   const [loading, setLoading] = createSignal(false);
   const [current, setCurrent] = createSignal("h1");
-  const [permission, setPermission] = createSignal("auto");
+  const levels = entry.longChip ? SANDBOX_PERMISSIONS : PERMISSIONS;
+  const [permission, setPermission] = createSignal(levels[0]!.value);
   const log =
     (name: string) =>
     (...args: unknown[]) =>
@@ -480,8 +487,8 @@ function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
               <ComposerChip icon={<PlusIcon />} label="Add context" onClick={() => setCalled("Add context")} />
               <ComposerChip
                 icon={<ShieldIcon />}
-                label={`Permissions: ${permission() === "auto" ? "Auto" : "Ask"}`}
-                items={PERMISSIONS}
+                label={`Permissions: ${levels.find((level) => level.value === permission())!.label}`}
+                items={levels}
                 value={permission()}
                 onSelect={(next) => {
                   setPermission(next);

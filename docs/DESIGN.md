@@ -317,7 +317,9 @@ hidden from screen readers (it would be announced every second otherwise).
 
 - The text box and a row under it share one rounded box: `toolbar` on the left, `toolbarEnd` on the
   right, then one icon send button whose hidden name is `submitLabel`, `steerLabel`, or
-  `queueLabel`, by what it does.
+  `queueLabel`, by what it does. `toolbarEnd`'s words end in "…" first, down to its controls'
+  narrowest (a grid of them, the compact picker 4rem); then the toolbar wraps and its chips' words
+  end in "…", so no control covers another or Send.
 - The textarea grows with the text from `rows` lines (default 1) to 30% of the window's height,
   then scrolls.
 - `sendKey="enter"`: Enter sends, ⌘/Ctrl+Enter also sends. `"mod-enter"`: only ⌘/Ctrl+Enter.

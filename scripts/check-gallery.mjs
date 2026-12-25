@@ -518,6 +518,38 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await running.getByRole("textbox", { name: "Message", exact: true }).fill("Skip ~/Library");
     if ((await buttons()).join() !== "Steer,Stop") fail(`${name} ${mode}: with text, the running chat doesn't show Steer beside Stop (${await buttons()})`);
     await paneShot(running, null, `ditto-side-pane-${name}-${mode}-running.png`);
+    // The composer's row at 320 and 240 pixels, idle and with a long permission chip: the chips, the
+    // context ring, the picker's button, and Send stay inside the row and off each other, the long
+    // chip's words ending in "…" rather than pushing the ring and the picker over it and Send.
+    for (const pane of ["idle", "long-chip"]) {
+      const side = theme.locator(`[data-side-pane="${pane}"]`);
+      await side.scrollIntoViewIfNeeded();
+      for (const width of [320, 240]) {
+        const fit = await side.evaluate((el, width) => {
+          el.style.inlineSize = `${width}px`;
+          const bar = el.querySelector(".sc-composer-bar");
+          const row = bar.getBoundingClientRect();
+          const controls = [...bar.querySelectorAll(".sc-composer-toolbar .sc-composer-chip, .sc-context-ring, .sc-agent-picker-compact button, .sc-composer-send button")];
+          const boxes = controls.map((c) => [c.getAttribute("aria-label") ?? c.textContent, c.getBoundingClientRect()]);
+          const problems = [];
+          for (const [label, b] of boxes) {
+            if (b.left < row.left - 0.5 || b.right > row.right + 0.5) problems.push(`${label} leaves the row`);
+            if (b.width < 20) problems.push(`${label} is ${b.width.toFixed(0)} pixels wide`);
+          }
+          for (const [i, [a, p]] of boxes.entries())
+            for (const [b, q] of boxes.slice(i + 1))
+              if (p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5) problems.push(`${a} covers ${b}`);
+          const chip = bar.querySelector(".sc-composer-chip-menu .sc-composer-chip-text");
+          const model = bar.querySelector(".sc-agent-picker-compact button").getBoundingClientRect();
+          const result = { problems, chipCut: chip.scrollWidth > chip.clientWidth, modelWidth: model.width, modelToSend: bar.querySelector(".sc-composer-send").getBoundingClientRect().left - model.right };
+          el.style.inlineSize = "";
+          return result;
+        }, width);
+        if (fit.problems.length || fit.modelWidth < 48 || fit.modelToSend > 12 || (pane === "long-chip" && !fit.chipCut))
+          fail(`${name} ${mode}: the ${pane} composer's row at ${width} pixels doesn't keep its controls inside it and off each other, the picker's words beside Send, and a long chip's words cut short (${JSON.stringify(fit)})`);
+      }
+    }
+    await paneShot(theme.locator('[data-side-pane="long-chip"]'), null, `ditto-side-pane-${name}-${mode}-long-chip.png`);
   }
   // The routing picker, in each theme, its button at the window's bottom as a composer's is: the
   // row lists Auto first, chosen, with Codex disabled and why as its title, and the product's
