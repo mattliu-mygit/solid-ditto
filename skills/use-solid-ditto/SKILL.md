@@ -104,7 +104,9 @@ under "Routes by" while Auto is chosen, and `extraEfforts` for its own efforts b
 be `disabled`, with why in its `description`, and so may `auto` (`disabled`, `disabledReason`),
 which keeps its row and "Routes by" from being chosen. A product that passes none of these sees no change
 (docs/REFERENCE.md, AgentPicker). The models start with "Default", the AI's own model, which
-calls `onChoose` with no `model`. `title` is the compact face's tooltip in place of the whole
+calls `onChoose` with no `model`; where no model runs something else, such as Wooper's configured
+ask model, pass `defaultModel={{ label, description }}` to name it, in the menu, the row's select,
+the face, and the search. `title` is the compact face's tooltip in place of the whole
 name, such as why the AI is the one it is; while Auto is chosen `auto.detail` wins over it.
 
 ## Diffs

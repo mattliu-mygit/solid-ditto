@@ -172,6 +172,16 @@ describe("AgentPicker", () => {
     expect(onChoose).toHaveBeenCalledTimes(2);
   });
 
+  it("names Default by defaultModel's label", () => {
+    const { shown, pick, onChoose } = setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { defaultModel: { label: "Ask model", description: "Wooper's ask model" } });
+    expect(shown("Model")).toEqual(["Ask model", "Opus 5.5", "Haiku 4.5"]);
+    pick("Model", "");
+    expect(onChoose).toHaveBeenLastCalledWith({ ai: "claude", model: undefined });
+    cleanup();
+    const second = setup({ ai: "claude" }, CLAUDE, { defaultModel: { label: "Ask model" } });
+    expect(second.select("Model").selectedOptions[0]).toHaveTextContent(/^Ask model$/);
+  });
+
   it("puts title on the group", () => {
     setup({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, { title: "Last turn: Auto ran Claude Code at High effort" });
     expect(screen.getByRole("group", { name: "Agent" })).toHaveAttribute("title", "Last turn: Auto ran Claude Code at High effort");
@@ -552,6 +562,33 @@ describe("AgentPicker", () => {
       fireEvent.input(search, { target: { value: "DEF" } });
       flush();
       expect(screen.getAllByRole("menuitemradio").map(named)).toEqual(["Default", "Low", "High"]);
+    });
+
+    it("names and describes Default by defaultModel, and searches its label", async () => {
+      const { open, group, trigger, choose } = compact({ ai: "claude", model: "opus", effort: "low" }, CLAUDE, {
+        defaultModel: { label: "Ask model", description: "Wooper's configured ask model" },
+      });
+      await open();
+      const fallback = () => group("Model").getByRole("menuitemradio", { name: "Ask model" });
+      expect(group("Model").getAllByRole("menuitemradio").map(named)).toEqual(["Ask model", "Opus 5.5", "Haiku 4.5"]);
+      expect(fallback()).toHaveAccessibleDescription("Wooper's configured ask model");
+      const search = screen.getByRole("searchbox", { name: "Search models" });
+      // The label's start, in any case, keeps it; "default" no longer does.
+      fireEvent.input(search, { target: { value: "ASK M" } });
+      flush();
+      expect(screen.getAllByRole("menuitemradio").map(named)).toEqual(["Ask model", "Low", "High"]);
+      fireEvent.input(search, { target: { value: "def" } });
+      flush();
+      expect(screen.queryByRole("menuitemradio", { name: "Ask model" })).toBeNull();
+      fireEvent.input(search, { target: { value: "model" } });
+      flush();
+      expect(screen.queryByRole("menuitemradio", { name: "Ask model" })).toBeNull();
+      fireEvent.input(search, { target: { value: "" } });
+      flush();
+      // With no model chosen, the face says the label too.
+      choose({ ai: "claude" });
+      expect(trigger).toHaveTextContent(/^Ask model$/);
+      expect(fallback()).toHaveAttribute("aria-checked", "true");
     });
 
     it("from the search, Enter chooses the first model over Default, and Default only when it is all that is left", async () => {

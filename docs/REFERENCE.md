@@ -170,7 +170,12 @@ family's options, keeping the effort and Fast where the family has them; the cho
 efforts, which share a model, and not Devin's, which each have their own. Fast shows only for a
 family with fast options, so a fast option needs its own model. The Model select lists "Default",
 the AI's own model, first: choosing it calls `onChoose` with no `model`, keeping `context_budget`
-and an extra effort (below) and dropping a model's own effort. A model the list doesn't have shows
+and an extra effort (below) and dropping a model's own effort. Where a choice with no model runs
+something other than the AI's own default, say what with `defaultModel` (`{ label?, description? }`),
+such as Wooper's `{ label: "Ask model", description: "Wooper's configured ask model" }`: `label`
+names the Default option, the compact menu's Default row, and the compact face while the choice has
+no model (default "Default", and "Default model" on the face), and `description` is the row's line
+under it (default "The AI's own default model"). A model the list doesn't have shows
 after Default, in words, and can't be chosen again once left. Until `choices` loads for
 `choice.ai`, the model and effort show the choice alone, disabled. `title` is the group's tooltip,
 such as why the AI is the one it is. In a narrow pane the picker wraps; put it on its own row under
@@ -268,8 +273,8 @@ face's text and accessible name stay the option's. The tooltip is `auto.detail` 
 chosen, else `title`, else the whole name (Auto's `label` while Auto is chosen). It opens a menu
 upward, its end on the text's: a search box, the AIs and the models, then the efforts on one line,
 least to most, with Fast at its end, then Refresh models; the props and callbacks are the row's.
-The models start with "Default", described "The AI's own default model", checked while the choice
-has no model; choosing it calls `onChoose` as the row's Default does. A model the list doesn't
+The models start with "Default", described "The AI's own default model" (or `defaultModel`'s
+label and description), checked while the choice has no model; choosing it calls `onChoose` as the row's Default does. A model the list doesn't
 have follows it, checked and disabled. When the models come from several makers
 they are grouped under the makers' names, in this order: Anthropic (ids or labels starting
 claude, opus, sonnet, or haiku), OpenAI (gpt, codex, or o and a number), Google (gemini),
@@ -279,7 +284,7 @@ Cognition (swe), xAI (grok), and Other, with Default first under "Model" before 
 its top, and the models scroll under the lines and Refresh models, which stay at its bottom; it
 opens with the chosen model in view. The focus starts in the search box: typing keeps the models
 whose family or option label holds the words ("fast" keeps the families with a Fast option),
-and Default when its name starts with the words ("def"), hides the AIs and any maker left empty,
+and Default when its name, or `defaultModel.label`, starts with the words, in any case ("def"), hides the AIs and any maker left empty,
 and says when nothing matches; Enter chooses the first model left, Default only when it is all
 that is left, ↓ goes into the list, and Esc empties the box, then closes the menu. In the list ↑
 and ↓ stop once on each line, at its chosen one, ↑ from the top goes back to the search, and ← and

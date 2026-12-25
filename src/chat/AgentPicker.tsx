@@ -109,6 +109,15 @@ export interface AgentPickerProps {
   budgets?: readonly number[];
   /** An "Auto" entry before the AIs, for a product that routes turns between them. Without it, the picker offers the AIs alone. */
   auto?: AgentPickerAuto;
+  /**
+   * What a choice with no model runs, for a product where that isn't the AI's own default, such as
+   * Wooper's configured ask model: `label` names the Default row in the compact menu, the Model
+   * select's Default option in the row, and the compact face while the choice has no model, and a
+   * search keeps the row only when `label` starts with the words; `description` is the row's line
+   * under its name. Default "Default", described "The AI's own default model", with the face
+   * "Default model".
+   */
+  defaultModel?: { label?: string; description?: string };
   class?: string;
 }
 
@@ -135,7 +144,9 @@ const NEXT_TURN = "Applies from the next turn.";
 const UNLISTED = "unlisted:";
 /** The menu row's value for Default, the AI's own model. */
 const DEFAULT_MODEL = "model:";
-/** Default's line under its name in the compact menu. */
+/** Default's name, unless `defaultModel.label` gives another. */
+const DEFAULT_LABEL = "Default";
+/** Default's line under its name in the compact menu, unless `defaultModel.description` gives another. */
 const DEFAULT_DESCRIPTION = "The AI's own default model";
 
 /**
@@ -146,18 +157,18 @@ const DEFAULT_DESCRIPTION = "The AI's own default model";
  * `variant="compact"` draws one button that opens a menu instead, for a composer's toolbar. With
  * `auto`, the AI select lists Auto first; while it is chosen, the Model select and Fast go, and
  * Effort lists Auto's efforts. With `extraEfforts`, Effort lists them first. The Model select
- * lists Default, the AI's own model, first, then a model the list doesn't have, which can't be
+ * lists Default, the AI's own model or `defaultModel`'s, first, then a model the list doesn't have, which can't be
  * chosen again once left.
  */
 export function AgentPicker(props: AgentPickerProps) {
   if (untrack(() => props.variant) === "compact") return <CompactPicker {...props} />;
-  const { families, current, efforts, choose, chooseModelEffort, chooseDefault, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
+  const { families, current, efforts, choose, chooseModelEffort, chooseDefault, defaultLabel, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
   const extraOptions = (): SelectOption[] => (props.extraEfforts ?? []).map((e) => ({ value: e.value, label: e.label, title: e.description }));
   const familyOptions = createMemo<SelectOption[]>(() => {
     const listed = (families() ?? []).map((family) => ({ value: family.id, label: family.label }));
     // Default first, then a model the list doesn't have, in words, before the families.
     const gone = props.choice.model !== undefined && !current() ? [{ value: UNLISTED, label: unlisted(), disabled: true }] : [];
-    return [{ value: "", label: "Default" }, ...gone, ...listed];
+    return [{ value: "", label: defaultLabel() }, ...gone, ...listed];
   });
 
   return (
@@ -303,8 +314,10 @@ function picking(props: AgentPickerProps) {
   };
   const effort = () => current()?.option.effort;
   const fast = () => current()?.option.fast ?? false;
-  // The choice's model when the list doesn't have it, in words, or the AI's default.
-  const unlisted = () => (props.choice.model ? readableModel(props.choice.model) : "Default model");
+  // Default's name: the product's, or "Default".
+  const defaultLabel = () => props.defaultModel?.label ?? DEFAULT_LABEL;
+  // The choice's model when the list doesn't have it, in words, or the default: the product's name for it, or "Default model".
+  const unlisted = () => (props.choice.model ? readableModel(props.choice.model) : (props.defaultModel?.label ?? "Default model"));
   const autoChosen = () => !!props.auto?.chosen;
   // While Auto is chosen, or for an extra effort, the effort goes with the choice as it stands: the
   // router, or the product, picks the rest.
@@ -312,7 +325,7 @@ function picking(props: AgentPickerProps) {
     if (chosen !== props.choice.effort) props.onChoose({ ...props.choice, effort: chosen });
   };
   const switchAi = (ai: Ai) => (props.onSwitchAi ?? props.onNewChat)?.(ai);
-  return { families, current, efforts, choose, chooseModelEffort, chooseDefault, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi };
+  return { families, current, efforts, choose, chooseModelEffort, chooseDefault, defaultLabel, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi };
 }
 
 /** One choice in the compact picker's menu. */
@@ -339,7 +352,7 @@ const listsModels = (group: MenuGroup) => group.id === "model" || group.id.start
  * label, or the AI and the option.
  *
  * The focus starts in the search box. Typing keeps the models whose family or option label holds
- * the words, and Default if its name starts with them, and hides the AIs and any maker left
+ * the words, and Default if its name (`defaultModel.label`) starts with them, and hides the AIs and any maker left
  * empty; Enter chooses the first model left, Default only when it is alone, ↓ goes into the list, and Esc empties the box, or closes the menu once it is empty. In the list ↑ and ↓
  * move between the rows and the lines, landing on a line's chosen one, ↑ from the top going back to
  * the search, and ← and → move along a line. Choosing an AI closes the menu, as it starts a new
@@ -348,7 +361,7 @@ const listsModels = (group: MenuGroup) => group.id === "model" || group.id.start
  */
 function CompactPicker(props: AgentPickerProps) {
   const id = createUniqueId();
-  const { families, current, efforts, choose, chooseModelEffort, chooseDefault, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
+  const { families, current, efforts, choose, chooseModelEffort, chooseDefault, defaultLabel, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
   const aiLabel = () => props.ais.find((ai) => ai.id === props.choice.ai)?.label ?? props.choice.ai;
   // Until the list loads, the model and the effort the choice names. With an extra effort, the
   // model's family, Fast when it is, and the extra effort's label.
@@ -387,7 +400,9 @@ function CompactPicker(props: AgentPickerProps) {
     // first; under Model before the makers when there are several.
     const first: MenuRow[] = [
       // A search keeps Default only when its name starts with the words, so "fa", on the way to "fast", doesn't.
-      ...("default".startsWith(words) ? [{ value: DEFAULT_MODEL, label: "Default", description: DEFAULT_DESCRIPTION, checked: props.choice.model === undefined }] : []),
+      ...(defaultLabel().toLowerCase().startsWith(words)
+        ? [{ value: DEFAULT_MODEL, label: defaultLabel(), description: props.defaultModel?.description ?? DEFAULT_DESCRIPTION, checked: props.choice.model === undefined }]
+        : []),
       ...(props.choice.model !== undefined && !current() ? [{ value: UNLISTED, label: unlisted(), checked: true, disabled: true }] : []),
     ];
     if (models[0]?.id === "model") models[0].rows.unshift(...first);

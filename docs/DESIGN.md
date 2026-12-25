@@ -151,7 +151,12 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   row at 320 and 240 pixels in Chrome and WebKit. `auto.disabled`, with `disabledReason`, shows
   Auto and its "Routes by" profiles disabled and calls neither `onChoose` nor `onProfile`, as a
   disabled AI in `ais`, for a product that can't switch now, such as Prompting Time while a turn's
-  interruption is pending.
+  interruption is pending. `defaultModel` (`{ label?, description? }`) says what a choice with no
+  model runs, where that isn't the AI's own default: its `label` names the Default row, the row's
+  Default option, and the compact face while no model is chosen, and is what a search matches from
+  its start; `description` replaces "The AI's own default model". What each product changes:
+  Wooper names its ask model there, since a choice with no model runs Wooper's configured ask
+  model, not the CLI's default; Prompting Time and the others pass nothing and see no change.
 
 ## Follow the frontier agents
 
