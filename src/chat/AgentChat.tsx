@@ -6,6 +6,7 @@ import { ChatView } from "./ChatView";
 import { ContextRing } from "./ContextRing";
 import { ErrorNotice } from "./ErrorNotice";
 import { Message } from "./Message";
+import { toolWords } from "./names";
 import { Step, Steps, type StepTone } from "./Steps";
 import { StreamingText } from "./StreamingText";
 import type { ThreadHandle } from "./Thread";
@@ -84,6 +85,8 @@ export interface AgentChatProps {
   contextBudgets?: readonly number[];
   /** The size chosen, the chat's choice's `context_budget`; undefined is Default. */
   contextBudget?: number;
+  /** The size Default compacts at, when the product knows it, such as 500k for a model whose window is 1M: the popover then offers "Default (500k)". */
+  contextDefaultBudget?: number;
   /** The user chose a size in the ring's popover, or Default (undefined): set the choice's `context_budget`. */
   onContextBudget?(size: number | undefined): void;
   /** A row above the conversation, such as the chat's title, ChatHistory, and NewChatButton. */
@@ -134,6 +137,12 @@ type Row = Exclude<ChatItem, Kind<"step">> | StepRun;
 const STEP_WORDS: Record<Kind<"step">["status"], string> = { pending: "Waiting", running: "Running", completed: "Done", failed: "Failed" };
 const STEP_TONES: Record<Kind<"step">["status"], StepTone> = { pending: "neutral", running: "running", completed: "done", failed: "failed" };
 
+/** "1 approval waiting", "2 questions waiting", or "1 approval and 2 questions waiting": what the user is asked, in the status line's button. */
+function waitingWords(approvals: number, questions: number) {
+  const count = (n: number, word: string) => (n === 0 ? "" : `${n} ${word}${n === 1 ? "" : "s"}`);
+  return `${[count(approvals, "approval"), count(questions, "question")].filter(Boolean).join(" and ")} waiting`;
+}
+
 /** The working line's words for each status but idle. */
 const WORKING: Partial<Record<ChatStatus, string>> = { waiting: "Starting…", running: "Working…", needs_you: "Waiting for you", stopping: "Stopping…" };
 
@@ -166,7 +175,11 @@ function Conversation(props: AgentChatProps) {
   const [editing, setEditing] = createSignal<string | null>(null);
   const status = () => props.state.status;
   const busy = () => status() !== "idle";
-  const waiting = createMemo(() => props.state.items.filter((item) => (item.kind === "approval" || item.kind === "question") && item.status === "waiting").length);
+  const waiting = createMemo(() => {
+    const asked = props.state.items.filter((item) => (item.kind === "approval" || item.kind === "question") && item.status === "waiting");
+    const approvals = asked.filter((item) => item.kind === "approval").length;
+    return { count: asked.length, words: waitingWords(approvals, asked.length - approvals) };
+  });
   /** Empties the composer and hands its text to `act`; if the call fails, puts the text back before anything typed since. */
   const sendDraft = (act: (text: string) => unknown) => {
     const text = draft().trim();
@@ -331,7 +344,8 @@ function Conversation(props: AgentChatProps) {
           <For each={run().steps} keyed={(step) => step.id}>
             {(step) => (
               <Step
-                title={step().title}
+                title={toolWords(step().title)}
+                fullTitle={toolWords(step().title) === step().title ? undefined : step().title}
                 status={STEP_WORDS[step().status] ?? step().status}
                 tone={step().status === "running" && (!busy() || !current().has(step().id)) ? "neutral" : (STEP_TONES[step().status] ?? "neutral")}
                 startedAt={step().started_at}
@@ -408,7 +422,7 @@ function Conversation(props: AgentChatProps) {
       class={props.class}
       status={{
         label: WORKING[status()] ?? null,
-        attention: waiting() ? { text: waiting() === 1 ? "1 request waiting" : `${waiting()} requests waiting`, onJump: jump } : null,
+        attention: waiting().count ? { text: waiting().words, onJump: jump } : null,
       }}
       queue={{
         items: props.state.queue,
@@ -440,7 +454,13 @@ function Conversation(props: AgentChatProps) {
       toolbarEnd={
         props.state.context || props.composerToolbarEnd ? (
           <>
-            <ContextRing context={props.state.context} budgets={props.contextBudgets} budget={props.contextBudget} onBudget={props.onContextBudget} />
+            <ContextRing
+              context={props.state.context}
+              budgets={props.contextBudgets}
+              budget={props.contextBudget}
+              defaultBudget={props.contextDefaultBudget}
+              onBudget={props.onContextBudget}
+            />
             {props.composerToolbarEnd}
           </>
         ) : undefined

@@ -195,6 +195,14 @@ describe("ChatHistory", () => {
     }
   });
 
+  it("names its search box searchLabel, such as for a product whose chats are requests", async () => {
+    render(() => <ChatHistory chats={CHATS} onOpen={() => {}} label="Your requests" searchLabel="Search requests" />);
+    fireEvent.click(screen.getByRole("button", { name: "Your requests" }));
+    flush();
+    const search = screen.getByRole("combobox", { name: "Search requests" });
+    expect(search).toHaveAttribute("placeholder", "Search requests");
+  });
+
   it("NewChatButton is a plus button named New chat", async () => {
     const onClick = vi.fn();
     render(() => <NewChatButton onClick={onClick} />);

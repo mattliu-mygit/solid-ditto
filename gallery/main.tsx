@@ -237,7 +237,7 @@ function CodexChat(props: { mode: "light" | "dark" }) {
           label: running() ? (answered() ? "Codex is working…" : "Codex is waiting for you") : null,
           since: started,
           elapsed: true,
-          attention: running() && !answered() ? { text: "1 request waiting", onJump: jump } : null,
+          attention: running() && !answered() ? { text: "1 approval waiting", onJump: jump } : null,
         }}
         queue={{
           items: queue(),
@@ -396,10 +396,14 @@ function ChipMenus() {
   const [trubbish, setTrubbish] = createSignal("auto");
   const [full, setFull] = createSignal("full");
   return (
-    <Section title="ComposerChip menus: a level and what it lets the agent do">
+    <Section title="ComposerChip menus: a level and what it lets the agent do, and a fixed level">
       <div class="g-card g-chip-row">
         <ComposerChip icon={<ShieldIcon />} label={`Permissions: ${trubbish() === "auto" ? "Auto" : "Ask"}`} items={PERMISSIONS} value={trubbish()} onSelect={setTrubbish} />
         <ComposerChip icon={<ShieldIcon />} label={`Permissions: ${full() === "full" ? "Full" : "Ask"}`} items={FULL_OR_ASK} value={full()} onSelect={setFull} />
+        {/* A level the user can't change here: words with the tooltip, no button. */}
+        <ComposerChip icon={<ShieldIcon />} label="Permissions: Auto" title="Auto: the agent runs what its mode judges safe, and asks about the rest">
+          Auto
+        </ComposerChip>
       </div>
     </Section>
   );
@@ -500,6 +504,7 @@ function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
           }
           contextBudgets={CONTEXT_BUDGETS[choice().ai]}
           contextBudget={choice().context_budget}
+          contextDefaultBudget={500_000}
           onContextBudget={(size) => {
             const { context_budget: _, ...rest } = choice();
             const next = size === undefined ? rest : { ...rest, context_budget: size };
@@ -831,7 +836,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <Section title="Thread, messages, live steps, streaming text, queue, composer">
         <Chat />
       </Section>
-      <Section title="AgentChat's view: Codex working, a request waiting, a queue; Enter steers, ⌘↵ queues, Esc stops">
+      <Section title="AgentChat's view: Codex working, an approval waiting, a queue; Enter steers, ⌘↵ queues, Esc stops">
         <CodexChat mode={props.mode} />
       </Section>
       <SidePanes />

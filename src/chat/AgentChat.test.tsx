@@ -360,11 +360,27 @@ describe("AgentChat", () => {
     expect(actions.stop).not.toHaveBeenCalled();
   });
 
-  it("points at the requests waiting, and the button moves the focus to the first", () => {
-    setup(chat([USER, APPROVAL, QUESTION], { status: "needs_you" }));
+  it("points at the approvals and questions waiting, named as such, and the button moves the focus to the first", () => {
+    const { setState } = setup(chat([USER, APPROVAL, QUESTION], { status: "needs_you" }));
     Element.prototype.scrollIntoView ??= () => {};
-    fireEvent.click(screen.getByRole("button", { name: "2 requests waiting" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 approval and 1 question waiting" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Deny" }));
+    const second = { ...APPROVAL, id: "p2" } as ChatItem;
+    setState(chat([USER, APPROVAL, second], { status: "needs_you" }));
+    flush();
+    expect(screen.getByRole("button", { name: "2 approvals waiting" })).toBeInTheDocument();
+    setState(chat([USER, QUESTION], { status: "needs_you" }));
+    flush();
+    expect(screen.getByRole("button", { name: "1 question waiting" })).toBeInTheDocument();
+  });
+
+  it("writes an MCP tool's name in a step as its server and the tool in words, the name kept in the tooltip", () => {
+    setup(chat([USER, step("s1", "mcp__golem__experiment_new", "completed"), step("s2", "Called mcp__cua__get-window_state", "completed"), step("s3", "Read mcp__notes.txt", "completed")]));
+    fireEvent.click(screen.getByRole("button", { name: /3 steps/ }));
+    flush();
+    const titles = [...document.querySelectorAll(".sc-step-title")];
+    expect(titles.map((title) => title.textContent)).toEqual(["golem · experiment new", "Called cua · get window state", "Read mcp__notes.txt"]);
+    expect(titles.map((title) => title.getAttribute("title"))).toEqual(["mcp__golem__experiment_new", "Called mcp__cua__get-window_state", null]);
   });
 
   it("shows the queue with Send now, Edit, and Remove, and a held queue with Resume", async () => {
@@ -553,7 +569,7 @@ describe("AgentChat's window", () => {
     Element.prototype.scrollIntoView ??= () => {};
     setup(chat([APPROVAL, ...messages(100)]), { windowSize: 10 });
     expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "1 request waiting" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 approval waiting" }));
     flush();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Deny" }));
     expect(drawnTexts()).toHaveLength(100);

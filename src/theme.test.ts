@@ -27,18 +27,19 @@ const LIGHT_OVERRIDES = ["text-muted", "text-subtle", "success", "warning", "err
 /** The colors that say a status: a StatusDot, a form's error, a Diff's added and deleted lines, a mark. */
 const STATUS = ["success", "warning", "error"];
 
-/** Each rule of src/components.css: its selectors, comments dropped, and its declarations. */
-const componentRules = [...readFileSync("src/components.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-  ([, selector, body]) => ({
+/** Each rule of a CSS file: its selectors, comments dropped, and its declarations. */
+const rulesOf = (file: string) =>
+  [...readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
     selectors: selector.split(",").map((part) => part.trim()),
     declarations: Object.fromEntries([...body.matchAll(/([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()])),
-  }),
-);
+  }));
+const componentRules = rulesOf("src/components.css");
+const chatRules = rulesOf("src/chat/chat.css");
 
-/** The value of `property` in the last rule of src/components.css that names `selector` and sets it. */
-function componentValue(selector: string, property: string): string {
-  const rule = [...componentRules].reverse().find((each) => each.selectors.includes(selector) && property in each.declarations);
-  if (!rule) throw new Error(`src/components.css sets no ${property} on ${selector}`);
+/** The value of `property` in the last rule of `rules` (src/components.css's by default) that names `selector` and sets it. */
+function componentValue(selector: string, property: string, rules = componentRules): string {
+  const rule = [...rules].reverse().find((each) => each.selectors.includes(selector) && property in each.declarations);
+  if (!rule) throw new Error(`no rule sets ${property} on ${selector}`);
   return rule.declarations[property];
 }
 
@@ -215,6 +216,14 @@ describe("theme", () => {
       expect(low).toEqual([]);
       // A step a reader sees from the page, as Radix's and Carbon's hover fills are (1.2:1 or more).
       expect(contrast(fill, color("background"))).toBeGreaterThanOrEqual(1.2);
+    });
+
+    // The user's message is a bubble on the page: its fill shows against the background (1.1:1 or
+    // more, as a light chat's gray bubble does on white), and its text and muted time read on it.
+    it(`draws the user's message on a fill that shows on the page, with its text readable on it, in ${mode}`, () => {
+      const fill = variableOf(componentValue('.sc-message[data-role="user"]', "background", chatRules), mode);
+      expect(Math.round(contrast(color(fill), color("background")) * 100) / 100).toBeGreaterThanOrEqual(1.1);
+      for (const text of ["text", "text-muted"]) expect({ text, ok: contrast(color(text), color(fill)) >= 4.5 }).toEqual({ text, ok: true });
     });
 
     it(`keeps the focus ring at 3:1 or more on the background in ${mode}`, () => {

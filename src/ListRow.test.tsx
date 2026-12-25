@@ -22,6 +22,9 @@ describe("ListRow and StatusDot", () => {
     expect(screen.getByRole("button", { name: /^Wooper 4 queued/ })).not.toHaveAttribute("aria-current");
     expect(selected.querySelector(".pt-status-dot")).toHaveAttribute("data-status", "success");
     expect(selected.querySelector(".pt-status-dot")).toHaveAttribute("aria-hidden", "true");
+    // A title or meta line cut to the row's width reads in full in its tooltip.
+    expect(selected.querySelector(".pt-list-row-title")).toHaveAttribute("title", "separate the cache configuration");
+    expect(selected.querySelector(".pt-list-row-meta-text")).toHaveAttribute("title", "widgets#101 · approve once CI passes");
     fireEvent.click(selected);
     expect(onClick).toHaveBeenCalledOnce();
     expect(await axeViolations()).toEqual([]);

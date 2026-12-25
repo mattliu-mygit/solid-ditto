@@ -86,4 +86,27 @@ describe("ComposerChip", () => {
     await waitFor(() => expect(chip).toHaveAccessibleName("Ask"));
     expect(chip.querySelector(".sc-composer-chip-text")).toHaveTextContent(/^Ask$/);
   });
+
+  it("with neither onClick nor items, is no button: its words with the tooltip, read as label", async () => {
+    render(() => (
+      <p>
+        <ComposerChip icon={<ShieldIcon />} label="Permissions: Auto" title={LEVELS.auto}>
+          Auto
+        </ComposerChip>
+        <ComposerChip title={LEVELS.ask}>Ask</ComposerChip>
+      </p>
+    ));
+    expect(screen.queryByRole("button")).toBeNull();
+    const chip = document.querySelector<HTMLElement>(".sc-composer-chip")!;
+    expect(chip.tagName).toBe("SPAN");
+    expect(chip).toHaveAttribute("title", LEVELS.auto);
+    expect(chip).not.toHaveAttribute("tabindex");
+    // A screen reader reads the label in place of the word it stands for.
+    expect(screen.getByText("Permissions: Auto")).toHaveClass("sc-visually-hidden");
+    expect(screen.getByText("Auto")).toHaveAttribute("aria-hidden", "true");
+    const bare = document.querySelectorAll<HTMLElement>(".sc-composer-chip")[1];
+    expect(bare).toHaveTextContent(/^Ask$/);
+    expect(bare).toHaveAttribute("title", LEVELS.ask);
+    expect(await axeViolations()).toEqual([]);
+  });
 });

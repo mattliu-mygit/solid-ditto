@@ -89,9 +89,14 @@ The page reads the chat again after each change; approvals are answered by the p
 action. While the agent works, Enter steers, ⌘↵ queues, Esc stops. The composer is one box with
 its controls inside: a side panel adds `header`, `composerToolbar` (`ComposerChip`s),
 `composerToolbarEnd` (`<AgentPicker variant="compact" …>`), and the context ring's
-`contextBudgets` / `contextBudget` / `onContextBudget`. Use the parts alone (`Thread`, `Message`,
+`contextBudgets` / `contextBudget` / `onContextBudget`, with `contextDefaultBudget` when the page
+knows the size Default compacts at ("Default (500k)"). A `ComposerChip` for a level the user can't
+change there takes no `onClick` or `items` and is words with its tooltip, not a button; pass its
+`label` ("Permissions: Auto"), which a screen reader reads. Where a chat is called something else,
+pass `ChatHistory` its `label` and `searchLabel` ("Your requests", "Search requests"), and AgentChat
+the `headingLevel` that fits the page's headings for its approval and question cards. Use the parts alone (`Thread`, `Message`,
 `Steps`, `Composer`, …) only for a timeline that isn't an eevee-chat chat. A page on its own
-`Composer` draws AgentChat's ring with `<ContextRing context budgets budget onBudget />` in
+`Composer` draws AgentChat's ring with `<ContextRing context budgets budget defaultBudget onBudget />` in
 `toolbarEnd` before `<AgentPicker variant="compact" …>`; the row keeps both at 320 pixels. Lay out a page beside its
 chat with `SplitPane`. AgentChat draws the newest 80 rows and older ones as the reader scrolls up;
 a page that reads only a window of a long chat (eevee-chat's `first_seq` and `has_older`) passes

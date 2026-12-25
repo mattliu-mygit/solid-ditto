@@ -1324,8 +1324,9 @@
 }
 
 /* Forced colors (Windows' contrast themes) draw no backgrounds or shadows. A picked row's bar is a
-   border there, and a picked cell or tile an outline, in the selection color. A heatmap's cells and
-   an outcome bar's parts keep their colors, which are the data; their text was chosen to read on them. */
+   border there, and a picked cell or tile an outline, in the selection color. A heatmap's cells, an
+   outcome bar's parts, and a treemap's tiles and their legend's swatches keep their colors, which are
+   the data; their text was chosen to read on them, and each swatch gets an outline. */
 @media (forced-colors: active) {
   .dt-tile {
     border-color: CanvasText;
@@ -1348,7 +1349,14 @@
   .dt-heat td,
   .dt-heat-swatch,
   .dt-outcome-part,
-  .dt-outcome-swatch {
+  .dt-outcome-swatch,
+  .dt-tile,
+  .dt-treemap-rest,
+  .dt-treemap-swatch {
     forced-color-adjust: none;
+  }
+
+  .dt-treemap-swatch {
+    outline: 1px solid CanvasText;
   }
 }

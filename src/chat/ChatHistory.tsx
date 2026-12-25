@@ -29,6 +29,8 @@ export interface ChatHistoryProps {
   modelLabel?(ai: string, model: string): string;
   /** The button's and the list's accessible name. Default "Chat history". */
   label?: string;
+  /** The search box's accessible name and placeholder, such as "Search requests" where a chat is a request. Default "Search chats". */
+  searchLabel?: string;
   class?: string;
 }
 
@@ -195,12 +197,12 @@ export function ChatHistory(props: ChatHistoryProps) {
             type="search"
             class="sc-history-search"
             role="combobox"
-            aria-label="Search chats"
+            aria-label={props.searchLabel ?? "Search chats"}
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={shown().length > 0 ? optionId(active()) : undefined}
-            placeholder="Search chats"
+            placeholder={props.searchLabel ?? "Search chats"}
             value={query()}
             onInput={(event) => {
               const text = event.currentTarget.value;

@@ -32,7 +32,7 @@ import {
 } from "../src";
 import { Kbd } from "../src/Kbd";
 import { drafts, helperPatch, lazyPatch, newFile, oldFile, type DraftComment } from "./core-fixtures";
-import { BotIcon, ChatIcon, EllipsisIcon, ExternalIcon, FilterIcon, PanelRightIcon, PullRequestIcon, SearchIcon } from "../src";
+import { ArrowLeftIcon, BotIcon, ChatIcon, EllipsisIcon, ExternalIcon, FilterIcon, PanelRightIcon, PullRequestIcon, SearchIcon } from "../src";
 
 // The gallery shows every core component with invented data. `?dialog` opens the dialog at load,
 // for screenshots; `?theme=dark` or `?theme=light` sets the theme, which Sigil's variables take from
@@ -185,6 +185,9 @@ function Gallery() {
               Submit review
             </Button>
             <Button>Retry now</Button>
+            <Button>
+              <ArrowLeftIcon /> Back to the list
+            </Button>
             <Button>Poll now</Button>
             <Button disabled>Save</Button>
             <IconButton label="Search">

@@ -169,13 +169,23 @@
   min-inline-size: 0;
 }
 
+/* The user's message is a bubble: in light mode on the sunken gray, 1.14:1 on the white page,
+   where the elevated surface is the page's own white; dark mode keeps the elevated surface,
+   lighter than its page. */
 .sc-message[data-role="user"] {
   justify-self: end;
   align-self: end;
   max-inline-size: 85%;
   padding: var(--s-space-8) var(--s-space-12);
   border-radius: var(--s-radius-button);
-  background: var(--s-surface-elevated);
+  background: light-dark(var(--s-surface-sunken), var(--s-surface-elevated));
+}
+
+/* Forced colors draw no backgrounds, so there the bubble is a border. */
+@media (forced-colors: active) {
+  .sc-message[data-role="user"] {
+    border: 1px solid CanvasText;
+  }
 }
 
 .sc-message[data-role="system"] {
@@ -577,6 +587,16 @@
   color: var(--s-text);
 }
 
+/* A chip with nothing to do is words, not a control: no pointer and no hover fill. */
+.sc-composer-chip[data-static] {
+  cursor: default;
+}
+
+.sc-composer-chip[data-static]:hover {
+  background: transparent;
+  color: var(--s-text-muted);
+}
+
 .sc-composer-chip:focus-visible {
   outline: var(--s-focus-ring-width) solid var(--s-focus-ring-color);
   outline-offset: 0;
@@ -661,16 +681,9 @@
   color: var(--s-warning);
 }
 
+/* The gauge: an outline and a wedge, both in the ring's color; the stroke widths are the SVG's own. */
 .sc-context-ring circle {
   fill: none;
-  stroke-width: 2;
-}
-
-.sc-context-ring-track {
-  stroke: var(--s-border-muted);
-}
-
-.sc-context-ring-fill {
   stroke: currentColor;
 }
 
@@ -744,6 +757,66 @@
 
 .sc-context-bar-rest {
   background: var(--s-border-muted);
+}
+
+/* The bar's key: a swatch of each part's color, its words, and its tokens. */
+.sc-context-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-space-4) var(--s-space-12);
+  margin: 0;
+  padding: 0;
+  color: var(--s-text-muted);
+  font-size: var(--s-size-xs);
+  list-style: none;
+}
+
+.sc-context-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-space-4);
+}
+
+.sc-context-legend-tokens {
+  color: var(--s-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-context-swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+}
+
+/* Forced colors draw no backgrounds: the bar and its key keep their colors, the data they show,
+   with the part used and the room left in the text and gray system colors on the window's. */
+@media (forced-colors: active) {
+  .sc-context-bar,
+  .sc-context-swatch {
+    forced-color-adjust: none;
+  }
+
+  .sc-context-bar {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .sc-context-root .sc-context-bar-used,
+  .sc-context-root:has([data-level]) .sc-context-bar-used {
+    background: CanvasText;
+  }
+
+  .sc-context-bar-left {
+    background: GrayText;
+  }
+
+  .sc-context-bar-rest {
+    background: Canvas;
+  }
+
+  .sc-context-swatch {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* Compacts at: a label, then each size as a segment, the chosen one outlined, as in the picker. */

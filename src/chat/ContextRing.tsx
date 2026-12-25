@@ -15,6 +15,11 @@ export interface ContextRingProps {
   budgets?: readonly number[];
   /** The size chosen, the choice's `context_budget`; undefined is Default. */
   budget?: number;
+  /**
+   * The size Default compacts at, when the product knows it, such as 500k for a model whose window
+   * is 1M: "Compacts at" then reads "Default (500k)". Without it, plain "Default".
+   */
+  defaultBudget?: number;
   /** The user chose a size, or Default (undefined). */
   onBudget?(size: number | undefined): void;
 }
@@ -23,8 +28,13 @@ export interface ContextRingProps {
 const NOTICED = 0.7;
 const WARNED = 0.9;
 
-/** The circle's radius in its 16-unit box, leaving room for the stroke. */
-const RADIUS = 6;
+/**
+ * The gauge in its 16-unit box: a circle's outline, and inside it a wedge that fills clockwise from
+ * 12 o'clock, drawn as the dash of a circle whose stroke is as wide as its diameter, so the dash
+ * fills from the center out. A wedge rather than an arc, which at a low fill reads as a spinner.
+ */
+const OUTLINE = { r: 7, width: 1.25 };
+const WEDGE = 2.75;
 
 /** "312k of 500k tokens before it compacts", "312k of 1M tokens", or "312k tokens" with no limit known. */
 function ringWords(context: ContextTokens) {
@@ -40,6 +50,22 @@ function summaryWords(context: ContextTokens) {
   if (context.compacts_at) return [`${used} of ${formatTokens(context.compacts_at)} before it compacts`, window].filter(Boolean).join(" · ");
   if (context.window) return `${used} of the ${formatTokens(context.window)} window`;
   return `${used} used`;
+}
+
+/**
+ * The key under the bar: each part drawn, in words, with its tokens. Nothing while no limit is known,
+ * when the bar has no parts.
+ */
+function legendParts(context: ContextTokens) {
+  const limit = context.compacts_at ?? context.window;
+  if (!limit) return [];
+  const compacts = Math.max(context.used, limit);
+  const parts = [
+    { part: "used", words: "Used", tokens: context.used },
+    { part: "left", words: context.compacts_at ? "Left before it compacts" : "Left in the window", tokens: compacts - context.used },
+  ];
+  if (context.compacts_at && context.window && context.window > compacts) parts.push({ part: "rest", words: "Rest of the window", tokens: context.window - compacts });
+  return parts;
 }
 
 /** "290k read from cache · 18k new · 4k written to cache · 2k output". */
@@ -60,13 +86,14 @@ function barParts(context: ContextTokens) {
 }
 
 /**
- * A 16-pixel circle that fills as the agent's context nears the size at which it compacts, or the
- * model's window when the session set no budget: muted under 70%, the text color from 70%, and the
- * warning color from 90%. It is a button named "Context: 312k of 500k tokens before it compacts"
- * that opens a popover upward: the same in words with the window, a bar of the context used, the
- * room left before it compacts, and the rest of the window, the last turn's tokens and the chat's
- * when known, and, with `budgets` and `onBudget`, a "Compacts at" choice. Hidden only while
- * `context` is null; right after a compaction, `used` 0, it is an empty ring.
+ * A 16-pixel gauge, a circle whose wedge fills as the agent's context nears the size at which it
+ * compacts, or the model's window when the session set no budget: muted under 70%, the text color
+ * from 70%, and the warning color from 90%. It is a button named "Context: 312k of 500k tokens
+ * before it compacts" that opens a popover upward: the same in words with the window; a bar of the
+ * context used, the room left before it compacts, and the rest of the window, with a key naming
+ * each and its tokens; the last turn's tokens and the chat's when known; and, with `budgets` and
+ * `onBudget`, a "Compacts at" choice. Hidden only while `context` is null; right after a
+ * compaction, `used` 0, it is an empty circle.
  */
 export function ContextRing(props: ContextRingProps) {
   const id = createUniqueId();
@@ -91,9 +118,18 @@ export function ContextRing(props: ContextRingProps) {
             data-level={fraction() >= WARNED ? "warning" : fraction() >= NOTICED ? "noticed" : undefined}
           >
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <circle class="sc-context-ring-track" cx="8" cy="8" r={RADIUS} />
+              <circle class="sc-context-ring-track" cx="8" cy="8" r={OUTLINE.r} stroke-width={OUTLINE.width} />
               {/* pathLength 100 makes the dash's length the percent filled; it starts at 12 o'clock. */}
-              <circle class="sc-context-ring-fill" cx="8" cy="8" r={RADIUS} pathLength="100" stroke-dasharray={`${fraction() * 100} 100`} transform="rotate(-90 8 8)" />
+              <circle
+                class="sc-context-ring-fill"
+                cx="8"
+                cy="8"
+                r={WEDGE}
+                stroke-width={2 * WEDGE}
+                pathLength="100"
+                stroke-dasharray={`${fraction() * 100} 100`}
+                transform="rotate(-90 8 8)"
+              />
             </svg>
           </button>
           {/* Beside the button rather than in a portal, so it keeps the theme of the page part around it;
@@ -109,6 +145,18 @@ export function ContextRing(props: ContextRingProps) {
                 <span class="sc-context-bar-left" style={{ "inline-size": `${barParts(context()).left}%` }} />
                 <span class="sc-context-bar-rest" style={{ "inline-size": `${barParts(context()).rest}%` }} />
               </div>
+              <Show when={legendParts(context()).length}>
+                <ul class="sc-context-legend">
+                  <For each={legendParts(context())}>
+                    {(entry) => (
+                      <li>
+                        <i class={`sc-context-swatch sc-context-bar-${entry.part}`} aria-hidden="true" />
+                        {entry.words} <span class="sc-context-legend-tokens">{formatTokens(entry.tokens)}</span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
               {/* Until a turn says its usage, last_turn is null and turns_total all zeros, so neither shows. */}
               <Show when={context().last_turn}>
                 {(turn) => (
@@ -127,7 +175,7 @@ export function ContextRing(props: ContextRingProps) {
                         {(size) => (
                           <label class="sc-context-segment">
                             <input type="radio" class="sc-visually-hidden" name={`${id}-budget`} checked={size === props.budget} onChange={() => props.onBudget?.(size)} />
-                            {size === undefined ? "Default" : formatTokens(size)}
+                            {size === undefined ? (props.defaultBudget ? `Default (${formatTokens(props.defaultBudget)})` : "Default") : formatTokens(size)}
                           </label>
                         )}
                       </For>

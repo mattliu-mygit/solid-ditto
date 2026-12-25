@@ -38,6 +38,18 @@ export function shortModel(label: string): string {
   return MAKER_WORDS.has(first) && /^\p{L}/u.test(rest[0] ?? "") ? rest.join(" ") : label;
 }
 
+/** An MCP tool's name as the CLIs write it, `mcp__<server>__<tool>`, as a word of its own. */
+const MCP_TOOL = /\bmcp__([\w-]+?)__([\w-]+)/g;
+
+/**
+ * A step's title with each MCP tool's name in words: its server, then the tool with its `_` and `-`
+ * as spaces, so "mcp__golem__experiment_new" reads "golem · experiment new" and "Called
+ * mcp__cua__get_window_state" "Called cua · get window state". Other titles stay as they are.
+ */
+export function toolWords(title: string): string {
+  return title.replace(MCP_TOOL, (_, server: string, tool: string) => `${server} · ${tool.replace(/[_-]+/g, " ").trim()}`);
+}
+
 /** A count of tokens in a few characters: 850, 312k, 1M, 1.5M. */
 export function formatTokens(tokens: number): string {
   if (tokens < 1000) return String(tokens);

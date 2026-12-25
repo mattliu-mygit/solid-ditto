@@ -158,10 +158,44 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   `ContextRingProps` from solid-ditto/chat, the ring AgentChat draws, with its props `context`,
   `budgets`, `budget`, and `onBudget`, for a page on its own `Composer`; it goes in `toolbarEnd`
   before the compact picker, and the grid above keeps both there. check:gallery draws such a
-  Composer with the long chip and checks its row at 320 and 240 pixels. What each product changes:
-  Wooper names its ask model there, since a choice with no model runs Wooper's configured ask
-  model, not the CLI's default; Prompting Time draws the ring in its Composer's `toolbarEnd`
-  before its picker; the others pass nothing and see no change.
+  Composer with the long chip and checks its row at 320 and 240 pixels. The plugin pages' and
+  Prompting Time's frontend audit found these, fixed in the same release:
+  - The user's message bubble was the page's own white in light mode, so only its indent showed
+    it. It is now on the sunken gray there (1.14:1 on white, its text and time 4.5:1 or more on
+    it); dark mode keeps the elevated surface. In forced colors it gets a border.
+  - The ContextRing, an arc at 9%, looked like a loading spinner. It is now a gauge, a circle with
+    a wedge that fills clockwise from 12 o'clock. Its popover's bar has a key naming each part and
+    its tokens ("Used 46k", "Left before it compacts 454k", "Rest of the window 500k"), and
+    `defaultBudget` (AgentChat's `contextDefaultBudget`) names Default's size, "Default (500k)",
+    when the product knows it; Ditto doesn't, since a product may set its own.
+  - A `ComposerChip` with neither `onClick` nor `items` was a button that did nothing, named only
+    by its word. It is now the same words with the tooltip, no button, and a screen reader reads
+    its `label`, such as "Permissions: Auto", in their place.
+  - AgentChat's status button said "1 request waiting", which in a product whose tasks are requests
+    reads as a queued task. It now names what waits: "1 approval waiting", "2 questions waiting",
+    or "1 approval and 1 question waiting". `ChatHistory`'s `searchLabel` names its search box
+    (default "Search chats").
+  - A `.pt-input`'s built-in width (20 characters, wider in WebKit) set the least width of a column
+    holding it, so a sidebar with a search field couldn't narrow past 383 pixels in WebKit. It now
+    has `inline-size: 100%`, which adds nothing to the column's least width; a `.pt-input` outside
+    a flex row now fills its container rather than its built-in width.
+  - An svg in a `Button`, such as a back arrow, drew at 0×0; it now takes the icon size
+    IconButton's does.
+  - `ListRow`'s title and meta line, and a treemap tile, cut to their width, have their whole
+    text as a tooltip.
+  - In forced colors, a treemap's tiles drew alike and its legend's swatches and the context bar
+    vanished. The tiles and swatches keep their colors there, as a heatmap's cells do, each swatch
+    outlined, and the bar is drawn in the text and gray system colors.
+  - A step's MCP tool, such as `mcp__golem__experiment_new`, reads "golem · experiment new", the
+    name kept in its tooltip.
+  - The approval card's heading level was already `headingLevel` (ApprovalCard's and AgentChat's).
+  check:gallery checks a Button's icon size, a column with a text field narrowing in Chrome and
+  WebKit, and the treemap's tones, its swatches, and the context bar in forced colors. What each
+  product changes: Wooper names its ask model there, since a choice with no model runs Wooper's
+  configured ask model, not the CLI's default, and passes its read-only level chip's `label`
+  ("Permissions: Auto"); Prompting Time draws the ring in its Composer's `toolbarEnd` before its
+  picker; Rotom passes `searchLabel` ("Search requests") and AgentChat's `headingLevel`; each
+  product with AgentChat may pass `contextDefaultBudget`; the others see the fixes with no change.
 
 ## Follow the frontier agents
 
@@ -368,7 +402,7 @@ AgentChat draws through ChatView. Ditto stopped exporting it in 0.15.0, since ev
 is an AgentChat; the gallery still draws it alone, for its keys.
 
 ```tsx
-<ChatView status={{ label: "Codex is working…", attention: { text: "2 requests waiting", onJump } }}
+<ChatView status={{ label: "Codex is working…", attention: { text: "1 approval and 1 question waiting", onJump } }}
           queue={{ items, onSendNow, onRemove, editing, onEdit, onSaveEdit, onCancelEdit }}
           thread={{ label: "Conversation", autoFollow, ref }}
           value={draft()} onInput={setDraft} onSubmit={send} running onSteer={…} onQueue={…} onStop={…}>

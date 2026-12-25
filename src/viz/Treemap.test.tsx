@@ -66,6 +66,8 @@ describe("Treemap", () => {
     expect(tiles[1]).toHaveAttribute("data-tone", "neutral");
     expect(tiles[3]).toHaveAttribute("data-tone", "warning");
     expect(tiles[0]).toHaveTextContent("widgets/target150 GiB · Can be deleted");
+    // A label cut short reads in full in the tooltip.
+    expect(tiles.map((tile) => tile.getAttribute("title"))).toEqual(tiles.map((tile) => tile.getAttribute("aria-label")));
     // 0.2 of 266.2 of 600 × 210 pixels is about 95 square pixels: too small for any words.
     expect(tiles[4]).toHaveTextContent("");
     fireEvent.click(tiles[2]);

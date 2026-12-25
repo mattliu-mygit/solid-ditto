@@ -30,6 +30,13 @@
   white-space: nowrap;
 }
 
+/* An icon beside a Button's words, such as a back arrow, at the size IconButton draws it. */
+.pt-button > svg {
+  flex: none;
+  inline-size: var(--s-control-icon-size);
+  block-size: var(--s-control-icon-size);
+}
+
 .pt-button[data-variant="primary"] {
   border-color: var(--s-primary);
   background: var(--s-primary);
@@ -148,8 +155,12 @@
   font-size: var(--s-size-sm);
 }
 
+/* A text field fills its row. Its width is a percentage, not the built-in one (20 characters,
+   wider in WebKit), so a column holding it, such as a sidebar with a search field, can narrow past
+   that: a field whose width is a percentage adds nothing to its column's least width. */
 .pt-input {
   flex: 1;
+  inline-size: 100%;
 }
 
 .pt-input[type="number"] {

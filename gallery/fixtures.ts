@@ -58,6 +58,7 @@ export const AGENT_STATES: { title: string; name: string; state: ChatState; slot
       status: "running",
       items: [
         ASKED,
+        { kind: "step", id: "s0", tool: "other", title: "mcp__trubbish__free_space", detail: null, status: "completed", started_at: Date.now() - 90_000 },
         { kind: "step", id: "s1", tool: "search", title: "List the largest folders in ~", detail: "du -d 1 -h ~", status: "completed", started_at: Date.now() - 80_000 },
         { kind: "step", id: "s2", tool: "read", title: "Read ~/.npmrc", detail: null, status: "failed", started_at: Date.now() - 70_000 },
         { kind: "step", id: "s3", tool: "execute", title: "Measure ~/Library/Caches", detail: "du -sh ~/Library/Caches", status: "running", started_at: Date.now() - 12_000 },

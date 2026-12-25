@@ -31,6 +31,9 @@ function setup(initial: ContextTokens | null, more: Partial<ContextRingProps> = 
   return { ring, filled, set, open, onBudget };
 }
 
+/** The key under the bar, each part's words and tokens. */
+const legend = () => [...document.querySelectorAll<HTMLElement>(".sc-context-legend li")].map((entry) => entry.textContent?.replace(/\s+/g, " ").trim());
+
 const bar = () => [...document.querySelectorAll<HTMLElement>(".sc-context-bar > span")].map((part) => part.style.inlineSize);
 
 describe("ContextRing", () => {
@@ -41,6 +44,15 @@ describe("ContextRing", () => {
     expect(filled()).toBe("62.4 100");
     expect(ring()).not.toHaveAttribute("data-level");
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("draws a gauge, a wedge filling clockwise from 12 o'clock inside a circle, rather than an arc that reads as a spinner", () => {
+    const { ring } = setup(context({ used: 46_000, window: 1_000_000, compacts_at: 500_000 }));
+    const outline = ring()!.querySelector("circle.sc-context-ring-track")!;
+    const wedge = ring()!.querySelector("circle.sc-context-ring-fill")!;
+    expect(Number(outline.getAttribute("r"))).toBeGreaterThan(2 * Number(wedge.getAttribute("r")));
+    // A stroke as wide as its circle's diameter fills from the center out: its dash is a wedge.
+    expect(Number(wedge.getAttribute("stroke-width"))).toBe(2 * Number(wedge.getAttribute("r")));
   });
 
   it("measures against the window when the session set no budget", () => {
@@ -86,6 +98,7 @@ describe("ContextRing", () => {
       "This chat: 1.2M read from cache · 90k new · 20k written to cache · 15k output",
     ]);
     expect(bar()).toEqual(["31.2%", "18.8%", "50%"]);
+    expect(legend()).toEqual(["Used 312k", "Left before it compacts 188k", "Rest of the window 500k"]);
     expect(within(popover).queryByRole("group", { name: "Compacts at" })).toBeNull();
     expect(await axeViolations()).toEqual([]);
     fireEvent.keyDown(popover, { key: "Escape" });
@@ -102,9 +115,11 @@ describe("ContextRing", () => {
       "This chat: 0 read from cache · 1k new · 0 written to cache · 500 output",
     ]);
     expect(bar()).toEqual(["31.2%", "68.8%", "0%"]);
+    expect(legend()).toEqual(["Used 312k", "Left in the window 688k"]);
     // No turn has said its usage: turns_total is all zeros, and neither line shows.
     first.set(context({ used: 312_000, window: null, compacts_at: null }));
     expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["312k used"]);
+    expect(legend()).toEqual([]);
   });
 
   it("offers the sizes it compacts at with budgets and onBudget, Default first and the chosen one checked", async () => {
@@ -120,6 +135,14 @@ describe("ContextRing", () => {
     fireEvent.click(sizes.getByRole("radio", { name: "Default" }));
     expect(onBudget).toHaveBeenLastCalledWith(undefined);
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("names Default's size when defaultBudget says it", async () => {
+    const { open, onBudget } = setup(context({ used: 100_000, window: 1_000_000, compacts_at: 200_000 }), { budgets: [200_000, 500_000], budget: 200_000, defaultBudget: 500_000 });
+    const sizes = within(within(await open()).getByRole("group", { name: "Compacts at" }));
+    expect(sizes.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["Default (500k)", "200k", "500k"]);
+    fireEvent.click(sizes.getByRole("radio", { name: "Default (500k)" }));
+    expect(onBudget).toHaveBeenLastCalledWith(undefined);
   });
 });
 

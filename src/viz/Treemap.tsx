@@ -216,6 +216,8 @@ export function Treemap(props: TreemapProps) {
         data-busy={tile().busy ? "" : undefined}
         tabindex={focusId() === tile().id ? 0 : -1}
         aria-label={name(tile())}
+        // A tile's label and meta are cut to its size; the tooltip has them whole.
+        title={name(tile())}
         aria-current={props.selected === tile().id ? "true" : undefined}
         style={percent(size(), tileProps.parent)}
         onClick={() => {

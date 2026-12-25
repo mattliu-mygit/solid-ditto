@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetSizes, formatTokens, makerOf, readableModel, shortModel } from "./names";
+import { budgetSizes, formatTokens, makerOf, readableModel, shortModel, toolWords } from "./names";
 
 describe("readableModel", () => {
   it.each([
@@ -66,4 +66,15 @@ describe("budgetSizes", () => {
     expect(budgetSizes([200_000, 300_000], 300_000)).toEqual([200_000, 300_000]);
     expect(budgetSizes([200_000, 300_000], undefined)).toEqual([200_000, 300_000]);
   });
+});
+
+describe("toolWords", () => {
+  it.each([
+    ["mcp__golem__experiment_new", "golem · experiment new"],
+    ["Called mcp__cua__get_window_state", "Called cua · get window state"],
+    ["mcp__my-server__list-items_all", "my-server · list items all"],
+    ["Run du -sh ~/.cache", "Run du -sh ~/.cache"],
+    ["Read mcp__notes.txt", "Read mcp__notes.txt"],
+    ["Read ~/x_mcp__a__b", "Read ~/x_mcp__a__b"],
+  ])("%s reads %s", (title, words) => expect(toolWords(title)).toBe(words));
 });

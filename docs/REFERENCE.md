@@ -152,10 +152,14 @@ older pages, pass `autoFollow={false}` and place the reading position with the T
 
 AgentChat draws `user` and `assistant` items as Messages; consecutive `step` items as one Steps
 list, each step updated in place as eevee-chat writes it again under its id, and a finished run of
-several steps folded behind one line ("6 steps · 1 failed") while the run still going stays open; `approval` and
+several steps folded behind one line ("6 steps · 1 failed") while the run still going stays open, an
+MCP tool's name in a step's title (`mcp__golem__experiment_new`) written "golem · experiment new"
+with the name in its tooltip; `approval` and
 `question` as ApprovalCards that answer through `actions.answer`; `proposal` through
 `renderProposal`; `note` as a notice; and `ended` as nothing when completed, "Stopped." when
-interrupted, and an ErrorNotice when failed. A kind the page doesn't know draws nothing.
+interrupted, and an ErrorNotice when failed. A kind the page doesn't know draws nothing. While
+approvals or questions wait, the status line's button names them ("1 approval waiting", "1
+approval and 2 questions waiting") and moves the focus to the first.
 `src/chat/agentChat.gen.ts` is eevee-chat's `bindings/chat-format.ts`, copied at the eevee commit
 its header names by `node scripts/sync-chat-format.mjs <eevee checkout>`; a test fails when the copy
 was edited by hand. A format change is released in eevee-chat and Ditto together.
@@ -295,19 +299,24 @@ and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat`
 closes the menu; the other choices leave it open, so the effort and Fast can follow the model.
 Until `choices` loads, both variants show the choice's model id in words ("GPT-6 Sol · High").
 
-**The context ring** AgentChat draws is a 16-pixel circle that fills as the agent's context nears the size it compacts
-at (`context.compacts_at`), or the model's window without one: muted under 70%, the text color from
+**The context ring** AgentChat draws is a 16-pixel gauge, a circle whose wedge fills clockwise from
+12 o'clock as the agent's context nears the size it compacts at (`context.compacts_at`), or the
+model's window without one: muted under 70%, the text color from
 70%, and the warning color from 90%. It is a button named "Context: 312k of 500k tokens before it
 compacts" ("Context: 312k of 1M tokens" without a budget, "Context: 312k tokens" with neither
 limit), whose tooltip says the same without "Context:". It hides only while `context` is null;
-right after a compaction, `used` 0, it is an empty ring. A click opens a popover upward, kept in
+right after a compaction, `used` 0, it is an empty circle. A click opens a popover upward, kept in
 the window, titled "Context": "312k of 500k before it compacts · window 1M" ("312k of the 1M
 window" without a budget, "312k used" with neither); a bar of the context used, the room left
-before it compacts, and the rest of the window; "Last turn: 290k read from cache · 18k new · 4k
+before it compacts, and the rest of the window, with a key under it naming each part and its
+tokens ("Used 312k", "Left before it compacts 188k", "Rest of the window 500k"; "Left in the
+window" without a budget; none with neither limit); "Last turn: 290k read from cache · 18k new · 4k
 written to cache · 2k output" from `context.last_turn`, and "This chat: …" from
 `context.turns_total`; and, with AgentChat's `contextBudgets` and
 `onContextBudget`, a "Compacts at" choice of Default and each size, the `contextBudget` given
-checked, which calls `onContextBudget` with the size, or undefined for Default. Esc or a
+checked, which calls `onContextBudget` with the size, or undefined for Default. Default reads
+"Default (500k)" with `contextDefaultBudget` 500 000, the size Default compacts at when the
+product knows it, such as eevee-chat's 500k for a model whose window is 1M or more. Esc or a
 click outside closes it and gives the focus back to the ring. The two token lines show once
 a turn has said its usage (`last_turn` not null); until then `turns_total` is all zeros, and
 neither shows.
@@ -315,8 +324,8 @@ neither shows.
 **`ContextRing`** is that ring alone, for a page that draws its own `Composer` rather than
 AgentChat, such as Prompting Time's. Its props are AgentChat's under shorter names: `context` (a
 `ContextTokens`, or null to draw nothing), `budgets` (the sizes under "Compacts at", such as
-`CONTEXT_BUDGETS[choice.ai]`), `budget` (the choice's `context_budget`; undefined is Default), and
-`onBudget(size)` (undefined for Default); "Compacts at" shows only with both `budgets` and
+`CONTEXT_BUDGETS[choice.ai]`), `budget` (the choice's `context_budget`; undefined is Default),
+`defaultBudget` (Default's size, when known), and `onBudget(size)` (undefined for Default); "Compacts at" shows only with both `budgets` and
 `onBudget`. Put it in `toolbarEnd` before the compact picker, where AgentChat puts it, and the
 narrow row keeps both, as above: past the ring's 24 pixels and the picker's 4rem the toolbar gives
 way.
@@ -339,7 +348,9 @@ choice: each item is checked when its `value` matches, says what it does in its 
 ("Auto: runs what its mode judges safe without asking"), and may carry an `icon`, a function such as
 `ShieldIcon`; the chip shows the chosen item's icon and label unless you pass its own. Name it with
 `label`, starting with its words ("Permissions: Auto"), and say what the level does in `title`, its
-tooltip. An icon alone, such as ＋, needs `label`.
+tooltip. An icon alone, such as ＋, needs `label`. With neither `onClick` nor `items`, as for a
+level the user can't change there, it is no button: the same icon and words with the tooltip, not
+focusable, and a screen reader reads `label` in place of the words.
 
 **`ChatHistory`** is a clock button for the header that opens the past chats over the page: a
 search box over a list, newest first by `last_at`, each with its title ("New chat" while it has none), how
@@ -350,7 +361,8 @@ in words ("claude-opus-5-5-medium" reads "Claude Opus 5.5 Medium"). The focus st
 box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each opening starts with the
 search cleared and the open chat in view. The list opens under the button, or over it when there
 is more room above, no taller than the room on its side. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
-for the query. Pass `onMore` only while older chats remain. `ChatSummary` is eevee-chat's, one of
+for the query. `searchLabel` names the search box and is its placeholder (default "Search chats"),
+such as "Search requests" beside `label` "Your requests". Pass `onMore` only while older chats remain. `ChatSummary` is eevee-chat's, one of
 `ChatList`'s `chats`, and `ChatList.next` says whether to pass `onMore`. `NewChatButton` is the plus button beside it.
 Both popups are fixed to the window, so a pane that scrolls or clips doesn't cut them, and sit
 beside their button in the DOM, so they keep the theme around it.
@@ -446,7 +458,7 @@ picks a color.
 its `tone`, and a click, Enter, or Space on it calls `onSelect(id)`. The layout is squarified
 (Bruls, Huizing, and van Wijk): the largest tiles first, each row of tiles kept as near square as it
 can be. A tile writes its label, value, and detail from 72 × 36 pixels, its label alone from 44 × 20,
-and nothing smaller; its accessible name always holds all of them. The map is one Tab stop: the
+and nothing smaller; its accessible name, and its tooltip, always hold all of them. The map is one Tab stop: the
 arrow keys move to the nearest tile that way, Home and End to the first and the last tile in
 reading order.
 
@@ -556,8 +568,9 @@ color, filled for a status and a ring for running work; a selected ListRow's or 
 SelectableList row's bar, and a picked chart row's, as a border in `Highlight`; a highlighted menu
 item, ChatHistory's active chat, and a picked heatmap cell or tile with a `Highlight` outline; a
 Diff's changed lines with a `+` or `-` before them, and a mark's line numbers with a border; the
-streaming cursor and SplitPane's line as borders. A heatmap's cells and an outcome bar's parts keep
-their own colors (`forced-color-adjust: none`), which are the data. Your own state drawn only as a
+streaming cursor, SplitPane's line, and the user's message bubble as borders; the context bar in
+the text and gray system colors. A heatmap's cells, an outcome bar's parts, and a treemap's tiles
+and legend swatches keep their own colors (`forced-color-adjust: none`), which are the data. Your own state drawn only as a
 background or a shadow needs the same: in `@media (forced-colors: active)`, a border or outline in a
 system color (`CanvasText`, `Highlight`). A `Highlight` fill under text doesn't work in Chrome, which
 draws a Canvas backplate behind the text. `npm run check:gallery` checks each of these in Chrome's

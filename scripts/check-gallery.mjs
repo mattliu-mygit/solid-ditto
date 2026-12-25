@@ -194,6 +194,17 @@ async function checkForcedColors(browser, name) {
     await frame();
     await shows("ChatHistory's active chat", await boxOf('.sc-history-item[aria-selected="true"]', null, true), attrFlip('.sc-history-item[aria-selected="true"]', "aria-selected", ["false", "true"]));
     await page.keyboard.press("Escape");
+    // The context popover's bar: the part used, against none.
+    await page.locator(".sc-context-ring").first().scrollIntoViewIfNeeded();
+    await page.locator(".sc-context-ring").first().click();
+    await page.locator(".sc-context-popover:not([hidden]) .sc-context-bar").waitFor();
+    await frame();
+    await shows("the context bar's part used", await boxOf(".sc-context-popover:not([hidden]) .sc-context-bar", null, true), (on) => page.evaluate((on) => {
+      const used = document.querySelector(".sc-context-popover:not([hidden]) .sc-context-bar-used");
+      if (on) (used.dataset.size = used.style.inlineSize), (used.style.inlineSize = "0%");
+      else used.style.inlineSize = used.dataset.size;
+    }, on));
+    await page.keyboard.press("Escape");
   }
 
   if (await load(vizUrl, () => page.locator(".dt-heat-cell").first().waitFor())) {
@@ -208,12 +219,15 @@ async function checkForcedColors(browser, name) {
       if (on) (td.dataset.fill = td.style.backgroundColor), (td.style.backgroundColor = "transparent");
       else td.style.backgroundColor = td.dataset.fill;
     }, on));
+    // A treemap tile's tone, which is its verdict, and the legend's swatch for it.
+    await shows("a treemap tile's tone", await boxOf('.dt-tile[data-tone="danger"]'), attrFlip('.dt-tile[data-tone="danger"]', "data-tone", ["neutral", "danger"]));
+    await shows("a treemap legend's swatch", await boxOf('.dt-treemap-swatch[data-tone="danger"]'), (on) => page.evaluate((on) => (document.querySelector('.dt-treemap-swatch[data-tone="danger"]').style.visibility = on ? "hidden" : ""), on));
     const picked = await boxOf('.dt-row[aria-pressed="false"]');
     await shows("a picked chart row's bar", { ...picked, width: 4 }, attrFlip('.dt-row[aria-pressed="false"]', "aria-pressed", ["true", "false"]));
   }
 
   if (missing.length) fail(`${name} forced colors: nothing shows of ${missing.join("; ")}`);
-  else console.log(`ok ${name} forced colors: status dots, selected rows' bars, a Diff's signs and mark, a highlighted menu item and chat, the streaming cursor, SplitPane's line, and a chart's colors and picked row show${name === "chromium" ? "" : " (WebKit draws the page's own colors)"}`);
+  else console.log(`ok ${name} forced colors: status dots, selected rows' bars, a Diff's signs and mark, a highlighted menu item and chat, the streaming cursor, SplitPane's line, the context bar, a chart's colors and picked row, and a treemap's tones and legend show${name === "chromium" ? "" : " (WebKit draws the page's own colors)"}`);
   await page.close();
 }
 
@@ -299,15 +313,15 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await page.keyboard.press("Enter");
   if (await working.count()) fail(`${name}: Enter on Stop didn't stop Codex`);
   if ((await focusedName()) !== "Message to Codex") fail(`${name}: after Stop the focus didn't come back to the box (focus on ${await focusedName()})`);
-  // AgentChat: Esc in a running chat's box calls stop(); "2 requests waiting" moves the focus to the
+  // AgentChat: Esc in a running chat's box calls stop(); "1 approval and 1 question waiting" moves the focus to the
   // first request's first option, and Enter on it calls answer().
   const agentEntry = (chatName) => light.locator("section.g-section", { has: page.locator(`[data-agent-chat="${chatName}"]`) });
   const runningChat = agentEntry("Running chat");
   await runningChat.getByRole("textbox", { name: "Message", exact: true }).press("Escape");
   if ((await runningChat.locator(".g-note").textContent()) !== "Called stop()") fail(`${name}: Esc in AgentChat's box didn't call stop()`);
   const needsYou = agentEntry("Chat that needs you");
-  await needsYou.getByRole("button", { name: "2 requests waiting" }).click();
-  if ((await focusedName()) !== "Deny") fail(`${name}: AgentChat's "2 requests waiting" didn't move the focus to the first request (focus on ${await focusedName()})`);
+  await needsYou.getByRole("button", { name: "1 approval and 1 question waiting" }).click();
+  if ((await focusedName()) !== "Deny") fail(`${name}: AgentChat's "1 approval and 1 question waiting" didn't move the focus to the first one (focus on ${await focusedName()})`);
   await page.keyboard.press("Enter");
   if ((await needsYou.locator(".g-note").textContent()) !== 'Called answer("p1", {"option":"reject"})') fail(`${name}: Enter on an AgentChat approval's option didn't call answer()`);
   // Tab reaches "Deny with guidance…" after the options; Enter opens its box, which takes the focus;
@@ -463,7 +477,10 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     const contextViolations = await paneAxe(`[data-theme="${mode}"] [data-side-pane="idle"]`);
     if (contextViolations.length) fail(`${name} ${mode} axe, the context popover open: ${contextViolations.join("; ")}`);
     await paneShot(idle, contextPopover, `ditto-side-pane-${name}-${mode}-context.png`);
-    await contextPopover.getByText("200k", { exact: true }).click();
+    const key = await contextPopover.locator(".sc-context-legend li").allTextContents();
+    if (key.join("; ") !== "Used 300k; Left before it compacts 200k; Rest of the window 500k" || !contextText.includes("Default (500k)"))
+      fail(`${name} ${mode}: the context bar's key or Default's size isn't there (${key.join("; ")})`);
+    await contextPopover.locator(".sc-context-segment").filter({ hasText: /^200k$/ }).click();
     await note.filter({ hasText: '"context_budget":200000' }).waitFor({ timeout: 2000 }).catch(() => fail(`${name} ${mode}: choosing 200k in the context popover didn't set the choice's context_budget`));
     await page.keyboard.press("Escape");
     await contextPopover.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${name} ${mode}: Esc didn't close the context popover`));
@@ -953,6 +970,26 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     else if (lazyMoves.length) fail(`${name} core: drawing a lazy Diff above the view${how} moved what the reader sees: ${lazyMoves.slice(0, 4).join("; ")}`);
     else console.log(`ok ${name} core: Lazy Diffs${how} drew ${atFirst} of 24 files at first, the rest as the list scrolled up from the end, without moving what the reader sees`);
   }
+  // An icon in a Button draws at the icon size, and a text field in a flex row lets the column
+  // holding it narrow past the field's built-in width (WebKit's is larger), as a sidebar's search does.
+  const sizes = await page.evaluate(() => {
+    const icon = [...document.querySelectorAll(".pt-button")].find((button) => button.textContent.includes("Back to the list")).querySelector("svg").getBoundingClientRect();
+    const probe = document.body.appendChild(document.createElement("div"));
+    probe.style.inlineSize = "var(--s-control-icon-size)";
+    const iconSize = probe.getBoundingClientRect().width;
+    probe.remove();
+    const host = document.createElement("div");
+    host.style.cssText = "display: flex; inline-size: 1000px";
+    host.innerHTML = '<div style="flex: 0 0 120px; display: flex; flex-direction: column"><div style="display: flex"><input class="pt-input" type="search" aria-label="Search"></div></div><div style="flex: 1"></div>';
+    document.body.append(host);
+    const column = host.firstElementChild.getBoundingClientRect().width;
+    const field = host.querySelector(".pt-input").getBoundingClientRect().width;
+    host.remove();
+    return { icon: [icon.width, icon.height], iconSize, column, field };
+  });
+  if (sizes.icon[0] !== sizes.iconSize || sizes.icon[1] !== sizes.iconSize) fail(`${name} core: an icon in a Button isn't ${sizes.iconSize} pixels square (${sizes.icon.join("×")})`);
+  else if (sizes.column !== 120 || sizes.field !== 120) fail(`${name} core: a 120-pixel column with a .pt-input in a flex row is ${sizes.column} pixels wide, its field ${sizes.field}`);
+  else console.log(`ok ${name} core: an icon in a Button is ${sizes.iconSize} pixels square, and a 120-pixel column keeps its width with a text field in it`);
   if (errors.length) fail(`${name} core page errors: ${errors.join("; ")}`);
   else console.log(`ok ${name} core: keyboard paths, no page errors`);
   await page.screenshot({ path: `${out}/ditto-core-gallery-${name}-dark.png`, fullPage: true });

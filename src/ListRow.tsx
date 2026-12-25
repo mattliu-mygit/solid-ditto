@@ -59,7 +59,8 @@ export function ListRow(props: ListRowProps) {
       <Show when={props.leading}>
         <span class="pt-list-row-leading">{props.leading}</span>
       </Show>
-      <span id={`${id}-title`} class="pt-list-row-title">
+      {/* The title and meta line are cut to one line; the tooltip has them whole. */}
+      <span id={`${id}-title`} class="pt-list-row-title" title={props.title}>
         {props.title}
       </span>
       <Show when={props.count !== undefined || props.trailing}>
@@ -75,7 +76,7 @@ export function ListRow(props: ListRowProps) {
       <Show when={props.meta}>
         <span class="pt-list-row-meta">
           <Show when={props.status}>{(status) => <StatusDot status={status()} />}</Show>
-          <span id={`${id}-meta`} class="pt-list-row-meta-text">
+          <span id={`${id}-meta`} class="pt-list-row-meta-text" title={props.meta}>
             {props.meta}
           </span>
         </span>
