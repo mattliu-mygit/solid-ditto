@@ -122,7 +122,7 @@ describe("Queue", () => {
   });
 
   it("says why a paused queue waits, with Resume and Clear", () => {
-    const { calls } = setup({ reason: "whooper ask refused: the review is locked" });
+    const { calls } = setup({ reason: "wooper ask refused: the review is locked" });
     expect(screen.getByText("Queue paused:")).toHaveClass("sc-danger");
     expect(screen.getByText(/the review is locked/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));

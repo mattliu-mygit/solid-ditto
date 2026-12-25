@@ -80,7 +80,7 @@ function Sidebar() {
       <h3 class="gallery-group gallery-group-foot">Background agents</h3>
       <ul class="gallery-rows">
         <li>
-          <ListRow icon={<BotIcon />} title="Whooper" count="4 queued" status="idle" meta="running · next poll 3:45 PM" {...row("whooper")} />
+          <ListRow icon={<BotIcon />} title="Wooper" count="4 queued" status="idle" meta="running · next poll 3:45 PM" {...row("wooper")} />
         </li>
       </ul>
     </aside>
@@ -95,7 +95,7 @@ function DraftThread(props: { annotation: () => DiffLineAnnotation<DraftComment>
   return (
     <section class="gallery-thread" aria-label={`Draft comment on line ${props.annotation().lineNumber}`}>
       <p class="gallery-thread-meta">
-        Whooper · {props.annotation().metadata.label} · score_test.go:{props.annotation().lineNumber} · draft
+        Wooper · {props.annotation().metadata.label} · score_test.go:{props.annotation().lineNumber} · draft
       </p>
       <Show when={editing()} fallback={<p class="gallery-thread-body">{body()}</p>}>
         <textarea class="gallery-thread-editor" aria-label="Comment" rows={3} value={body()} onInput={(event) => setBody(event.currentTarget.value)} />
@@ -447,7 +447,7 @@ function GalleryTabs() {
     <section class="gallery-section" aria-labelledby="tabs-heading">
       <h2 id="tabs-heading">Tabs and a text menu</h2>
       <Tabs
-        label="Whooper"
+        label="Wooper"
         tabs={[{ value: "runs", label: "Runs" }, { value: "logs", label: "Logs" }, { value: "settings", label: "Settings" }]}
         value={tab()}
         onChange={setTab}

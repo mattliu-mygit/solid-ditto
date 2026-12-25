@@ -79,7 +79,7 @@ const inView = (element: Element, scroller: Element) => {
 const LANGUAGES: Record<string, string> = { ts: "typescript", go: "go", py: "python", rs: "rust", css: "css", json: "json" };
 const languageOf = (path: string) => LANGUAGES[path.split(".").at(-1) ?? ""] ?? "text";
 
-/** The new and old sides of each hunk's lines, as Whooper's regions highlight them. */
+/** The new and old sides of each hunk's lines, as Wooper's regions highlight them. */
 function hunkSides(file: FileDiffMetadata): { news: string[]; olds: string[] }[] {
   const clean = (text: string | undefined) => (text ?? "").replace(/\r?\n$/, "");
   return file.hunks.map((hunk) => {
@@ -143,7 +143,7 @@ async function diffScenario() {
   const hosts: HTMLElement[] = [];
   const separators = files.map(() => createSignal<readonly number[]>([]));
   const scanned: number[] = [];
-  /** Whooper's regions: highlight each hunk again with scopes, then draw a separator from them. */
+  /** Wooper's regions: highlight each hunk again with scopes, then draw a separator from them. */
   const scan = async (file: FileDiffMetadata, index: number) => {
     const language = languageOf(file.name);
     for (const { news, olds } of hunkSides(file)) {

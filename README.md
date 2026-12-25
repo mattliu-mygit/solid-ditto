@@ -24,7 +24,7 @@ permission prompts it raises, the diffs it proposes, and the results of the expe
 It keeps no state. Your app keeps the data and talks to its own backend; the components draw what
 you pass and call you back when the user acts.
 [Prompting Time](https://github.com/mattliu-mygit/prompting-time),
-[Whooper](https://github.com/mattliu-mygit/whooper), and
+[Wooper](https://github.com/mattliu-mygit/wooper), and
 [Golem](https://github.com/mattliu-mygit/Golem) are built with it.
 
 ## What's inside

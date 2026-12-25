@@ -76,9 +76,9 @@ describe("EmptyState and Suggestions", () => {
 describe("ErrorNotice", () => {
   it("is an alert with its title and reason, and Retry outside the alert", async () => {
     const onRetry = vi.fn();
-    render(() => <ErrorNotice title="Failed:" onRetry={onRetry}>whooper ask gave no answer.</ErrorNotice>);
+    render(() => <ErrorNotice title="Failed:" onRetry={onRetry}>wooper ask gave no answer.</ErrorNotice>);
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Failed: whooper ask gave no answer.");
+    expect(alert).toHaveTextContent("Failed: wooper ask gave no answer.");
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(alert).not.toContainElement(retry);
     fireEvent.click(retry);

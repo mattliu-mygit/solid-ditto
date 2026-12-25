@@ -10,19 +10,19 @@ takes, the composer, the queue of messages waiting to send, and permission promp
 its own state and talks to its own backend. The library draws what the app hands it and calls the
 app back when the user acts.
 
-Written 2026-12-07, before the code, from an inventory of the two first consumers: Whooper's Ask
+Written 2026-12-07, before the code, from an inventory of the two first consumers: Wooper's Ask
 panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation view
 (`src/features/timeline/*`, `src/features/inspector/ApprovalCard.tsx`).
 
 ## Decided by the user
 
-- Two consumers: Prompting Time's conversations (Devin, Codex, Claude) and Whooper's Ask.
+- Two consumers: Prompting Time's conversations (Devin, Codex, Claude) and Wooper's Ask.
 - Its own repository. It does not depend on `@prompting-time/ui`; it is themed through CSS variables.
 - Components only. No chat state, no runtime, no HTTP or stream connector.
 - Learn from assistant-ui, Vercel AI Elements, `@kitn.ai/ui`, and light-chat, and do not repeat what
   the kitn prototype lost (see "Lessons from the kitn prototype").
 - 2026-12-08: a `ChatView` composite, and steering and queueing in `Composer`, for Prompting
-  Time, Whooper's Ask, and a third consumer, Monopole's hill-climb chat. Built here, borrowing
+  Time, Wooper's Ask, and a third consumer, Monopole's hill-climb chat. Built here, borrowing
   ideas rather than code:
   - [Codex CLI](https://github.com/openai/codex/issues/10690): while the agent works, Enter steers
     (sends now, into the current turn) and Tab queues (sends after the turn), with a hint under the
@@ -123,7 +123,7 @@ prompts during active work); over ACP version 1 an app can only stop the turn an
 
 ### What both apps draw (the library's job)
 
-| Piece | Whooper Ask today | Prompting Time today |
+| Piece | Wooper Ask today | Prompting Time today |
 | --- | --- | --- |
 | Scrolling conversation | `.ask-panel-body`, scrolls, never follows new text | `.timeline-scroll`: follows the end while you are at it, stops when you scroll up, "Jump to latest" |
 | Your message | `p.ask-question`, bold | `article.timeline-message.user`, filled box at the right |
@@ -142,7 +142,7 @@ prompts during active work); over ACP version 1 an app can only stop the turn an
 
 ### What stays in each app
 
-- **Whooper:** `createAsk` (panel state, selection quote, queued question from Explain), the
+- **Wooper:** `createAsk` (panel state, selection quote, queued question from Explain), the
   selection bar and Comment box, `saveDraft` and `codeAnchor` (draft comments on `path:line`), the
   store's queue driver (`followUp`, `sendQueuedNow`, pause rules), ask statuses and Retry/Stop
   calls, the rail, the resize handle and `askWidth.ts`, the Ask / PR tabs, the other-conversations
@@ -322,7 +322,7 @@ is an AgentChat; the gallery still draws it alone, for its keys.
 ### `Queue`
 
 ```tsx
-<Queue items={[{ id: 1, text: "Why 18?" }]} paused={{ reason: "whooper ask refused" }}
+<Queue items={[{ id: 1, text: "Why 18?" }]} paused={{ reason: "wooper ask refused" }}
        onResume={…} onClear={…} onSendNow={(id) => …} onRemove={(id) => …}
        editing={editingId()} onEdit={(id) => …} onSaveEdit={(id, text) => …} onCancelEdit={…}
        footer={<FeedbackLine …/>} />
@@ -352,7 +352,7 @@ app moves the focus to after responding. The response logic stays in the app.
 <Quote source="Selected in internal/cacheconfig/config.go:18">{text}</Quote>
 <EmptyState title="No activity yet.">Ask anything about this pull request…</EmptyState>
 <Suggestions label="Ask a follow-up" items={questions} onPick={(q) => ask(q)} render={(q) => <Inline text={q} />} />
-<ErrorNotice title="Failed:" onRetry={retry}>whooper ask gave no answer.</ErrorNotice>
+<ErrorNotice title="Failed:" onRetry={retry}>wooper ask gave no answer.</ErrorNotice>
 ```
 
 - `ErrorNotice`: `role="alert"` on the words, Retry after them (not inside the alert).

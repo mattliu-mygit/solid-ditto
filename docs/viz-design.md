@@ -8,7 +8,7 @@ the format (solid-ditto 0.3.0, the top six additions of [viz-research.md](viz-re
 them.
 
 The idea: an agent writes a small JSON description of a chart (a "view") into a chat message or an
-experiment result, and any app (Monopole, Prompting Time, Whooper) draws it with the same Solid
+experiment result, and any app (Monopole, Prompting Time, Wooper) draws it with the same Solid
 components, themed by Sigil's `--s-*` variables, the charts' palette among them (`--s-chart-*`). The library checks the JSON, draws it, and
 calls the app back on a click. It keeps no data and runs no agent code.
 
@@ -82,7 +82,7 @@ tell them apart. Three things follow for the design:
 | Monopole | experiment Result | scatter (agreement) | judge 1 vs judge 2 per answer, or chair vs member mean |
 | Agent in a Monopole chat | chat message | any | "chair score vs best member" across 9 panels |
 | Claude, Codex, or Devin in a transcript Prompting Time shows | message text | table, ranking | benchmark numbers a coding agent found |
-| Whooper's Ask | answer text | table, series | review latency per week for a repository |
+| Wooper's Ask | answer text | table, series | review latency per week for a repository |
 
 Prompting Time shows transcripts from harnesses it doesn't control, where the only output is text.
 So a view must work as text inside a message, not only as a tool call.

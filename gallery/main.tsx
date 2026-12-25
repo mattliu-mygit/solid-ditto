@@ -716,7 +716,7 @@ function Theme(props: { mode: "light" | "dark" }) {
         </ApprovalCard>
       </Section>
       <Section title="Errors">
-        <ErrorNotice title="Failed:" onRetry={() => {}}>whooper ask gave no answer: the agent exited with status 1.</ErrorNotice>
+        <ErrorNotice title="Failed:" onRetry={() => {}}>wooper ask gave no answer: the agent exited with status 1.</ErrorNotice>
         <ErrorNotice title="Interrupted:" onRetry={() => {}}>the answer didn't finish.</ErrorNotice>
       </Section>
       <Section title="Empty conversation with suggestions">

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { leafFields, settingFields, type SettingField } from "./settingsForm";
 import { searchSettingFields } from "./settingsSearch";
 
-// Shaped like Whooper's settings: a schedule group, a review group, and the agent to review with.
+// Shaped like Wooper's settings: a schedule group, a review group, and the agent to review with.
 const fields = settingFields(JSON.stringify({
   type: "object",
   properties: {
@@ -10,12 +10,12 @@ const fields = settingFields(JSON.stringify({
       title: "Schedule",
       type: "object",
       properties: {
-        days: { title: "Days", description: "The days Whooper polls on", type: "array", items: { enum: ["mon", "tue", "wed"] } },
+        days: { title: "Days", description: "The days Wooper polls on", type: "array", items: { enum: ["mon", "tue", "wed"] } },
       },
     },
     review: {
       title: "Review",
-      description: "How Whooper reviews a pull request",
+      description: "How Wooper reviews a pull request",
       type: "object",
       properties: {
         timeout_minutes: { title: "Stop a review after (minutes)", type: "integer", minimum: 1 },
