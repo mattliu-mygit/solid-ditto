@@ -65,7 +65,12 @@ export function highlighterType(): HighlighterTypes {
   return (type ??= settings.engine === "wasm" && canUseWASM() ? "shiki-wasm" : "shiki-js");
 }
 
-/** The workers that highlight Diff's files, or undefined when the settings name none. Pierre falls back to the main thread when they fail to start. */
+/**
+ * The workers that highlight Diff's files, or undefined when the settings name none or they failed
+ * to start, as when the page's policy refuses them: Diff then highlights on the main thread. A
+ * failed pool is never handed out again, since starting it again would ask for the workers again
+ * and leave the files drawn meanwhile plain.
+ */
 export function diffWorkers(): WorkerPoolManager | undefined {
   if (pool === undefined) {
     const workers = settings.workers;
@@ -81,7 +86,7 @@ export function diffWorkers(): WorkerPoolManager | undefined {
         })
       : null;
   }
-  return pool ?? undefined;
+  return pool?.isWorkingPool() ? pool : undefined;
 }
 
 /** The shared Shiki highlighter, with the Sigil theme and `languages` loaded. */

@@ -19,8 +19,11 @@ describe("Diff with workers the page refuses", () => {
     await warmHighlighter({ languages: ["go"] });
     const tried = created;
     expect(tried).toBeGreaterThan(0);
+    // Warming again, as a page may on its next review, doesn't start the failed pool again.
+    const warming = warmHighlighter({ languages: ["go"] });
     render(() => <Diff file={parsePatchFiles(patch).flatMap((parsed) => parsed.files)[0]!} layout="unified" />);
     await waitFor(() => expect(document.querySelector("diffs-container")?.shadowRoot?.querySelector('[data-line="1"] [style*="keyword"]')).not.toBeNull(), { timeout: 10_000 });
+    await warming;
     expect(created).toBe(tried);
     configureHighlighter({});
   });
