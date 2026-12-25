@@ -189,13 +189,23 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   - A step's MCP tool, such as `mcp__golem__experiment_new`, reads "golem · experiment new", the
     name kept in its tooltip.
   - The approval card's heading level was already `headingLevel` (ApprovalCard's and AgentChat's).
+  - A new chat had no ring until a turn reported its usage, so nowhere to set "Compacts at"
+    before the first turn. While `context` is null, a ContextRing given `budgets` and `onBudget`
+    (AgentChat's `contextBudgets` and `onContextBudget`) is now drawn empty, named "Context: no
+    turn has reported yet", and its popover says so and offers "Compacts at"; the first turn's
+    usage fills the same ring. Without them a null context still draws nothing.
+  - `readableModel` and `shortModel`, which the compact AgentPicker's face names a model with, are
+    exported from solid-ditto/chat, so a page names a model as the face does.
   check:gallery checks a Button's icon size, a column with a text field narrowing in Chrome and
   WebKit, and the treemap's tones, its swatches, and the context bar in forced colors. What each
   product changes: Wooper names its ask model there, since a choice with no model runs Wooper's
   configured ask model, not the CLI's default, and passes its read-only level chip's `label`
   ("Permissions: Auto"); Prompting Time draws the ring in its Composer's `toolbarEnd` before its
-  picker; Rotom passes `searchLabel` ("Search requests") and AgentChat's `headingLevel`; each
-  product with AgentChat may pass `contextDefaultBudget`; the others see the fixes with no change.
+  picker, and names what Auto ran last turn with `readableModel` and `shortModel` rather than its
+  own copies; Rotom passes `searchLabel` ("Search requests") and AgentChat's `headingLevel`; a
+  product gets the empty ring in a new chat by passing `contextBudgets` and `onContextBudget` (or
+  ContextRing's `budgets` and `onBudget`), and may pass `contextDefaultBudget`; the others see the
+  fixes with no change.
 
 ## Follow the frontier agents
 

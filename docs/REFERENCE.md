@@ -298,14 +298,24 @@ it for Default, and a model or effort change keeps the choice's `context_budget`
 and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat`, or `onSwitchAi`, and
 closes the menu; the other choices leave it open, so the effort and Fast can follow the model.
 Until `choices` loads, both variants show the choice's model id in words ("GPT-6 Sol · High").
+The compact face names the chosen model by its option's `label` in the AI's list, or, for a model
+the list doesn't have, its id in words with `readableModel` ("claude-opus-5-5-medium-fast" reads
+"Claude Opus 5.5 Medium Fast"), and shortens either with `shortModel`, which drops a leading maker
+word its family repeats ("Opus 5.5 Medium Fast"). Both come from solid-ditto/chat, so a page that
+names a model elsewhere, such as what Auto ran last turn in `auto.detail`, names it as the face does:
+`shortModel(option?.label ?? readableModel(model))`.
 
 **The context ring** AgentChat draws is a 16-pixel gauge, a circle whose wedge fills clockwise from
 12 o'clock as the agent's context nears the size it compacts at (`context.compacts_at`), or the
 model's window without one: muted under 70%, the text color from
 70%, and the warning color from 90%. It is a button named "Context: 312k of 500k tokens before it
 compacts" ("Context: 312k of 1M tokens" without a budget, "Context: 312k tokens" with neither
-limit), whose tooltip says the same without "Context:". It hides only while `context` is null;
-right after a compaction, `used` 0, it is an empty circle. A click opens a popover upward, kept in
+limit), whose tooltip says the same without "Context:". While `context` is null, before any turn
+has reported it, the ring hides, unless `contextBudgets` and `onContextBudget` are given: then it
+is an empty circle named "Context: no turn has reported yet", whose popover says "No turn has
+reported its context yet." and offers "Compacts at", so a new chat can set it before its first
+turn; the first turn's usage fills the same ring. Right after a compaction, `used` 0, it is an
+empty circle too. A click opens a popover upward, kept in
 the window, titled "Context": "312k of 500k before it compacts · window 1M" ("312k of the 1M
 window" without a budget, "312k used" with neither); a bar of the context used, the room left
 before it compacts, and the rest of the window, with a key under it naming each part and its
@@ -323,7 +333,8 @@ neither shows.
 
 **`ContextRing`** is that ring alone, for a page that draws its own `Composer` rather than
 AgentChat, such as Prompting Time's. Its props are AgentChat's under shorter names: `context` (a
-`ContextTokens`, or null to draw nothing), `budgets` (the sizes under "Compacts at", such as
+`ContextTokens`, or null before any turn reports: nothing, or with `budgets` and `onBudget` the
+empty ring), `budgets` (the sizes under "Compacts at", such as
 `CONTEXT_BUDGETS[choice.ai]`), `budget` (the choice's `context_budget`; undefined is Default),
 `defaultBudget` (Default's size, when known), and `onBudget(size)` (undefined for Default); "Compacts at" shows only with both `budgets` and
 `onBudget`. Put it in `toolbarEnd` before the compact picker, where AgentChat puts it, and the

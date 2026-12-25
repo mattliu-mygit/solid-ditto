@@ -7,7 +7,9 @@ const VERSION = /^\d{1,2}$/;
  * A model's id in words, for a model no list names: the id split on "-", each word capitalized, a
  * short number after another joined by a dot, and a number after an acronym joined by "-". So
  * claude-opus-5-5-medium-fast reads "Claude Opus 5.5 Medium Fast" and gpt-6-sol-high-priority
- * "GPT-6 Sol High Priority". A long number, such as a date, stays its own word.
+ * "GPT-6 Sol High Priority". A long number, such as a date, stays its own word. The compact
+ * AgentPicker's face names a model its AI's list doesn't have this way, then shortens it with
+ * shortModel; a page naming a model as the face does, such as what Auto ran last turn, does the same.
  */
 export function readableModel(id: string): string {
   const words: string[] = [];
@@ -29,7 +31,8 @@ export function readableModel(id: string): string {
 const MAKER_WORDS = new Set(["Claude"]);
 
 /**
- * A model's label without a leading maker word, for a narrow place: "Claude Opus 5.5 Medium Fast"
+ * A model's label without a leading maker word, for a narrow place, as the compact AgentPicker's
+ * face writes the chosen model's label, listed or from readableModel: "Claude Opus 5.5 Medium Fast"
  * reads "Opus 5.5 Medium Fast". A label whose next word is a number keeps it, so "Claude 4" stays,
  * as does a label whose first word is its family, such as "GPT-6 Sol High".
  */

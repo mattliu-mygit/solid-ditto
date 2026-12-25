@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as chat from "./index";
 import { budgetSizes, formatTokens, makerOf, readableModel, shortModel, toolWords } from "./names";
 
 describe("readableModel", () => {
@@ -77,4 +78,11 @@ describe("toolWords", () => {
     ["Read mcp__notes.txt", "Read mcp__notes.txt"],
     ["Read ~/x_mcp__a__b", "Read ~/x_mcp__a__b"],
   ])("%s reads %s", (title, words) => expect(toolWords(title)).toBe(words));
+});
+
+describe("solid-ditto/chat", () => {
+  it("exports the names the compact picker's face uses, so a page names a model as the face does", () => {
+    expect(chat.readableModel("claude-opus-5-5-medium-fast")).toBe("Claude Opus 5.5 Medium Fast");
+    expect(chat.shortModel(chat.readableModel("claude-opus-5-5-medium-fast"))).toBe("Opus 5.5 Medium Fast");
+  });
 });
