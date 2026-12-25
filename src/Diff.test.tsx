@@ -304,6 +304,21 @@ describe("Diff's excerpts, marks, and target", () => {
     delete Element.prototype.scrollIntoView;
   });
 
+  it("scrolls to a target again once a file Pierre drew plain while its grammar loaded is drawn colored", async () => {
+    const elements: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      elements.push(this);
+    };
+    // No test before this one loads Shiki's Ruby grammar, so Pierre draws the file plain first.
+    const patch = ["diff --git a/limit.rb b/limit.rb", "--- a/limit.rb", "+++ b/limit.rb", "@@ -1,3 +1,3 @@", " def limit(n)", "-  n * 10", "+  n * 20", " end", ""].join("\n");
+    render(() => <Diff file={parsePatchFiles(patch).flatMap((parsed) => parsed.files)[0]!} layout="unified" target={{ start: 2, end: 2 }} />);
+    await waitFor(() => expect(shadow()?.querySelector('[data-line="1"] [style*="keyword"]')).not.toBeNull(), { timeout: 10_000 });
+    await waitFor(() => expect(elements.at(-1)?.isConnected).toBe(true));
+    expect(elements.length).toBeGreaterThan(1);
+    // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
+    delete Element.prototype.scrollIntoView;
+  });
+
   it("highlights and scrolls to a removed line of a file the change keeps, for a target that counts old lines", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = function (this: Element) {

@@ -1,4 +1,5 @@
 import { FileDiff, getHighlighterIfLoaded, type DiffsHighlighter, type FileContents, type FileDiffMetadata, type FileDiffOptions, type ThemedToken } from "@pierre/diffs";
+import type { WorkerPoolManager } from "@pierre/diffs/worker";
 import { scopedTokens, type CodeToken } from "./highlight";
 
 /**
@@ -99,7 +100,24 @@ function piecesOf(source: TokenSource): Map<string, { old: boolean; numbers: num
  * A call whose code is none of the file's pieces, such as the plain text of a file too big to
  * highlight, is left out.
  */
+/** The hunk renderers whose file a worker is highlighting, until the worker's colors arrive. */
+const askedWorkers = new WeakSet<object>();
+const watchedPools = new WeakSet<WorkerPoolManager>();
+
+/** Marks each renderer the pool starts highlighting a file for, so its TokenFileDiff knows colors are on their way. */
+function watchPool(pool: WorkerPoolManager) {
+  if (watchedPools.has(pool)) return;
+  watchedPools.add(pool);
+  const ask = pool.highlightDiffAST.bind(pool);
+  pool.highlightDiffAST = (instance, diff) => {
+    askedWorkers.add(instance);
+    ask(instance, diff);
+  };
+}
+
 export class TokenFileDiff<T> extends FileDiff<T> {
+  /** Whether Pierre is highlighting this file on the main thread, after drawing it plain. */
+  private highlighting = false;
   private onTokens: ((tokens: DiffTokens) => void) | null = null;
   private source: TokenSource | null = null;
   private pieces = new Map<string, { old: boolean; numbers: number[] }[]>();
@@ -133,6 +151,14 @@ export class TokenFileDiff<T> extends FileDiff<T> {
     });
   };
 
+  /**
+   * Whether Pierre drew the file plain and is highlighting it, on the main thread or in a worker,
+   * so it will draw the file again, colored, which empties it for a moment.
+   */
+  colorsPending(): boolean {
+    return this.highlighting || askedWorkers.has(this.hunksRenderer);
+  }
+
   /** Puts the options' unsafeCSS into the shadow DOM without drawing the file again, as Pierre's own render does last. */
   applyStyles() {
     this.injectUnsafeCSS();
@@ -147,6 +173,25 @@ export class TokenFileDiff<T> extends FileDiff<T> {
 
   protected override createHunksRenderer(options: FileDiffOptions<T, undefined>) {
     const renderer = super.createHunksRenderer(options);
+    // Pierre's renderer highlights a file it drew plain through asyncHighlight on the main
+    // thread, or asks the pool, which answers with onHighlightSuccess or onHighlightError.
+    const internals = renderer as unknown as { asyncHighlight(...args: unknown[]): Promise<unknown> };
+    const highlight = internals.asyncHighlight.bind(renderer);
+    internals.asyncHighlight = (...args) => {
+      this.highlighting = true;
+      const done = highlight(...args);
+      const settle = () => (this.highlighting = false);
+      done.then(settle, settle);
+      return done;
+    };
+    if (this.workerManager) watchPool(this.workerManager);
+    for (const name of ["onHighlightSuccess", "onHighlightError"] as const) {
+      const answer = renderer[name].bind(renderer) as (...args: unknown[]) => void;
+      (renderer[name] as (...args: unknown[]) => void) = (...args) => {
+        askedWorkers.delete(renderer);
+        answer(...args);
+      };
+    }
     const initialize = renderer.initializeHighlighter.bind(renderer);
     // Pierre highlights with the highlighter this resolves to once it has loaded, outside render.
     renderer.initializeHighlighter = async () => {

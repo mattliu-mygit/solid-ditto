@@ -543,8 +543,9 @@ export function Diff<T>(props: DiffProps<T>) {
       settleHeight();
       if (kept) restore(kept);
       kept = null;
-      drawPending = false;
-      scrollToPending(true);
+      // A file drawn plain while its colors load gets drawn again, so the target stays pending for that draw.
+      drawPending = instance?.colorsPending() ?? false;
+      scrollToPending(!drawPending);
       paintHighlights();
     },
   });
