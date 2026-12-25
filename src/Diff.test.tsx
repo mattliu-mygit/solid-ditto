@@ -3,7 +3,7 @@ import { createSignal, onCleanup } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { DIFF_THEME, diffTheme } from "./diffTheme";
 import type { FileContents } from "@pierre/diffs";
-import { Diff, diffLineSelector, excerptFile, highlightCode, parsePatchFiles, type DiffLineAnnotation, type DiffTokens, type FileDiffMetadata } from "./index";
+import { configureHighlighter, Diff, diffLineSelector, excerptFile, highlightCode, parsePatchFiles, type DiffLineAnnotation, type DiffTokens, type FileDiffMetadata } from "./index";
 import { TokenFileDiff } from "./diffTokens";
 import { axeViolations, render } from "./test/render";
 
@@ -300,6 +300,40 @@ describe("Diff's excerpts, marks, and target", () => {
     setAnnotations([{ side: "additions", lineNumber: 28, metadata: { id: "t28", text: "Later thread" } }]);
     await screen.findByRole("checkbox", { name: "Include Later thread" });
     expect(scrolled).toHaveBeenCalledOnce();
+    // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it("doesn't scroll back to a target on a later draw when the page refuses the workers that would color it", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute("data-column-number"));
+    };
+    configureHighlighter({
+      workers: {
+        create: () => {
+          throw new Error("Refused to create a worker");
+        },
+      },
+    });
+    const [annotations, setAnnotations] = createSignal<DiffLineAnnotation<Thread>[]>([]);
+    render(() => (
+      <Diff
+        file={helperFile()}
+        layout="unified"
+        target={{ start: 3, end: 3 }}
+        annotations={annotations()}
+        annotationKey={(annotation) => annotation.metadata.id}
+        renderAnnotation={(annotation) => <ThreadView annotation={annotation} />}
+      />
+    ));
+    await waitFor(() => expect(shadow()?.querySelector('[data-line="1"] [style]')).not.toBeNull(), { timeout: 10_000 });
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith("3"));
+    const before = scrolled.mock.calls.length;
+    setAnnotations([{ side: "additions", lineNumber: 7, metadata: { id: "t7", text: "Later thread" } }]);
+    await screen.findByRole("checkbox", { name: "Include Later thread" });
+    expect(scrolled).toHaveBeenCalledTimes(before);
+    configureHighlighter({});
     // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
     delete Element.prototype.scrollIntoView;
   });

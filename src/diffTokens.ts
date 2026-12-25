@@ -1,4 +1,4 @@
-import { FileDiff, getHighlighterIfLoaded, type DiffsHighlighter, type FileContents, type FileDiffMetadata, type FileDiffOptions, type ThemedToken } from "@pierre/diffs";
+import { areDiffRenderOptionsEqual, FileDiff, getFiletypeFromFileName, getHighlighterIfLoaded, type DiffsHighlighter, type FileContents, type FileDiffMetadata, type FileDiffOptions, type ThemedToken } from "@pierre/diffs";
 import type { WorkerPoolManager } from "@pierre/diffs/worker";
 import { scopedTokens, type CodeToken } from "./highlight";
 
@@ -93,6 +93,43 @@ function piecesOf(source: TokenSource): Map<string, { old: boolean; numbers: num
   return pieces;
 }
 
+/** The diffs whose file a worker is highlighting, by their hunk renderer, until the worker answers. */
+const askedWorkers = new Map<object, TokenFileDiff<unknown>>();
+/** Each hunk renderer's diff. */
+const owners = new WeakMap<object, TokenFileDiff<unknown>>();
+const watchedPools = new WeakSet<WorkerPoolManager>();
+
+/** Whether Pierre colors none of the file, as for a name it finds no grammar for (its isDiffPlainText). */
+const plainText = (diff: FileDiffMetadata) =>
+  (diff.lang ?? getFiletypeFromFileName(diff.name)) === "text" && (diff.lang ?? (diff.prevName != null ? getFiletypeFromFileName(diff.prevName) : "text")) === "text";
+
+/**
+ * Notes each diff whose file the pool starts highlighting, so the diff knows its colors are on
+ * their way, and draws those files again if the pool's workers fail: Pierre then drops their asks
+ * unanswered and leaves a file it drew plain meanwhile plain, where drawing it again colors it on
+ * the main thread.
+ */
+function watchPool(pool: WorkerPoolManager) {
+  if (watchedPools.has(pool)) return;
+  watchedPools.add(pool);
+  const ask = pool.highlightDiffAST.bind(pool);
+  pool.highlightDiffAST = (instance, diff) => {
+    // The pool answers nothing for a plain-text file or one whose colors it holds.
+    const cached = pool.getDiffResultCache(diff);
+    const owner = owners.get(instance);
+    if (owner && !plainText(diff) && !(cached && areDiffRenderOptionsEqual(cached.options, pool.getDiffRenderOptions()))) askedWorkers.set(instance, owner);
+    ask(instance, diff);
+  };
+  // The pool's one initialization, which creating it may already have started, so this gets the
+  // promise it runs rather than wrapping the method.
+  pool.initialize().catch(() => {
+    for (const [renderer, owner] of askedWorkers) {
+      askedWorkers.delete(renderer);
+      owner.rerender();
+    }
+  });
+}
+
 /**
  * Pierre's FileDiff that hands the tokens its highlighter makes to `onTokens`, once per highlight
  * of its file. Pierre highlights either in render, with the highlighter loaded, or once it has
@@ -100,21 +137,6 @@ function piecesOf(source: TokenSource): Map<string, { old: boolean; numbers: num
  * A call whose code is none of the file's pieces, such as the plain text of a file too big to
  * highlight, is left out.
  */
-/** The hunk renderers whose file a worker is highlighting, until the worker's colors arrive. */
-const askedWorkers = new WeakSet<object>();
-const watchedPools = new WeakSet<WorkerPoolManager>();
-
-/** Marks each renderer the pool starts highlighting a file for, so its TokenFileDiff knows colors are on their way. */
-function watchPool(pool: WorkerPoolManager) {
-  if (watchedPools.has(pool)) return;
-  watchedPools.add(pool);
-  const ask = pool.highlightDiffAST.bind(pool);
-  pool.highlightDiffAST = (instance, diff) => {
-    askedWorkers.add(instance);
-    ask(instance, diff);
-  };
-}
-
 export class TokenFileDiff<T> extends FileDiff<T> {
   /** Whether Pierre is highlighting this file on the main thread, after drawing it plain. */
   private highlighting = false;
@@ -159,6 +181,11 @@ export class TokenFileDiff<T> extends FileDiff<T> {
     return this.highlighting || askedWorkers.has(this.hunksRenderer);
   }
 
+  override cleanUp(...args: Parameters<FileDiff<T>["cleanUp"]>) {
+    askedWorkers.delete(this.hunksRenderer);
+    return super.cleanUp(...args);
+  }
+
   /** Puts the options' unsafeCSS into the shadow DOM without drawing the file again, as Pierre's own render does last. */
   applyStyles() {
     this.injectUnsafeCSS();
@@ -184,6 +211,7 @@ export class TokenFileDiff<T> extends FileDiff<T> {
       done.then(settle, settle);
       return done;
     };
+    owners.set(renderer, this as TokenFileDiff<unknown>);
     if (this.workerManager) watchPool(this.workerManager);
     for (const name of ["onHighlightSuccess", "onHighlightError"] as const) {
       const answer = renderer[name].bind(renderer) as (...args: unknown[]) => void;
