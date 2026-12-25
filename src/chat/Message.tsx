@@ -27,12 +27,15 @@ export interface MessageProps extends Omit<JSX.HTMLAttributes<HTMLElement>, "rol
 
 const LABELS: Record<MessageRole, string> = { user: "Your message", assistant: "Assistant message", system: "Notice" };
 
+/** The formats of shortTime, made once: each toLocale* call builds its formatter anew, which a long chat pays for per message. */
+let formats: { time: Intl.DateTimeFormat; day: Intl.DateTimeFormat } | undefined;
+
 /** "3:12 PM" today, "Nov 24" on another day. */
 function shortTime(ms: number, now = new Date()): string {
+  formats ??= { time: new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }), day: new Intl.DateTimeFormat([], { month: "short", day: "numeric" }) };
   const date = new Date(ms);
-  return date.toDateString() === now.toDateString()
-    ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : date.toLocaleDateString([], { month: "short", day: "numeric" });
+  const today = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  return (today ? formats.time : formats.day).format(date);
 }
 
 /** One message in a conversation. The user's sits at the end in a filled box; the agent's is unboxed. */

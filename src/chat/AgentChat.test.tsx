@@ -413,3 +413,131 @@ describe("agentChat.gen.ts", () => {
     expect(createHash("sha256").update(rest.join("\n")).digest("hex")).toBe(recorded);
   });
 });
+
+/** n user messages, "Message 1" the oldest, each its own row. */
+const messages = (n: number, from = 1): ChatItem[] => Array.from({ length: n }, (_, index) => ({ kind: "user", id: `m${from + index}`, text: `Message ${from + index}`, at: Date.UTC(2026, 0, 5, 9, 0, index) }));
+const drawnTexts = () => screen.queryAllByRole("article", { name: "Your message" }).map((article) => article.textContent);
+
+describe("AgentChat's window", () => {
+  it("draws the newest 80 rows, and 80 older ones at a time from Show older messages, until every row is drawn", async () => {
+    setup(chat(messages(200)));
+    expect(drawnTexts()).toHaveLength(80);
+    expect(drawnTexts()[0]).toContain("Message 121");
+    expect(drawnTexts().at(-1)).toContain("Message 200");
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    await settled();
+    expect(drawnTexts()).toHaveLength(160);
+    expect(drawnTexts()[0]).toContain("Message 41");
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    await settled();
+    expect(drawnTexts()).toHaveLength(200);
+    expect(screen.queryByRole("button", { name: "Show older messages" })).toBeNull();
+  });
+
+  it("draws windowSize rows at a time", () => {
+    setup(chat(messages(30)), { windowSize: 10 });
+    expect(drawnTexts()).toHaveLength(10);
+    expect(drawnTexts()[0]).toContain("Message 21");
+  });
+
+  it("keeps the rows drawn while the reader reads above the end, as new ones arrive, and goes back to the newest at the end", () => {
+    const { setState } = setup(chat(messages(100)), { windowSize: 10 });
+    const scroller = screen.getByRole("log", { name: "Conversation" });
+    let top = 500;
+    Object.defineProperty(scroller, "scrollTop", { configurable: true, get: () => top, set: (value: number) => (top = value) });
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 200 });
+    // The thread saw the end at 800; the reader scrolls up to 300.
+    fireEvent.scroll(scroller);
+    top = 300;
+    fireEvent.scroll(scroller);
+    flush();
+    setState(chat(messages(105)));
+    flush();
+    expect(drawnTexts()).toHaveLength(15);
+    expect(drawnTexts()[0]).toContain("Message 91");
+    top = 800;
+    fireEvent.scroll(scroller);
+    flush();
+    expect(drawnTexts()).toHaveLength(10);
+    expect(drawnTexts()[0]).toContain("Message 96");
+  });
+
+  it("with hasOlder, asks onLoadOlder for older items once every item passed is drawn, and draws the ones it passed in front", async () => {
+    let finish!: () => void;
+    const onLoadOlder = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const [hasOlder, setHasOlder] = createSignal(true);
+    const [state, setState] = createSignal(chat(messages(10, 101)));
+    const actions = { send: vi.fn(), steer: vi.fn(), stop: vi.fn(), answer: vi.fn(), queueEdit: vi.fn(), queueRemove: vi.fn(), queueResume: vi.fn() };
+    render(() => <AgentChat state={state()} actions={actions} windowSize={30} hasOlder={hasOlder()} onLoadOlder={onLoadOlder} />);
+    expect(drawnTexts()).toHaveLength(10);
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    flush();
+    expect(onLoadOlder).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Loading older messages…" })).toBeDisabled();
+    // The page reads the 100 items before the oldest and passes them in front.
+    setState(chat([...messages(100, 1), ...messages(10, 101)]));
+    flush();
+    // Until onLoadOlder ends, the items passed in front aren't drawn.
+    expect(drawnTexts()).toHaveLength(10);
+    finish();
+    await settled();
+    expect(drawnTexts()).toHaveLength(40);
+    expect(drawnTexts()[0]).toContain("Message 71");
+    // Older items held but not drawn come first, without asking the page.
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    await settled();
+    expect(drawnTexts()).toHaveLength(70);
+    expect(onLoadOlder).toHaveBeenCalledOnce();
+    setHasOlder(false);
+    for (const count of [100, 110]) {
+      fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+      await settled();
+      expect(drawnTexts()).toHaveLength(count);
+    }
+    expect(screen.queryByRole("button", { name: /older messages/ })).toBeNull();
+  });
+
+  it("offers older items again after onLoadOlder fails", async () => {
+    const onLoadOlder = vi.fn(() => Promise.reject(new Error("offline")));
+    setup(chat(messages(5)), { hasOlder: true, onLoadOlder });
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    await settled();
+    expect(screen.getByRole("button", { name: "Show older messages" })).toBeEnabled();
+    expect(drawnTexts()).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    await settled();
+    expect(onLoadOlder).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks onLoadOlder as the top nears the view, and stops asking when a read passes no older items", async () => {
+    const watched: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          watched.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const onLoadOlder = vi.fn(async () => {});
+    setup(chat(messages(5)), { hasOlder: true, onLoadOlder });
+    // jsdom lays nothing out, so the top of the conversation is at the view's top.
+    watched.at(-1)!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    for (let frame = 0; frame < 5; frame += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onLoadOlder).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it("draws a waiting request above the drawn rows, with every row after it, when the reader asks for it", () => {
+    Element.prototype.scrollIntoView ??= () => {};
+    setup(chat([APPROVAL, ...messages(100)]), { windowSize: 10 });
+    expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 request waiting" }));
+    flush();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Deny" }));
+    expect(drawnTexts()).toHaveLength(100);
+  });
+});

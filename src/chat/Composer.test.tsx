@@ -120,6 +120,24 @@ describe("Composer", () => {
     expect(box.style.height).toBe("62px");
   });
 
+  it("reads the box's borders once however much is typed, and nothing at all while the box is empty", () => {
+    const styles = vi.spyOn(window, "getComputedStyle");
+    const { box, type } = setup();
+    expect(box.style.height).toBe("");
+    Object.defineProperty(box, "scrollHeight", { configurable: true, get: () => ((box as HTMLTextAreaElement).value.split("\n").length * 20) });
+    // Only the box's first draw: getByRole reads styles itself to find the box.
+    styles.mockClear();
+    type("one");
+    type("one\ntwo");
+    type("one\ntwo\nthree");
+    expect(styles.mock.calls.filter(([element]) => element === box)).toHaveLength(1);
+    type("");
+    // An empty box takes the height of its rows from CSS, with nothing read.
+    expect(box.style.height).toBe("");
+    expect(styles.mock.calls.filter(([element]) => element === box)).toHaveLength(1);
+    styles.mockRestore();
+  });
+
   it("while running with onSteer and onQueue: Enter and the send button steer, ⌘↵ queues, and a hint under the box says so", async () => {
     const onSteer = vi.fn();
     const onQueue = vi.fn();

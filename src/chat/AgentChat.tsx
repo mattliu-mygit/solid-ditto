@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createUniqueId, For, Show, untrack, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, flush, For, onSettled, Show, untrack, type Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Chat, Item, Status } from "./agentChat.gen";
 import { ApprovalCard } from "./ApprovalCard";
@@ -8,6 +8,7 @@ import { ErrorNotice } from "./ErrorNotice";
 import { Message } from "./Message";
 import { Step, Steps, type StepTone } from "./Steps";
 import { StreamingText } from "./StreamingText";
+import type { ThreadHandle } from "./Thread";
 
 /** An agent's chat as eevee-chat's read action returns it (its format 1). */
 export type ChatState = Chat;
@@ -90,10 +91,34 @@ export interface AgentChatProps {
   /** The queue's accessible name. Default "Queued messages". */
   queueLabel?: string;
   class?: string;
+  /**
+   * How many rows to draw at first, the newest, each a message, a card, or a run of steps: older
+   * rows draw this many at a time as the reader scrolls near the top or presses "Show older
+   * messages", with the reading position kept. Default 80, as Prompting Time's own timeline.
+   */
+  windowSize?: number;
+  /**
+   * Whether the plugin holds items older than `state.items`, as when the page read only the
+   * newest of a long chat (eevee-chat's `has_older`). With `onLoadOlder`, the top of the
+   * conversation offers them once every item passed is drawn.
+   */
+  hasOlder?: boolean;
+  /**
+   * Reads older items, as eevee-chat's read with `--before` the oldest item's `seq`, and passes them
+   * at the front of `state.items`; AgentChat waits for it, then draws them above with the reading
+   * position kept. While it runs, the top says "Loading older messages…". A rejection stops the
+   * scrolling from asking again until the reader presses "Show older messages"; show the error
+   * yourself.
+   */
+  onLoadOlder?(): unknown;
 }
 
 /** The format AgentChat reads. */
 const FORMAT = 1;
+/** How many rows AgentChat draws at first, and draws more of at a time. */
+const WINDOW_SIZE = 80;
+/** How near the top, in pixels, the reader scrolls before older rows draw. */
+const OLDER_MARGIN = 600;
 
 /** Consecutive step items, drawn as one list under the first one's id. */
 type StepRun = { kind: "steps"; id: string; steps: Kind<"step">[] };
@@ -167,8 +192,117 @@ function Conversation(props: AgentChatProps) {
     return ids;
   });
   const answer = (request: string, reply: ChatReply) => props.actions.answer(request, reply);
+
+  // The window: the rows drawn are the newest windowSize, or, once the reader reads older ones or
+  // scrolls up, every row from the pinned one on, so rows that arrive don't push the top out.
+  let thread: ThreadHandle | undefined;
+  let older: HTMLDivElement | undefined;
+  const size = () => Math.max(1, props.windowSize ?? WINDOW_SIZE);
+  const [pinned, setPinned] = createSignal<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = createSignal(false);
+  /** Whether the last onLoadOlder failed, which stops the scrolling from asking again until the reader presses the button. */
+  let olderFailed = false;
+  const start = createMemo(() => {
+    const all = rows();
+    const at = pinned() === null ? -1 : all.findIndex((row) => row.id === pinned());
+    return at >= 0 ? at : Math.max(0, all.length - size());
+  });
+  const shown = createMemo(() => rows().slice(start()));
+  const offersOlder = () => start() > 0 || (!!props.hasOlder && !!props.onLoadOlder);
+
+  /** The first drawn element at or below the top of the scroller, and how far below the top it is. */
+  const anchor = () => {
+    const box = thread?.element;
+    const content = box?.firstElementChild;
+    if (!box || !content) return null;
+    const top = box.getBoundingClientRect().top;
+    for (const element of content.children) {
+      const at = element.getBoundingClientRect();
+      if (at.bottom > top && element !== older) return { element, offset: at.top - top };
+    }
+    return null;
+  };
+  /** Draws the rows `change` makes visible, and scrolls so the anchor stays where the reader saw it. */
+  const keepingPlace = (change: () => void) => {
+    const kept = anchor();
+    change();
+    flush();
+    const box = thread?.element;
+    if (!kept || !box || !kept.element.isConnected) return;
+    thread!.scrollTo(box.scrollTop + (kept.element.getBoundingClientRect().top - box.getBoundingClientRect().top - kept.offset));
+  };
+  /**
+   * Draws windowSize older rows: the ones held back, or else the plugin's older items once
+   * onLoadOlder passes them. Resolves to whether it drew any.
+   */
+  async function showOlder(): Promise<boolean> {
+    if (loadingOlder()) return false;
+    const all = rows();
+    if (start() > 0) {
+      keepingPlace(() => setPinned(all[Math.max(0, start() - size())]!.id));
+      return true;
+    }
+    const load = props.onLoadOlder;
+    if (!props.hasOlder || !load) return false;
+    const first = all[0]?.id ?? null;
+    setLoadingOlder(true);
+    olderFailed = false;
+    try {
+      // Pinned to the first row, the items the page passes in front stay undrawn until they're ready.
+      if (first !== null) setPinned(first);
+      await load();
+    } catch {
+      olderFailed = true;
+    } finally {
+      setLoadingOlder(false);
+    }
+    const now = rows();
+    const at = first === null ? now.length : now.findIndex((row) => row.id === first);
+    if (at <= 0) return false;
+    keepingPlace(() => setPinned(now[Math.max(0, at - size())]!.id));
+    return true;
+  }
+  /**
+   * Draws older rows while the top of the conversation is near the view, as after a reveal that
+   * didn't fill it; stops when a try draws nothing, such as a read that passed no older items.
+   */
+  function showOlderWhileNear() {
+    const box = thread?.element;
+    if (!box || !older || olderFailed || loadingOlder()) return;
+    if (older.getBoundingClientRect().bottom < box.getBoundingClientRect().top - OLDER_MARGIN) return;
+    void showOlder().then((drew) => drew && requestAnimationFrame(showOlderWhileNear));
+  }
+  // The top's button, once it comes within OLDER_MARGIN of the view, draws older rows.
+  createEffect(offersOlder, (offers) => {
+    if (!offers || !older || !thread?.element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && showOlderWhileNear(), {
+      root: thread.element,
+      rootMargin: `${OLDER_MARGIN}px 0px 0px 0px`,
+    });
+    observer.observe(older);
+    return () => observer.disconnect();
+  });
+  // A reader who scrolls up keeps the rows they see; back at the end, the window is the newest rows again.
+  const following = (on: boolean) => {
+    if (!on) setPinned((now) => now ?? shown()[0]?.id ?? null);
+    else if (!loadingOlder()) setPinned(null);
+  };
+  onSettled(() => {
+    if (thread && !thread.following()) following(false);
+  });
+
   const jump = () => {
-    const card = document.getElementById(id)?.querySelector<HTMLElement>("[data-waiting]");
+    const root = document.getElementById(id);
+    let card = root?.querySelector<HTMLElement>("[data-waiting]");
+    // A waiting card above the drawn rows draws first, with every row after it.
+    if (!card) {
+      const at = rows().findIndex((row) => (row.kind === "approval" || row.kind === "question") && row.status === "waiting");
+      if (at >= 0 && at < start()) {
+        setPinned(rows()[at]!.id);
+        flush();
+        card = root?.querySelector<HTMLElement>("[data-waiting]");
+      }
+    }
     card?.scrollIntoView({ block: "center" });
     card?.querySelector<HTMLElement>("button, input, textarea")?.focus({ preventScroll: true });
   };
@@ -305,8 +439,24 @@ function Conversation(props: AgentChatProps) {
         ) : undefined
       }
       header={props.header}
+      thread={{ ref: (handle) => (thread = handle), onFollowingChange: following }}
     >
-      <For each={rows()} keyed={(row) => row.id} fallback={props.empty}>
+      <Show when={offersOlder()}>
+        <div class="sc-chat-older" ref={(element: HTMLDivElement) => (older = element)}>
+          <button
+            type="button"
+            class="sc-button"
+            disabled={loadingOlder()}
+            onClick={() => {
+              olderFailed = false;
+              void showOlder();
+            }}
+          >
+            {loadingOlder() ? "Loading older messages…" : "Show older messages"}
+          </button>
+        </div>
+      </Show>
+      <For each={shown()} keyed={(row) => row.id} fallback={props.empty}>
         {entry}
       </For>
     </ChatView>

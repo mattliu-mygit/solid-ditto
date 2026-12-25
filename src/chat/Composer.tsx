@@ -121,13 +121,23 @@ export function Composer(props: ComposerProps) {
     [`${keyWord()} ${verb(primary())}`, both() && `${secondaryKeyWord()} ${verb(secondary())}`, stops() && "Esc stops"].filter(Boolean).join(" · ");
   const showsHint = () => (steers() || queues()) && hasText() && !!runningHint();
 
+  // The box's top and bottom borders, read once: reading styles makes the browser lay out the page.
+  let borders: number | undefined;
   // The height that fits the text: the content height plus the borders. Shrinking needs "auto"
-  // first, or scrollHeight stays at the old height.
+  // first, or scrollHeight stays at the old height. An empty box takes the height of its rows with
+  // no reading at all, as when the chat first draws, which would otherwise lay out the whole chat
+  // before its first paint.
   function fit() {
     if (!field) return;
+    if (!field.value) {
+      field.style.height = "";
+      return;
+    }
+    if (borders === undefined) {
+      const style = window.getComputedStyle(field);
+      borders = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+    }
     field.style.height = "auto";
-    const style = window.getComputedStyle(field);
-    const borders = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
     field.style.height = `${field.scrollHeight + borders}px`;
   }
   createEffect(

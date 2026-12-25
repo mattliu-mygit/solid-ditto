@@ -13,6 +13,27 @@ const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 const MAX_HIGHLIGHT_LENGTH = 16_384;
 const tableParts = new Set(["table", "thead", "tbody", "tfoot", "tr"]);
 
+/** The most recent texts' blocks, so a message drawn again, as when a chat shows older messages, parses once. */
+const PARSED_LIMIT = 500;
+const parsedCache = new Map<string, RootContent[]>();
+
+/**
+ * Markdown's blocks, parsed once per text: a Map keeps its keys in the order they were set, so
+ * the first key is the text used longest ago. Nothing changes the blocks once parsed.
+ */
+function parsed(content: string): RootContent[] {
+  const cached = parsedCache.get(content);
+  if (cached) {
+    parsedCache.delete(content);
+    parsedCache.set(content, cached);
+    return cached;
+  }
+  const blocks = processor.runSync(processor.parse(content)).children;
+  parsedCache.set(content, blocks);
+  if (parsedCache.size > PARSED_LIMIT) parsedCache.delete(parsedCache.keys().next().value!);
+  return blocks;
+}
+
 /** What a fence renderer gets: the code between the fences, its language, and whether the closing fence has arrived. */
 export interface FenceProps {
   code: string;
@@ -43,7 +64,10 @@ interface Context {
  * can be copied and are highlighted once their text stops changing for a moment.
  */
 export function Markdown(props: MarkdownProps) {
-  const blocks = createMemo(() => processor.runSync(processor.parse(props.content)).children);
+  // A memo of the text first, so a new copy of the same text, as a chat's re-read hands over,
+  // parses nothing.
+  const content = createMemo(() => props.content);
+  const blocks = createMemo(() => parsed(content()));
   // Rows are matched by position, so a code block above a streaming paragraph keeps its colors.
   return (
     <div class="pt-markdown">

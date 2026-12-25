@@ -139,6 +139,12 @@
   margin-inline: auto;
 }
 
+/* AgentChat's top while older rows remain: the button that draws them, which scrolling near draws too. */
+.sc-chat-older {
+  display: flex;
+  justify-content: center;
+}
+
 .sc-thread-jump {
   position: absolute;
   inset-block-end: var(--s-space-16);

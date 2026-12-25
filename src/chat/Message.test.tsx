@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Message } from "./Message";
 import { Quote } from "./Quote";
 import { axeViolations, render } from "../test/render";
@@ -43,6 +43,30 @@ describe("Message", () => {
     const action = within(article).getByRole("button", { name: "Add as draft comment on config.go:18" });
     expect(action.parentElement).toHaveClass("sc-actions");
     expect(article.querySelector("time")).toHaveAttribute("datetime", at.toISOString());
+  });
+
+  it("writes today's times as a time and another day's as a date, with formatters made once for every message", () => {
+    const today = new Date();
+    today.setHours(15, 12, 0, 0);
+    const earlier = new Date(today);
+    earlier.setDate(earlier.getDate() - 40);
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    render(() => (
+      <>
+        <Message role="user" time={today.getTime()}>One</Message>
+        <Message role="user" time={earlier.getTime()}>Two</Message>
+        <Message role="user" time={today.getTime() + 60_000}>Three</Message>
+      </>
+    ));
+    const times = screen.getAllByRole("article").map((article) => article.querySelector("time")!.textContent);
+    made.mockRestore();
+    expect(times).toEqual([
+      today.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+      earlier.toLocaleDateString([], { month: "short", day: "numeric" }),
+      new Date(today.getTime() + 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    ]);
+    // At most the two formatters, however many messages; none if an earlier test made them.
+    expect(made.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
   it("has no header when nothing goes in it", () => {
