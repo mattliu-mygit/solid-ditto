@@ -1,4 +1,5 @@
 import { defaultPreset } from "@sigil-ui/presets";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { theme, themeCss } from "../theme";
 import { contrast, mixLab, oklch, over, themeColor } from "./test/contrast";
@@ -19,6 +20,36 @@ function changedPaths(before: unknown, after: unknown, path = ""): string[] {
 
 /** The code token colors that color syntax, as opposed to the code's font and selection. */
 const SYNTAX = ["comment-color", "keyword-color", "string-color", "number-color", "function-color"];
+
+/** The light colors theme.ts sets in place of Sigil's, for contrast. */
+const LIGHT_OVERRIDES = ["text-muted", "text-subtle", "success", "warning", "error"];
+
+/** The colors that say a status: a StatusDot, a form's error, a Diff's added and deleted lines, a mark. */
+const STATUS = ["success", "warning", "error"];
+
+/** Each rule of src/components.css: its selectors, comments dropped, and its declarations. */
+const componentRules = [...readFileSync("src/components.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+  ([, selector, body]) => ({
+    selectors: selector.split(",").map((part) => part.trim()),
+    declarations: Object.fromEntries([...body.matchAll(/([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()])),
+  }),
+);
+
+/** The value of `property` in the last rule of src/components.css that names `selector` and sets it. */
+function componentValue(selector: string, property: string): string {
+  const rule = [...componentRules].reverse().find((each) => each.selectors.includes(selector) && property in each.declarations);
+  if (!rule) throw new Error(`src/components.css sets no ${property} on ${selector}`);
+  return rule.declarations[property];
+}
+
+/** The --s-* variable a CSS value reads in `mode`: var(--s-name), or light-dark() of two of them. */
+function variableOf(value: string, mode: "light" | "dark"): string {
+  const pair = /^light-dark\(var\(--s-([\w-]+)\), var\(--s-([\w-]+)\)\)$/.exec(value);
+  const one = /var\(--s-([\w-]+)\)/.exec(value);
+  const name = pair ? pair[mode === "light" ? 1 : 2] : one?.[1];
+  if (!name) throw new Error(`not a Sigil variable: ${value}`);
+  return name;
+}
 
 describe("theme", () => {
   it("matches the committed CSS variables", async () => {
@@ -59,14 +90,14 @@ describe("theme", () => {
     );
   });
 
-  it("keeps Sigil's light colors, except the muted and subtle text and the syntax colors", () => {
+  it("keeps Sigil's light colors, except the muted and subtle text, the status colors, and the syntax colors", () => {
     // A color that has one value in Sigil, such as success or a code color, becomes light-dark() of
     // Sigil's color and the night one; any other color has a light and a dark value.
     const light = (value: string | { light: string }, sigil: string) =>
       typeof value === "object" ? value.light : value.startsWith(`light-dark(${sigil}, `) ? sigil : value;
     const sigilColors = defaultPreset.tokens.colors as unknown as Record<string, string | { light: string }>;
     for (const [name, value] of Object.entries(theme.tokens.colors as Record<string, string | { light: string }>)) {
-      if (name === "text-muted" || name === "text-subtle") continue;
+      if (LIGHT_OVERRIDES.includes(name)) continue;
       const sigil = sigilColors[name];
       const sigilLight = typeof sigil === "object" ? sigil.light : sigil;
       expect([name, light(value, sigilLight)]).toEqual([name, sigilLight]);
@@ -79,16 +110,12 @@ describe("theme", () => {
   });
 
   it("draws every light syntax color at 4.5:1 or more on the code background, on added and deleted lines, and on a changed word in them", () => {
-    const colors = defaultPreset.tokens.colors as unknown as Record<string, string | { light: string }>;
-    const light = (name: string) => {
-      const value = colors[name];
-      return oklch(typeof value === "object" ? value.light : value);
-    };
+    const light = (name: string) => themeColor(themeCss, name, "light");
     // The code background is Sigil's surface. Pierre mixes an added or deleted line's background in
-    // Lab, 88% of the code background with success or error, and tints a changed word in it with
-    // success or error at 15% opacity.
+    // Lab, 88% of the code background with the success-muted or error-muted tint src/components.css
+    // hands it, and tints a changed word in it with success or error at 15% opacity.
     const code = light("surface");
-    const backgrounds = { code, added: mixLab(code, light("success"), 0.88), deleted: mixLab(code, light("error"), 0.88) };
+    const backgrounds = { code, added: mixLab(code, light("success-muted"), 0.88), deleted: mixLab(code, light("error-muted"), 0.88) };
     const all = { ...backgrounds, "added word": over(light("success"), 0.15, backgrounds.added), "deleted word": over(light("error"), 0.15, backgrounds.deleted) };
     const tokens = theme.tokens.code as Record<string, string>;
     const low = SYNTAX.flatMap((name) => {
@@ -134,6 +161,60 @@ describe("theme", () => {
       const ratio = (text: string) => contrast(color(text), color("background"));
       expect(ratio("text-secondary")).toBeGreaterThan(ratio("text-muted"));
       expect(ratio("text-muted")).toBeGreaterThan(ratio("text-subtle"));
+    });
+
+    // A status color is text in a form's error, a failed step, a Diff's line numbers and +/- signs,
+    // and a Diff mark's line numbers, on the background, every surface, and its own tint. Pierre
+    // draws an added or deleted line's background as color-mix(in lab) of the code background, 88%
+    // in light mode and 80% in dark, with the success-muted or error-muted tint src/components.css
+    // hands it, and a line number's as 91% and 85% of it with the success or error color itself; a
+    // mark draws the warning color over its line numbers at 16% opacity (src/Diff.tsx). As a status
+    // dot, the context ring, or the context bar, it is a graphic that needs 3:1 on a button's fills
+    // and a highlighted ListRow's.
+    it(`keeps the status colors at 4.5:1 or more as text and 3:1 or more as marks on what they sit on in ${mode}`, () => {
+      const code = color("code-bg");
+      const [line, number] = mode === "light" ? [0.88, 0.91] : [0.8, 0.85];
+      const surfaces = ["background", "surface", "surface-elevated", "surface-sunken", "code-bg"];
+      const row = variableOf(componentValue('.pt-list-row[aria-selected="true"]', "background"), mode);
+      const low = STATUS.flatMap((status) => {
+        const text: [string, ReturnType<typeof color>][] = [...surfaces, `${status}-muted`].map((fill) => [fill, color(fill)]);
+        if (status === "warning") text.push(["a Diff mark", over(color(status), 0.16, code)]);
+        else text.push(["a Diff line", mixLab(code, color(`${status}-muted`), line)], ["a Diff line number", mixLab(code, color(status), number)]);
+        const marks = ["secondary", "secondary-hover", row].map((fill) => [fill, color(fill)] as const);
+        return [...text.map(([fill, under]) => [status, fill, under, 4.5] as const), ...marks.map(([fill, under]) => [status, fill, under, 3] as const)]
+          .map(([name, fill, under, least]) => [name, fill, Math.round(contrast(color(name), under) * 100) / 100, least] as const)
+          .filter(([, , ratio, least]) => ratio < least);
+      });
+      expect(low).toEqual([]);
+    });
+
+    // A hovered or selected ListRow's fill shows on the page, its text keeps 4.5:1 on it, its status
+    // dot 3:1, and a selected row's bar 3:1.
+    it(`draws a hovered or selected ListRow on a fill that shows, with its text, dot, and bar readable on it, in ${mode}`, () => {
+      const fills = [":hover", '[aria-current="true"]', '[aria-selected="true"]'].map((state) => variableOf(componentValue(`.pt-list-row${state}`, "background"), mode));
+      expect(new Set(fills).size).toBe(1);
+      const fill = color(fills[0]);
+      const bars = ['[aria-current="true"]', '[aria-selected="true"]'].map((state) => {
+        const shadow = componentValue(`.pt-list-row${state}`, "box-shadow");
+        expect(shadow).toMatch(/^inset [1-9]\d*px 0 0 var\(--s-[\w-]+\)$/);
+        return variableOf(shadow, mode);
+      });
+      const parts = {
+        title: componentValue(".pt-list-row-title", "color"),
+        "count and children": componentValue(".pt-list-row", "color"),
+        meta: componentValue(".pt-list-row-meta", "color"),
+      };
+      const ratio = (name: string) => Math.round(contrast(color(name), fill) * 100) / 100;
+      const low = [
+        ...Object.entries(parts).map(([part, value]) => [part, variableOf(value, mode), 4.5] as const),
+        ...STATUS.map((status) => ["status dot", status, 3] as const),
+        ...bars.map((bar) => ["selected bar", bar, 3] as const),
+      ]
+        .map(([part, name, least]) => [part, name, ratio(name), least] as const)
+        .filter(([, , value, least]) => value < least);
+      expect(low).toEqual([]);
+      // A step a reader sees from the page, as Radix's and Carbon's hover fills are (1.2:1 or more).
+      expect(contrast(fill, color("background"))).toBeGreaterThanOrEqual(1.2);
     });
 
     it(`keeps the focus ring at 3:1 or more on the background in ${mode}`, () => {

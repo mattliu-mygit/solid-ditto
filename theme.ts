@@ -1,8 +1,8 @@
 // Ditto's theme, which the core, the chat, and the charts all read: Sigil's `default` preset with
 // these overrides: Katagami Text for all text and Katagami Mono for code; a night palette for dark
 // mode (warm near-neutral grays, body text at 16.0:1 on the background instead of Sigil's 18.9:1,
-// and syntax colors in rose, sage, gold, and peach); muted and subtle text and syntax colors in
-// light mode darker than Sigil's, for contrast; a card border that names its color; and the charts'
+// and syntax colors in rose, sage, gold, and peach); muted and subtle text, the status colors, and
+// syntax colors in light mode darker than Sigil's, for contrast; a card border that names its color; and the charts'
 // palette in Sigil's chart tokens. Light mode keeps Sigil's other colors. Every color that differs
 // in dark mode is light-dark() of its two values, so each is written once. src/theme.test.ts checks
 // that src/theme/sigil.css equals what this produces; `npx vitest run src/theme.test.ts -u` rewrites it.
@@ -69,21 +69,33 @@ const darkColors: Record<string, string> = {
 // step lists in them. Muted text here is 5.8:1 on the background and 4.56:1 on the darkest fill it
 // sits on, a hovered button's or a highlighted menu item's; subtle text, a little lighter, 5.2:1 on
 // the background and 4.56:1 on the sunken surface. Both stay lighter than the secondary text, 8.7:1.
+//
+// Sigil's green and orange are 3.8:1 and 3.2:1 on the background, and its red 4.3:1 on the sunken
+// surface, yet a form's error, a failed step, a Diff's added and deleted line numbers, and a Diff
+// mark's line numbers are text in them. These keep Sigil's green and orange hues, and the red is the
+// chat's and the charts' (--s-chart-negative): each is 4.5:1 or more on the background, every
+// surface, its own tint, and a Diff's lines and line numbers, the orange on a mark's tint too, and
+// 3:1 or more on a button's fills and a highlighted ListRow's, where status dots and the context
+// ring draw them. Dark mode's were already.
 // src/theme.test.ts checks each on every surface.
 const lightColors: Record<string, string> = {
   "text-muted": "oklch(0.51 0.0163 285.9285)", // #65656f
   "text-subtle": "oklch(0.535 0.0157 286.0072)", // #6c6c76
+  success: "oklch(0.49 0.12 163.2254)", // #00754c, 5.8:1 (Sigil's #059669, 3.8:1)
+  warning: "oklch(0.5 0.15 58.3183)", // #9f4600, 6.3:1 (Sigil's #d97706, 3.2:1)
+  error: "oklch(0.5054 0.1905 27.52)", // #b91c1c, 6.5:1 (Sigil's #dc2626, 4.8:1)
 };
 
 // Each color keeps Sigil's light value, except those above, and takes the dark one above. Sigil allows only one value for
 // success, warning, error, and info, so its dark mode had no red, orange, or green of its own; those
-// four become light-dark() of Sigil's color and the night one, as the code colors below do. Sigil
+// four become light-dark() of the light color and the night one, as the code colors below do. Sigil
 // wants the others as { light, dark }, and themeCss writes them as light-dark() too.
 const sigilColors = defaultPreset.tokens.colors as unknown as Record<string, string | { light: string }>;
 const colors = Object.fromEntries(
   Object.entries(darkColors).map(([name, dark]) => {
     const sigil = sigilColors[name];
-    return [name, typeof sigil === "string" ? `light-dark(${sigil}, ${dark})` : { light: lightColors[name] ?? sigil.light, dark }];
+    const light = lightColors[name] ?? (typeof sigil === "string" ? sigil : sigil.light);
+    return [name, typeof sigil === "string" ? `light-dark(${light}, ${dark})` : { light, dark }];
   }),
 ) as unknown as DeepPartial<ColorTokens>;
 

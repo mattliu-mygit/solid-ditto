@@ -474,6 +474,76 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     });
     if (coreViolations.length) fail(`${name} core ${mode} axe: ${coreViolations.join("; ")}`);
     else console.log(`ok ${name} core ${mode} axe: no violations, color contrast included`);
+    // A hovered ListRow beside the selected one: axe's color contrast on the sidebar and on the
+    // status words, on the background and each surface. Then what axe leaves out: graphics at 3:1
+    // (status dots on what they sit on, the selected row's bar on its fill), the rows' fills on the
+    // page, and the status-colored line numbers of a Diff's added and deleted lines, in Pierre's
+    // shadow DOM, at 4.5:1.
+    const hovered = page.getByRole("button", { name: /^Score threshold cleanup/ });
+    await hovered.hover();
+    const stateViolations = await page.evaluate(async () => {
+      const result = await window.axe.run({ include: [[".gallery-sidebar"], ['section[aria-labelledby="status-heading"]']] }, { runOnly: ["color-contrast"] });
+      return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
+    });
+    if (stateViolations.length) fail(`${name} core ${mode} axe, a ListRow hovered and one selected, and the status words: ${stateViolations.join("; ")}`);
+    const states = await page.evaluate(() => {
+      // A color as sRGB, by drawing it: the browser parses oklch(), lab(), and color-mix() for us.
+      const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgb = (css) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = "rgb(1, 2, 3)";
+        context.fillStyle = css;
+        if (context.fillStyle === "#010203") throw new Error(`the canvas can't draw ${css}`);
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v / 255);
+      };
+      const opacity = (css) => (css === "transparent" ? 0 : Number(/\/\s*([\d.]+)\s*\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(css)?.slice(1).find(Boolean) ?? 1));
+      const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      const ratio = (a, b) => {
+        const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100;
+      };
+      // What an element is drawn on: its own and its ancestors' fills, across shadow roots, laid over
+      // each other up to the first opaque one.
+      const under = (element) => {
+        const layers = [];
+        for (let node = element; node; node = node.parentElement ?? node.getRootNode().host) {
+          const fill = getComputedStyle(node).backgroundColor;
+          if (opacity(fill) > 0) layers.push([rgb(fill), opacity(fill)]);
+          if (opacity(fill) >= 1) break;
+        }
+        return layers.reverse().reduce((base, [color, alpha]) => base.map((v, i) => color[i] * alpha + v * (1 - alpha)), [1, 1, 1]);
+      };
+      const low = [];
+      const check = (what, value, least) => value < least && low.push(`${what} ${value}:1, under ${least}:1`);
+      for (const dot of document.querySelectorAll(".pt-status-dot")) {
+        const fill = getComputedStyle(dot).backgroundColor;
+        if (opacity(fill) === 0) continue;
+        const where = dot.closest(".pt-list-row")?.querySelector(".pt-list-row-title")?.textContent ?? dot.closest("[data-surface]")?.dataset.surface ?? "the status list";
+        check(`the ${dot.dataset.status} dot on ${where}`, ratio(rgb(fill), under(dot.parentElement)), 3);
+      }
+      const hovered = [...document.querySelectorAll(".pt-list-row")].find((row) => row.matches(":hover"));
+      const selected = document.querySelector('.pt-list-row[aria-current="true"]');
+      if (!hovered || !selected) return { low: [`no ${hovered ? "selected" : "hovered"} ListRow`] };
+      for (const [state, row] of [["hovered", hovered], ["selected", selected]]) check(`a ${state} ListRow's fill on the page`, ratio(under(row), under(row.parentElement)), 1.2);
+      const bar = /(?:rgb|oklch|lab|oklab|color)\([^)]*\)/.exec(getComputedStyle(selected).boxShadow)?.[0];
+      if (!bar) low.push("the selected ListRow has no bar");
+      else check("the selected ListRow's bar on its fill", ratio(rgb(bar), under(selected)), 3);
+      const diff = document.querySelector("diffs-container").shadowRoot;
+      for (const type of ["change-addition", "change-deletion"]) {
+        const cell = diff.querySelector(`[data-column-number][data-line-type="${type}"]`);
+        check(`a Diff's ${type} line number`, ratio(rgb(getComputedStyle(cell).color), under(cell)), 4.5);
+      }
+      return { low };
+    });
+    if (states.low.length) fail(`${name} core ${mode}: ${states.low.join("; ")}`);
+    else if (!stateViolations.length) console.log(`ok ${name} core ${mode}: a hovered and a selected ListRow show on the page and pass axe; status words pass axe on every surface; status dots, the selected row's bar, and a Diff's added and deleted line numbers keep their contrast`);
+    // The sidebar is as tall as the page; its rows are at the top.
+    const sidebar = await page.locator(".gallery-sidebar").boundingBox();
+    await page.screenshot({ path: `${out}/ditto-core-sidebar-${name}-${mode}.png`, clip: { ...sidebar, height: Math.min(sidebar.height, 420) } });
+    await page.locator('section[aria-labelledby="status-heading"]').screenshot({ path: `${out}/ditto-core-status-${name}-${mode}.png` });
+    await page.mouse.move(0, 0);
   }
   // Tabs move with the arrow keys; a menu opens on click and Esc gives the focus back to its
   // button; the command palette picks with the arrow keys and Enter.

@@ -24,11 +24,11 @@
   --s-border-muted: light-dark(oklch(0.86 0.011 286.1671), oklch(0.367 0.0085 97.5574));
   --s-border-strong: light-dark(oklch(0.6053 0.024 285.6594), oklch(0.4857 0.0083 88.6967));
   --s-border-interactive: light-dark(oklch(0.2103 0.0059 285.8851), oklch(0.8041 0.013 75.3456));
-  --s-success: light-dark(oklch(0.596 0.1274 163.2254), oklch(0.8207 0.1203 148.2061));
+  --s-success: light-dark(oklch(0.49 0.12 163.2254), oklch(0.8207 0.1203 148.2061));
   --s-success-muted: light-dark(oklch(0.9793 0.0207 166.113), oklch(0.2909 0.0557 147.8464));
-  --s-warning: light-dark(oklch(0.6658 0.1574 58.3183), oklch(0.7893 0.1405 70.2513));
+  --s-warning: light-dark(oklch(0.5 0.15 58.3183), oklch(0.7893 0.1405 70.2513));
   --s-warning-muted: light-dark(oklch(0.9869 0.0214 95.2774), oklch(0.2804 0.0445 77.9324));
-  --s-error: light-dark(oklch(0.5771 0.2152 27.325), oklch(0.6991 0.1447 30.8757));
+  --s-error: light-dark(oklch(0.5054 0.1905 27.52), oklch(0.6991 0.1447 30.8757));
   --s-error-muted: light-dark(oklch(0.9705 0.0129 17.3795), oklch(0.2751 0.0643 24.9929));
   --s-info: light-dark(oklch(0.5461 0.2152 262.8809), oklch(0.7674 0.0347 298.9015));
   --s-info-muted: light-dark(oklch(0.9705 0.0142 254.6042), oklch(0.2706 0.032 300.4562));

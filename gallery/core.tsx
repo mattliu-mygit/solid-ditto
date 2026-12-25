@@ -121,6 +121,14 @@ const statuses: { status: Status; text: string }[] = [
   { status: "idle", text: "Anything else, no dot" },
 ];
 
+// The status colors as text, on every surface Ditto draws: the gallery check runs axe on them.
+const STATUS_SURFACES = ["background", "surface", "surface-elevated", "surface-sunken"];
+const STATUS_WORDS: { status: Status; text: string }[] = [
+  { status: "error", text: "Failed" },
+  { status: "attention", text: "Waiting on you" },
+  { status: "success", text: "Ready" },
+];
+
 function Gallery() {
   const [layout, setLayout] = createSignal<"split" | "unified">("split");
   const [dialogOpen, setDialogOpen] = createSignal(params.has("dialog"));
@@ -215,7 +223,7 @@ function Gallery() {
         <GalleryText />
 
         <section class="gallery-section" aria-labelledby="status-heading">
-          <h2 id="status-heading">Status dots</h2>
+          <h2 id="status-heading">Status colors</h2>
           <ul class="gallery-statuses">
             <For each={statuses}>
               {(entry) => (
@@ -226,6 +234,25 @@ function Gallery() {
               )}
             </For>
           </ul>
+          <p class="gallery-note">Each color as words, as a form's error or a failed step writes them, with its dot, on the background and each surface.</p>
+          <div class="gallery-status-surfaces">
+            <For each={STATUS_SURFACES}>
+              {(surface) => (
+                <ul class="gallery-statuses gallery-status-surface" data-surface={surface} aria-label={`Status words on the ${surface}`}>
+                  <For each={STATUS_WORDS}>
+                    {(entry) => (
+                      <li>
+                        <StatusDot status={entry.status} />
+                        <span class="gallery-status-word" data-status={entry.status}>
+                          {entry.text}
+                        </span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              )}
+            </For>
+          </div>
         </section>
 
         <section class="gallery-section" aria-labelledby="diff-heading">

@@ -302,10 +302,21 @@
   cursor: pointer;
 }
 
+/* A hovered or selected row takes the fill a hovered button or a highlighted menu item takes in
+   light mode, 1.27:1 on the white page, where the elevated surface is the page's own white; dark
+   mode keeps the elevated surface, lighter than its page. The row's muted text keeps 4.5:1 on
+   either fill. */
 .pt-list-row:hover,
 .pt-list-row[aria-current="true"],
 .pt-list-row[aria-selected="true"] {
-  background: var(--s-surface-elevated);
+  background: light-dark(var(--s-secondary-hover), var(--s-surface-elevated));
+}
+
+/* The row the page shows also gets a bar at its start, as a current SelectableList row does, so
+   it stands apart from a hovered one in both modes. */
+.pt-list-row[aria-current="true"],
+.pt-list-row[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--s-primary);
 }
 
 .pt-list-row-icon,
