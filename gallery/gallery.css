@@ -206,6 +206,12 @@ body {
   font-size: 15px;
 }
 
+/* The compact picker at the end of a composer's row, under the row picker. */
+.g-picker-compact {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* SplitPane with a page and its chat. The page scrolls the document, as a plugin page does in
    Prompting Time's iframe, and the chat stays in view; clip, unlike hidden, doesn't make the split
    the scroller its pane sticks in. */

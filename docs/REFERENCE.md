@@ -163,7 +163,8 @@ was edited by hand. A format change is released in eevee-chat and Ditto together
 **`AgentPicker`** is for a chat-only plugin's header, beside its title and New chat: the AI, the
 model family, the effort, Fast, and a button that fetches the models again. It keeps no choice;
 each control shows `choice` until you pass a new one. Changing the AI calls `onNewChat`, since a
-conversation can't move from one CLI to another. The other controls call `onChoose` with one of the
+conversation can't move from one CLI to another; pass `onSwitchAi` instead where it can (below).
+Pass one of the two: with neither, choosing an AI does nothing. The other controls call `onChoose` with one of the
 family's options, keeping the effort and Fast where the family has them; the choice carries
 `effort` only when the model alone doesn't name the option, as with Claude Code's and Codex's
 efforts, which share a model, and not Devin's, which each have their own. Fast shows only for a
@@ -175,6 +176,45 @@ wraps; put it on its own row under the title.
 <AgentPicker ais={[{ id: "claude", label: "Claude Code" }, { id: "devin", label: "Devin" }]}
   choice={chat.choice} choices={chat.choices} loading={refreshing()}
   onChoose={setChoice} onNewChat={startChat} onRefresh={refreshChoices} />
+```
+
+Four props are for a product that routes each turn between AIs, as Prompting Time does; a product
+that passes none of them sees no change.
+
+- **`auto`** lists an "Auto" entry before the AIs: `{ label, description?, chosen, onChoose,
+  detail?, efforts?, profiles?, profile?, onProfile? }`. While `chosen`, the router picks the AI and
+  its model: no AI is checked, the Model select, the compact menu's search and models, and Fast go,
+  and the efforts are `efforts`, choosing one calling `onChoose` with `choice` at that effort. The
+  compact face is `label` ("Auto · Best fit") and its tooltip `detail`, such as what Auto ran last
+  turn, else `label`. Choosing Auto calls `auto.onChoose()`; choosing an AI, even the one Auto ran
+  last, leaves it. In the compact menu Auto, with `description` under it, sits in a "Route" group,
+  and `profiles` (`{ value, label, description? }`), the ways Auto can route, in a "Routes by" group
+  after it, `profile` checked; choosing another calls `onProfile(value)`. The row has no profiles.
+- **`extraEfforts`** (`{ value, label, description? }`) are the product's own efforts, listed first
+  in Effort before the model's, or Auto's: one the product picks each turn, or the CLI's own
+  setting. Choosing one calls `onChoose` with `choice` at that `value`; a later model or Fast keeps
+  it, and choosing one of the model's efforts leaves it. A `choice.effort` equal to a `value` checks
+  that one and shows its `label` ("Opus 5.5 · Provider default"). They need no model, so they can be
+  chosen before `choices` loads. A `value` must not be one a model's effort uses, such as "high":
+  the extra one would be checked in its place. `description` is its tooltip.
+- **`ais`** entries take `disabled` and `description`: a disabled AI can't be chosen, and its
+  `description`, such as why it can't run here, is its row's second line in the compact menu and
+  its option's tooltip in the row.
+- **`onSwitchAi(ai)`** replaces `onNewChat` when given, for a conversation that moves between AIs
+  turn by turn: choosing an AI calls it, and the picker says the change applies from the next turn
+  ("AI · applies from the next turn" in the compact menu, the AI select's tooltip in the row) rather
+  than that it starts a new chat. `onNewChat` is optional; pass it or `onSwitchAi`.
+
+```tsx
+<AgentPicker variant="compact" ais={[{ id: "claude", label: "Claude Code" },
+    { id: "codex", label: "Codex", disabled: true, description: "Not signed in: run codex login" }]}
+  choice={choice} choices={choices} onChoose={setChoice} onSwitchAi={switchAi} onRefresh={refreshChoices}
+  extraEfforts={[{ value: "auto", label: "Auto", description: "Picks the effort for each turn" },
+    { value: "default", label: "Provider default" }]}
+  auto={{ label: `Auto · ${profileName}`, description: "Picks the AI for each turn", chosen: routing,
+    onChoose: routeAutomatically, detail: lastTurn, efforts: ["low", "medium", "high"],
+    profiles: [{ value: "bestFit", label: "Best fit" }, { value: "balanced", label: "Balanced" },
+      { value: "usageBalance", label: "Usage balance" }], profile, onProfile: setProfile }} />
 ```
 
 **A side panel's chat**, as in an editor's agent panel: `AgentChat` takes a `header` row above the
@@ -227,7 +267,7 @@ and ↓ stop once on each line, at its chosen one, ↑ from the top goes back to
 → move along a line; Enter or Space chooses. Choosing a size calls `onChoose` with the choice and its `context_budget`, or without
 it for Default, and a model or effort change keeps the choice's `context_budget`.
 `CONTEXT_BUDGETS[ai]` holds the sizes eevee-chat takes: 200k, 300k, 400k, and 500k for Claude Code
-and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat` and
+and Codex, and steps from 200k to 1M for Devin. Choosing an AI calls `onNewChat`, or `onSwitchAi`, and
 closes the menu; the other choices leave it open, so the effort and Fast can follow the model.
 Until `choices` loads, both variants show the choice's model id in words ("GPT-6 Sol · High").
 

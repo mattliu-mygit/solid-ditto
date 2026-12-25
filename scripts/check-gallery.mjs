@@ -519,6 +519,79 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     if ((await buttons()).join() !== "Steer,Stop") fail(`${name} ${mode}: with text, the running chat doesn't show Steer beside Stop (${await buttons()})`);
     await paneShot(running, null, `ditto-side-pane-${name}-${mode}-running.png`);
   }
+  // The routing picker, in each theme, its button at the window's bottom as a composer's is: the
+  // row lists Auto first, chosen, with Codex disabled and why as its title, and the product's
+  // efforts before Auto's. The compact menu opens upward inside the window with Route, Routes by,
+  // and the AIs, which say a new one applies from the next turn, and no search or models while
+  // Auto is chosen; Codex can't be chosen and says why. Balanced calls onProfile; Devin calls
+  // onSwitchAi and closes the menu, which opens again inside the window with Devin's whole list
+  // and the product's Auto still checked. Each open menu passes axe and is saved.
+  for (const mode of ["light", "dark"]) {
+    const theme = page.getByRole("group", { name: `${mode} theme` });
+    const pane = theme.locator("[data-routing-picker]");
+    const note = theme.locator("section.g-section", { has: page.locator("[data-routing-picker]") }).locator(".g-note");
+    const where = `${name} ${mode} routing picker`;
+    const row = await pane.locator('select[aria-label="AI"]').evaluate((select) => ({
+      value: select.value,
+      options: [...select.options].map((o) => `${o.textContent}${o.disabled ? ` (disabled: ${o.title})` : ""}`),
+      models: select.closest("[role=group]").querySelectorAll('select[aria-label="Model"]').length,
+      efforts: [...select.closest("[role=group]").querySelectorAll('select[aria-label="Effort"] option')].map((o) => o.textContent),
+    }));
+    if (row.value !== "auto" || row.options.join() !== "Auto,Claude Code,Codex (disabled: Not signed in: run codex login),Devin" || row.models !== 0 || row.efforts.join() !== "Auto,Provider default,Low,Medium,High")
+      fail(`${where}: the row doesn't choose Auto first, disable Codex with why, hide the models, and list the product's efforts before Auto's (${JSON.stringify(row)})`);
+    const trigger = pane.getByRole("button", { name: "Agent: Auto · Best fit" });
+    if ((await trigger.getAttribute("title")) !== "Last turn: Auto ran Claude Code at High effort") fail(`${where}: the compact button's tooltip isn't auto.detail (${await trigger.getAttribute("title")})`);
+    const menu = pane.locator(".sc-agent-menu");
+    const openMenu = async (label) => {
+      await pane.getByRole("button", { name: label }).evaluate((button) => button.scrollIntoView({ block: "end" }));
+      await page.waitForTimeout(50);
+      await pane.getByRole("button", { name: label }).click();
+      await menu.getByRole("menuitemradio", { name: "Devin" }).waitFor();
+      // Placed once Floating UI has measured, and the chosen row scrolled to then.
+      await page.waitForTimeout(200);
+      return menu.evaluate((panel) => {
+        const box = (el) => el.getBoundingClientRect();
+        const button = box(panel.closest(".sc-agent-picker-compact").querySelector("button"));
+        const list = panel.querySelector(".sc-agent-menu-list");
+        return {
+          top: box(panel).top,
+          bottom: box(panel).bottom,
+          left: box(panel).left,
+          right: box(panel).right,
+          overButton: box(panel).bottom <= button.top + 1,
+          inside: box(panel).top >= 8 - 0.5 && box(panel).left >= 0 && box(panel).right <= innerWidth && box(panel).bottom <= innerHeight,
+          footerWhole: box(list.querySelector(".sc-agent-menu-footer")).bottom <= box(list).bottom + 0.5,
+          search: panel.querySelectorAll(".sc-agent-menu-search").length,
+          groups: [...panel.querySelectorAll(".sc-agent-menu-group > .sc-agent-menu-label")].map((label) => label.textContent),
+          lines: [...panel.querySelectorAll(".sc-agent-menu-line")].map((line) => [...line.querySelectorAll("[role^=menuitem]")].map((item) => `${item.textContent}${item.getAttribute("aria-checked") === "true" ? "*" : ""}`).join(" ")),
+        };
+      });
+    };
+    let fit = await openMenu("Agent: Auto · Best fit");
+    if (!fit.inside || !fit.overButton || !fit.footerWhole) fail(`${where}: the menu isn't over its button inside the window with Effort and Refresh whole at its bottom (${JSON.stringify(fit)})`);
+    if (fit.search !== 0 || fit.groups.join() !== "Route,Routes by,AI · applies from the next turn" || fit.lines.join() !== "Auto* Provider default Low Medium High")
+      fail(`${where}: with Auto chosen the menu isn't Route, Routes by, and the AIs, without the search or the models, over the product's efforts and Auto's (${JSON.stringify(fit)})`);
+    const codex = menu.getByRole("menuitemradio", { name: "Codex" });
+    const codexWhy = await codex.evaluate((item) => ({ disabled: item.getAttribute("aria-disabled"), why: document.getElementById(item.getAttribute("aria-describedby") ?? "")?.textContent }));
+    if (codexWhy.disabled !== "true" || codexWhy.why !== "Not signed in: run codex login") fail(`${where}: Codex isn't disabled with why as its description (${JSON.stringify(codexWhy)})`);
+    const autoViolations = await paneAxe(`[data-theme="${mode}"] [data-routing-picker]`);
+    if (autoViolations.length) fail(`${where} axe, the menu open on Auto: ${autoViolations.join("; ")}`);
+    await paneShot(pane, menu, `ditto-routing-picker-${name}-${mode}-auto.png`);
+    await menu.getByRole("menuitemradio", { name: "Balanced", exact: true }).click();
+    await note.filter({ hasText: 'Called auto.onProfile("balanced")' }).waitFor({ timeout: 2000 }).catch(() => fail(`${where}: Balanced didn't call auto.onProfile`));
+    await menu.getByRole("menuitemradio", { name: "Devin" }).click();
+    await note.filter({ hasText: 'Called onSwitchAi("devin")' }).waitFor({ timeout: 2000 }).catch(() => fail(`${where}: Devin didn't call onSwitchAi`));
+    await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${where}: choosing Devin didn't close the menu`));
+    fit = await openMenu("Agent: Default model · Auto");
+    if (!fit.inside || !fit.overButton || !fit.footerWhole) fail(`${where}: on Devin the menu isn't over its button inside the window with Effort and Refresh whole at its bottom (${JSON.stringify(fit)})`);
+    if (fit.search !== 1 || !fit.groups.includes("Cognition") || fit.lines[0]?.split(" ")[0] !== "Auto*") fail(`${where}: on Devin the menu doesn't search Devin's models with the product's Auto still checked (${JSON.stringify(fit)})`);
+    const devinViolations = await paneAxe(`[data-theme="${mode}"] [data-routing-picker]`);
+    if (devinViolations.length) fail(`${where} axe, the menu open on Devin: ${devinViolations.join("; ")}`);
+    await paneShot(pane, menu, `ditto-routing-picker-${name}-${mode}-devin.png`);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail(`${where}: Esc didn't close the menu`));
+    console.log(`ok ${where}: Auto first with Routes by and the product's efforts, Codex disabled with why, onProfile and onSwitchAi, the menu inside the window`);
+  }
   // Action labels keep their whole text.
   const action = light.getByRole("button", { name: "Add as draft comment on config.go:18" });
   const cut = await action.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

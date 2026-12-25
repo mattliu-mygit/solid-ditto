@@ -117,6 +117,21 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   in system colors there; a heatmap's cells and an outcome bar's parts keep their colors.
   ChatHistory's running and waiting chats, told apart by a gray or orange dot, say "Running" or
   "Waiting for you" too. `prefers-contrast: more` changes nothing.
+  AgentPicker also serves a product that routes each turn between AIs, as Prompting Time does; a
+  product that passes none of these props sees no change:
+  - `auto` lists an "Auto" entry before the AIs. While it is chosen, the face is its `label`
+    ("Auto · Best fit") with `detail` as the tooltip, no AI is checked, the models, the search, and
+    Fast go, and Effort lists `auto.efforts`. In the compact menu, `auto.profiles` are a "Routes by"
+    group after Auto, calling `auto.onProfile`.
+  - `extraEfforts` are the product's own efforts, listed first in Effort, such as "Auto" and
+    "Provider default"; a model or Fast change keeps one. Their values must not be a model effort's.
+  - An `ais` entry may be `disabled`, with its `description`, such as why the AI can't run, under
+    its name in the compact menu and as its option's tooltip in the row.
+  - `onSwitchAi(ai)`, when given, replaces `onNewChat`: choosing an AI switches it, and the picker
+    says the change applies from the next turn. `onNewChat` is optional now; pass one of the two.
+  - New: `AgentPickerAuto`, `auto`'s type, from solid-ditto/chat.
+  - The gallery draws a routing picker, row and compact, and check:gallery opens its menu in Chrome
+    and WebKit, inside the window, on Auto and on Devin's whole list.
 
 ## Follow the frontier agents
 

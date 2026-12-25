@@ -589,6 +589,90 @@ function AgentPickers() {
   );
 }
 
+/** The ways the routing picker's Auto can route, as Prompting Time names them. */
+const PROFILES = [
+  { value: "bestFit", label: "Best fit", description: "The AI that suits the task best" },
+  { value: "balanced", label: "Balanced", description: "Weighs fit against what a turn costs" },
+  { value: "usageBalance", label: "Usage balance", description: "Spreads turns across your subscriptions" },
+];
+/** The product's own efforts, before the model's: one it picks each turn, and the CLI's own. */
+const PRODUCT_EFFORTS = [
+  { value: "auto", label: "Auto", description: "Picks the effort for each turn" },
+  { value: "default", label: "Provider default", description: "The effort the CLI is set to" },
+];
+/** The AIs a routing product runs, Codex unable to here. */
+const ROUTED_AIS = [
+  { id: "claude", label: "Claude Code" },
+  { id: "codex", label: "Codex", disabled: true, description: "Not signed in: run codex login" },
+  { id: "devin", label: "Devin" },
+] as const;
+
+/**
+ * AgentPicker for a product that routes each turn between AIs, as Prompting Time draws it: Auto
+ * first, chosen, routing by Best fit, with Balanced and Usage balance under "Routes by"; the
+ * product's Auto and Provider default before each effort list; Codex disabled with why; and
+ * choosing an AI switches it from the next turn rather than starting a new chat. The row and the
+ * compact variant share the choice.
+ */
+function RoutingPicker() {
+  const [auto, setAuto] = createSignal(true);
+  const [profile, setProfile] = createSignal("bestFit");
+  const [choice, setChoice] = createSignal<AgentChoice>({ ai: "claude", model: "opus", effort: "auto" });
+  const [called, setCalled] = createSignal("");
+  const props = () => ({
+    ais: ROUTED_AIS,
+    choice: choice(),
+    // Listed just now, so the face says nothing of updating.
+    choices: { ...PICKER_CHOICES[choice().ai]!, stale: false },
+    extraEfforts: PRODUCT_EFFORTS,
+    auto: {
+      label: `Auto · ${PROFILES.find((p) => p.value === profile())?.label}`,
+      description: "Picks the AI for each turn",
+      chosen: auto(),
+      detail: "Last turn: Auto ran Claude Code at High effort",
+      efforts: ["low", "medium", "high"],
+      profiles: PROFILES,
+      profile: profile(),
+      onChoose: () => {
+        setAuto(true);
+        setCalled("auto.onChoose()");
+      },
+      onProfile: (value: string) => {
+        setProfile(value);
+        setCalled(`auto.onProfile("${value}")`);
+      },
+    },
+    onChoose: (next: AgentChoice) => {
+      setChoice(next);
+      setCalled(`onChoose(${JSON.stringify(next)})`);
+    },
+    // The product's own effort stays with the new AI; a model's effort goes with its model.
+    onSwitchAi: (ai: AgentChoice["ai"]) => {
+      const effort = PRODUCT_EFFORTS.some((e) => e.value === choice().effort) ? choice().effort : undefined;
+      setAuto(false);
+      setChoice(effort ? { ai, effort } : { ai });
+      setCalled(`onSwitchAi("${ai}")`);
+    },
+    onRefresh: () => setCalled("onRefresh()"),
+  });
+  return (
+    <Section title="AgentPicker with Auto, for a product that routes each turn between AIs: Routes by, the product's own efforts, an AI that can't run, and switching AI from the next turn">
+      <div class="g-picker-pane" data-routing-picker>
+        <div class="g-picker-head">
+          <h3>Ask Prompting Time</h3>
+        </div>
+        <AgentPicker {...props()} />
+        <div class="g-picker-compact">
+          <AgentPicker {...props()} variant="compact" />
+        </div>
+      </div>
+      <p class="g-note" role="status">
+        {called() ? `Called ${called()}` : ""}
+      </p>
+    </Section>
+  );
+}
+
 const SPLITS: { title: string; width: string; chat: string; rows: number }[] = [
   {
     title: "SplitPane: a chat pane beside a long page; scroll and the chat stays in view; drag the border, or focus it and press ← → Home End; double-click resets",
@@ -685,6 +769,7 @@ function Theme(props: { mode: "light" | "dark" }) {
       <AgentChats />
       <LongAgentChat />
       <AgentPickers />
+      <RoutingPicker />
       <SplitPanes mode={props.mode} />
       <Section title="Tool steps, folded and open">
         <div class="g-card">

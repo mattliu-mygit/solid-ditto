@@ -95,6 +95,15 @@ chat with `SplitPane`. AgentChat draws the newest 80 rows and older ones as the 
 a page that reads only a window of a long chat (eevee-chat's `first_seq` and `has_older`) passes
 `hasOlder` and an `onLoadOlder` that reads the items before `first_seq` and puts them in front.
 
+`AgentPicker` takes `onNewChat`, since a conversation can't move between AIs; pass one of
+`onNewChat` and `onSwitchAi`. A product that routes each turn between AIs passes `onSwitchAi`
+instead (the change applies from the next turn), `auto` for an "Auto" entry before the AIs, with
+its `label`, `detail` (the tooltip, such as what Auto ran last turn), `efforts`, and `profiles`
+under "Routes by", and `extraEfforts` for its own efforts before the model's, such as "Auto" and
+"Provider default", whose values must not be a model effort's, such as "high". An `ais` entry may
+be `disabled`, with why in its `description`. A product that passes none of these sees no change
+(docs/REFERENCE.md, AgentPicker).
+
 ## Diffs
 
 `<Diff file={file} />` draws one file of `parsePatchFiles(patch)`. For a review of many files, pass
