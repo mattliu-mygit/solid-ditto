@@ -569,7 +569,7 @@ export function Diff<T>(props: DiffProps<T>) {
         if (last.css === css) return;
         // Only the styles changed: Pierre takes them without drawing the file again.
         instance.setOptions(options(layout, css, excerpted, clicks));
-        (instance as unknown as { injectUnsafeCSS(): void }).injectUnsafeCSS();
+        instance.applyStyles();
         last = { drawing, css };
         return;
       }

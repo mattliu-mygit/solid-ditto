@@ -120,6 +120,12 @@ const WINDOW_SIZE = 80;
 /** How near the top, in pixels, the reader scrolls before older rows draw. */
 const OLDER_MARGIN = 600;
 
+/**
+ * The index of the row that holds item `id`: its own row, or the run of steps it is in, which
+ * takes the id of its first step, so a step passed in front of a run joins it under a new id.
+ */
+const rowOf = (rows: readonly Row[], id: string) => rows.findIndex((row) => row.id === id || (row.kind === "steps" && row.steps.some((step) => step.id === id)));
+
 /** Consecutive step items, drawn as one list under the first one's id. */
 type StepRun = { kind: "steps"; id: string; steps: Kind<"step">[] };
 /** What the conversation draws: each item, but consecutive steps as one run. */
@@ -204,7 +210,8 @@ function Conversation(props: AgentChatProps) {
   let olderFailed = false;
   const start = createMemo(() => {
     const all = rows();
-    const at = pinned() === null ? -1 : all.findIndex((row) => row.id === pinned());
+    const id = pinned();
+    const at = id === null ? -1 : rowOf(all, id);
     return at >= 0 ? at : Math.max(0, all.length - size());
   });
   const shown = createMemo(() => rows().slice(start()));
@@ -257,7 +264,7 @@ function Conversation(props: AgentChatProps) {
       setLoadingOlder(false);
     }
     const now = rows();
-    const at = first === null ? now.length : now.findIndex((row) => row.id === first);
+    const at = first === null ? now.length : rowOf(now, first);
     if (at <= 0) return false;
     keepingPlace(() => setPinned(now[Math.max(0, at - size())]!.id));
     return true;

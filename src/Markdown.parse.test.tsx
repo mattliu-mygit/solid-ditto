@@ -44,3 +44,27 @@ describe("Markdown's parse", () => {
     expect(parses.filter((parsed) => parsed === "Another text.")).toHaveLength(1);
   });
 });
+
+describe("Markdown's parse cache", () => {
+  it("drops each text a streaming reply grows past, so drawing it again parses it again", () => {
+    const [content, setContent] = createSignal("Stream");
+    render(() => <Markdown content={content()} />);
+    for (const text of ["Streaming a", "Streaming a reply", "Streaming a reply."]) {
+      setContent(text);
+      flush();
+    }
+    render(() => <Markdown content="Streaming a" />);
+    expect(parses.filter((parsed) => parsed === "Streaming a")).toHaveLength(2);
+    // The final text stays.
+    render(() => <Markdown content="Streaming a reply." />);
+    expect(parses.filter((parsed) => parsed === "Streaming a reply.")).toHaveLength(1);
+  });
+
+  it("keeps at most a million characters of text, the ones drawn longest ago leaving first", () => {
+    const texts = ["a", "b", "c"].map((letter) => `${letter.repeat(400_000)}`);
+    for (const text of texts) render(() => <Markdown content={text} />);
+    render(() => <Markdown content={texts[2]!} />);
+    render(() => <Markdown content={texts[0]!} />);
+    expect(texts.map((text) => parses.filter((parsed) => parsed === text).length)).toEqual([2, 1, 1]);
+  });
+});

@@ -13,9 +13,14 @@ const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 const MAX_HIGHLIGHT_LENGTH = 16_384;
 const tableParts = new Set(["table", "thead", "tbody", "tfoot", "tr"]);
 
-/** The most recent texts' blocks, so a message drawn again, as when a chat shows older messages, parses once. */
-const PARSED_LIMIT = 500;
+/**
+ * The most recent texts' blocks, so a message drawn again, as when a chat shows older messages,
+ * parses once: at most PARSED_CHARS characters of text in all, whose trees take tens of times as
+ * much memory.
+ */
+const PARSED_CHARS = 1_000_000;
 const parsedCache = new Map<string, RootContent[]>();
+let parsedChars = 0;
 
 /**
  * Markdown's blocks, parsed once per text: a Map keeps its keys in the order they were set, so
@@ -30,8 +35,16 @@ function parsed(content: string): RootContent[] {
   }
   const blocks = processor.runSync(processor.parse(content)).children;
   parsedCache.set(content, blocks);
-  if (parsedCache.size > PARSED_LIMIT) parsedCache.delete(parsedCache.keys().next().value!);
+  parsedChars += content.length;
+  for (const text of parsedCache.keys()) {
+    if (parsedChars <= PARSED_CHARS) break;
+    forget(text);
+  }
   return blocks;
+}
+
+function forget(text: string) {
+  if (parsedCache.delete(text)) parsedChars -= text.length;
 }
 
 /** What a fence renderer gets: the code between the fences, its language, and whether the closing fence has arrived. */
@@ -67,7 +80,14 @@ export function Markdown(props: MarkdownProps) {
   // A memo of the text first, so a new copy of the same text, as a chat's re-read hands over,
   // parses nothing.
   const content = createMemo(() => props.content);
-  const blocks = createMemo(() => parsed(content()));
+  let drawnText: string | undefined;
+  const blocks = createMemo(() => {
+    const text = content();
+    // A streaming reply grows: the text it replaces won't be drawn again, so it leaves the cache.
+    if (drawnText !== undefined && text !== drawnText && text.startsWith(drawnText)) forget(drawnText);
+    drawnText = text;
+    return parsed(text);
+  });
   // Rows are matched by position, so a code block above a streaming paragraph keeps its colors.
   return (
     <div class="pt-markdown">

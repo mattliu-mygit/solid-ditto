@@ -133,6 +133,11 @@ export class TokenFileDiff<T> extends FileDiff<T> {
     });
   };
 
+  /** Puts the options' unsafeCSS into the shadow DOM without drawing the file again, as Pierre's own render does last. */
+  applyStyles() {
+    this.injectUnsafeCSS();
+  }
+
   override render(...args: Parameters<FileDiff<T>["render"]>): boolean {
     if (!this.onTokens) return super.render(...args);
     const loaded = getHighlighterIfLoaded();

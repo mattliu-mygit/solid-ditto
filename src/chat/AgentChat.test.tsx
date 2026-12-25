@@ -498,6 +498,22 @@ describe("AgentChat's window", () => {
     expect(screen.queryByRole("button", { name: /older messages/ })).toBeNull();
   });
 
+  it("draws older items that end with a step joining the run of steps it held first", async () => {
+    let finish!: () => void;
+    const onLoadOlder = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const [state, setState] = createSignal(chat([step("s11", "Read cache.go", "completed"), ...messages(9, 12)]));
+    const actions = { send: vi.fn(), steer: vi.fn(), stop: vi.fn(), answer: vi.fn(), queueEdit: vi.fn(), queueRemove: vi.fn(), queueResume: vi.fn() };
+    render(() => <AgentChat state={state()} actions={actions} windowSize={10} hasOlder onLoadOlder={onLoadOlder} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+    flush();
+    // The batch ends with a step, which joins s11's run, now under s10's id.
+    setState(chat([...messages(9, 1), step("s10", "Search cache", "completed"), step("s11", "Read cache.go", "completed"), ...messages(9, 12)]));
+    finish();
+    await settled();
+    expect(drawnTexts()).toHaveLength(18);
+    expect(drawnTexts()[0]).toContain("Message 1");
+  });
+
   it("offers older items again after onLoadOlder fails", async () => {
     const onLoadOlder = vi.fn(() => Promise.reject(new Error("offline")));
     setup(chat(messages(5)), { hasOlder: true, onLoadOlder });
