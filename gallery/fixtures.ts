@@ -1,5 +1,5 @@
 // Invented data for the gallery: a review of a cache config change, and an agent chat about disk space.
-import type { AgentChoices, ChatItem, ChatState, ChatSummary, ContextUsage } from "../src/chat";
+import type { AgentChoices, ChatItem, ChatState, ChatSummary, ContextTokens } from "../src/chat";
 
 export const QUOTE = "const DefaultTTL = 18 * time.Minute";
 
@@ -220,8 +220,8 @@ export const PICKER_CHOICES: Record<string, AgentChoices> = {
 
 // The side-panel chat: an idle chat and a running one, and the past chats its history lists.
 
-/** The idle side-panel chat's context, with the tokens eevee-chat adds for the last turn and the chat. */
-const IDLE_CONTEXT: ContextUsage = {
+/** The idle side-panel chat's context, with the tokens of its last turn and of the whole chat. */
+const IDLE_CONTEXT: ContextTokens = {
   used: 300_000,
   window: 1_000_000,
   compacts_at: 500_000,
@@ -255,7 +255,7 @@ export const SIDE_PANE_STATES: { name: string; title: string; state: ChatState }
         { kind: "assistant", id: "a1", text: FOUND.slice(0, 70), streaming: true },
       ],
       // 92%: the ring turns to the warning color.
-      context: { used: 460_000, window: 1_000_000, compacts_at: 500_000 },
+      context: { used: 460_000, window: 1_000_000, compacts_at: 500_000, last_turn: { input: 9_000, cache_read: 446_000, cache_write: 3_000, output: 1_500 }, turns_total: { input: 120_000, cache_read: 2_900_000, cache_write: 40_000, output: 21_000 } },
     }),
   },
 ];

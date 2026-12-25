@@ -1,17 +1,25 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import { ContextRing, type ContextRingProps, type ContextUsage } from "./ContextRing";
+import type { ContextTokens } from "./agentChat.gen";
+import { ContextRing, type ContextRingProps } from "./ContextRing";
 import { axeViolations, render } from "../test/render";
 
-function setup(initial: ContextUsage | null, more: Partial<ContextRingProps> = {}) {
+/** A context whose turns said no usage yet, with fields given. */
+const context = (fields: Pick<ContextTokens, "used" | "window" | "compacts_at"> & Partial<ContextTokens>): ContextTokens => ({
+  last_turn: null,
+  turns_total: { input: 0, cache_read: 0, cache_write: 0, output: 0 },
+  ...fields,
+});
+
+function setup(initial: ContextTokens | null, more: Partial<ContextRingProps> = {}) {
   const [context, setContext] = createSignal(initial);
   const [budget, setBudget] = createSignal<number | undefined>(more.budget);
   const onBudget = vi.fn((size: number | undefined) => setBudget(size));
   render(() => <ContextRing context={context()} {...more} budget={budget()} onBudget={more.budgets ? onBudget : undefined} />);
   const ring = () => document.querySelector<HTMLElement>(".sc-context-ring");
   const filled = () => ring()?.querySelector(".sc-context-ring-fill")?.getAttribute("stroke-dasharray");
-  const set = (next: ContextUsage | null) => {
+  const set = (next: ContextTokens | null) => {
     setContext(next);
     flush();
   };
@@ -26,7 +34,7 @@ const bar = () => [...document.querySelectorAll<HTMLElement>(".sc-context-bar > 
 
 describe("ContextRing", () => {
   it("says how far the context is from its compaction, in its button's name and tooltip", async () => {
-    const { ring, filled } = setup({ used: 312_000, window: 1_000_000, compacts_at: 500_000 });
+    const { ring, filled } = setup(context({ used: 312_000, window: 1_000_000, compacts_at: 500_000 }));
     expect(screen.getByRole("button", { name: "Context: 312k of 500k tokens before it compacts" })).toHaveAttribute("title", "312k of 500k tokens before it compacts");
     expect(ring()).toHaveAttribute("aria-haspopup", "dialog");
     expect(filled()).toBe("62.4 100");
@@ -35,40 +43,40 @@ describe("ContextRing", () => {
   });
 
   it("measures against the window when the session set no budget", () => {
-    const { filled } = setup({ used: 312_000, window: 1_000_000, compacts_at: null });
+    const { filled } = setup(context({ used: 312_000, window: 1_000_000, compacts_at: null }));
     expect(screen.getByRole("button", { name: "Context: 312k of 1M tokens" })).toBeInTheDocument();
     expect(filled()).toBe("31.2 100");
   });
 
   it("turns to the text color from 70% and the warning color from 90%, full past the limit", () => {
-    const { ring, filled, set } = setup({ used: 349_000, window: null, compacts_at: 500_000 });
+    const { ring, filled, set } = setup(context({ used: 349_000, window: null, compacts_at: 500_000 }));
     expect(ring()).not.toHaveAttribute("data-level");
-    set({ used: 350_000, window: null, compacts_at: 500_000 });
+    set(context({ used: 350_000, window: null, compacts_at: 500_000 }));
     expect(ring()).toHaveAttribute("data-level", "noticed");
-    set({ used: 450_000, window: null, compacts_at: 500_000 });
+    set(context({ used: 450_000, window: null, compacts_at: 500_000 }));
     expect(ring()).toHaveAttribute("data-level", "warning");
-    set({ used: 600_000, window: null, compacts_at: 500_000 });
+    set(context({ used: 600_000, window: null, compacts_at: 500_000 }));
     expect(filled()).toBe("100 100");
   });
 
   it("hides only while context is null: empty right after a compaction or with no limit known", () => {
     const { ring, filled, set } = setup(null);
     expect(ring()).toBeNull();
-    set({ used: 0, window: 1_000_000, compacts_at: 500_000 });
+    set(context({ used: 0, window: 1_000_000, compacts_at: 500_000 }));
     expect(filled()).toBe("0 100");
-    set({ used: 12_000, window: null, compacts_at: null });
+    set(context({ used: 12_000, window: null, compacts_at: null }));
     expect(screen.getByRole("button", { name: "Context: 12k tokens" })).toBeInTheDocument();
     expect(filled()).toBe("0 100");
   });
 
   it("opens a popover with the context in words, a bar of used, left before it compacts, and the rest of the window, and the turns' tokens", async () => {
-    const { open, ring } = setup({
+    const { open, ring } = setup(context({
       used: 312_000,
       window: 1_000_000,
       compacts_at: 500_000,
       last_turn: { input: 18_000, cache_read: 290_000, cache_write: 4_000, output: 2_000 },
       turns_total: { input: 90_000, cache_read: 1_200_000, cache_write: 20_000, output: 15_000 },
-    });
+    }));
     const popover = await open();
     expect(ring()).toHaveAttribute("aria-expanded", "true");
     expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
@@ -84,16 +92,22 @@ describe("ContextRing", () => {
   });
 
   it("says what is known without a budget or a window", async () => {
-    const first = setup({ used: 312_000, window: 1_000_000, compacts_at: null, last_turn: { input: 1_000, cache_read: 0, cache_write: 0, output: 500 } });
+    const turn = { input: 1_000, cache_read: 0, cache_write: 0, output: 500 };
+    const first = setup(context({ used: 312_000, window: 1_000_000, compacts_at: null, last_turn: turn, turns_total: turn }));
     const popover = await first.open();
-    expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["312k of the 1M window", "Last turn: 0 read from cache · 1k new · 0 written to cache · 500 output"]);
+    expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
+      "312k of the 1M window",
+      "Last turn: 0 read from cache · 1k new · 0 written to cache · 500 output",
+      "This chat: 0 read from cache · 1k new · 0 written to cache · 500 output",
+    ]);
     expect(bar()).toEqual(["31.2%", "68.8%", "0%"]);
-    first.set({ used: 312_000, window: null, compacts_at: null });
-    expect(popover.querySelector("p")).toHaveTextContent(/^312k used$/);
+    // No turn has said its usage: turns_total is all zeros, and neither line shows.
+    first.set(context({ used: 312_000, window: null, compacts_at: null }));
+    expect([...popover.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["312k used"]);
   });
 
   it("offers the sizes it compacts at with budgets and onBudget, Default first and the chosen one checked", async () => {
-    const { open, onBudget } = setup({ used: 100_000, window: 1_000_000, compacts_at: 250_000 }, { budgets: [200_000, 500_000], budget: 250_000 });
+    const { open, onBudget } = setup(context({ used: 100_000, window: 1_000_000, compacts_at: 250_000 }), { budgets: [200_000, 500_000], budget: 250_000 });
     const popover = await open();
     const sizes = within(within(popover).getByRole("group", { name: "Compacts at" }));
     expect(sizes.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["Default", "200k", "250k", "500k"]);

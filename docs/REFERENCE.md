@@ -132,12 +132,19 @@ only the newest items of a long chat, as eevee-chat's windowed read returns them
 reads of the newest window keep the older items it holds in front.
 
 ```tsx
+import { AgentChat, type ChatWindow } from "solid-ditto/chat";
+
+const [chat, setChat] = createSignal<ChatWindow>(first); // what chat-read returned
 <AgentChat state={chat()} actions={actions} hasOlder={chat().has_older}
   onLoadOlder={async () => {
-    const older = (await host.call("chat-read", [id, "--before", String(chat().first_seq)])) as ChatWindow; // eevee-chat's type
+    const older = (await host.call("chat-read", [id, "--before", String(chat().first_seq)])) as ChatWindow;
     setChat((now) => ({ ...now, items: [...older.items, ...now.items], first_seq: older.first_seq, has_older: older.has_older }));
   }} />
 ```
+
+`ChatWindow` is eevee-chat's type for such a read: the chat (`ChatState`) with `first_seq`,
+`has_older`, `has_newer`, and `total`. `host.call` resolves to `unknown`, since Ditto can't know what
+a plugin's action prints, so the page names the type once, where it reads.
 
 With the parts alone, draw the conversation inside `Thread` with a keyed `For`, so a refresh that
 hands new copies keeps each item's element, its focus, and its open folds. For history that loads
@@ -234,13 +241,12 @@ the window, titled "Context": "312k of 500k before it compacts · window 1M" ("3
 window" without a budget, "312k used" with neither); a bar of the context used, the room left
 before it compacts, and the rest of the window; "Last turn: 290k read from cache · 18k new · 4k
 written to cache · 2k output" from `context.last_turn`, and "This chat: …" from
-`context.turns_total`, each when present; and, with AgentChat's `contextBudgets` and
+`context.turns_total`; and, with AgentChat's `contextBudgets` and
 `onContextBudget`, a "Compacts at" choice of Default and each size, the `contextBudget` given
 checked, which calls `onContextBudget` with the size, or undefined for Default. Esc or a
-click outside closes it and gives the focus back to the ring. `ContextUsage` is eevee-chat's
-`ContextTokens` with the optional `last_turn` and `turns_total` (each with `input`, the tokens
-read fresh, `cache_read`, `cache_write`, and `output`), so it works with an eevee-chat that doesn't
-send them yet.
+click outside closes it and gives the focus back to the ring. The two token lines show once
+a turn has said its usage (`last_turn` not null); until then `turns_total` is all zeros, and
+neither shows.
 
 **`ComposerChip`** is a small quiet button for the left of the composer's bottom row, saying how
 the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission level. A click calls

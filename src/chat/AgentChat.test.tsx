@@ -22,6 +22,8 @@ const APPROVAL: ChatItem = {
 };
 const WHICH = { id: "which", question: "Which folder first?", options: [{ option_id: "cache", label: "~/.cache" }, { option_id: "tmp", label: "/tmp" }], multiple: false };
 const KEEP = { id: "keep", question: "Anything to keep?", options: [], multiple: false };
+/** The tokens of a chat none of whose turns said its usage. */
+const NO_TOKENS = { input: 0, cache_read: 0, cache_write: 0, output: 0 };
 const QUESTION: ChatItem = { kind: "question", id: "q1", questions: [WHICH, KEEP], status: "waiting", answers: [] };
 
 /** A chat in format 1 with these items, as a plugin's read action returns it. */
@@ -276,19 +278,19 @@ describe("AgentChat", () => {
     const { setState } = setup(chat([USER]), { composerToolbarEnd: <button type="button">Opus 5.5</button> });
     const end = document.querySelector(".sc-composer-toolbar-end")!;
     expect(screen.queryByRole("button", { name: /^Context/ })).toBeNull();
-    setState(chat([USER], { context: { used: 312_000, window: 1_000_000, compacts_at: 500_000 } }));
+    setState(chat([USER], { context: { used: 312_000, window: 1_000_000, compacts_at: 500_000, last_turn: null, turns_total: NO_TOKENS } }));
     flush();
     const ring = screen.getByRole("button", { name: "Context: 312k of 500k tokens before it compacts" });
     expect([...end.children].map((child) => child.querySelector("button")?.getAttribute("aria-label") ?? child.textContent)).toEqual(["Context: 312k of 500k tokens before it compacts", "Opus 5.5"]);
     expect(ring.parentElement?.parentElement).toBe(end);
-    setState(chat([USER], { context: { used: 0, window: 1_000_000, compacts_at: 500_000 } }));
+    setState(chat([USER], { context: { used: 0, window: 1_000_000, compacts_at: 500_000, last_turn: null, turns_total: NO_TOKENS } }));
     flush();
     expect(screen.getByRole("button", { name: "Context: 0 of 500k tokens before it compacts" })).toBeInTheDocument();
   });
 
   it("offers contextBudgets in the ring's popover and calls onContextBudget, with the last turn's tokens from state.context", async () => {
     const onContextBudget = vi.fn();
-    const context = { used: 312_000, window: 1_000_000, compacts_at: 500_000, last_turn: { input: 18_000, cache_read: 290_000, cache_write: 4_000, output: 2_000 } };
+    const context = { used: 312_000, window: 1_000_000, compacts_at: 500_000, last_turn: { input: 18_000, cache_read: 290_000, cache_write: 4_000, output: 2_000 }, turns_total: { input: 18_000, cache_read: 290_000, cache_write: 4_000, output: 2_000 } };
     setup(chat([USER], { context }), { contextBudgets: [200_000, 500_000], contextBudget: 500_000, onContextBudget });
     fireEvent.click(screen.getByRole("button", { name: /^Context/ }));
     const popover = await screen.findByRole("dialog", { name: "Context" });

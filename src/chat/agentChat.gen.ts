@@ -1,6 +1,6 @@
-// Copied from eevee's crates/eevee-chat/bindings/chat-format.ts at commit 3db1c757d5f593a1f013e235d38ecc0e19c63d9e
+// Copied from eevee's crates/eevee-chat/bindings/chat-format.ts at commit 928b4fbd71f4f85271706b03db50d84849c22b77
 // (github.com/mattliu-mygit/rust-eevee) by scripts/sync-chat-format.mjs; don't edit.
-// SHA-256 of the copied text below: ace2baa940a7667e64320d3dfb77ef71404cfc512a7a50d465f8bc60f341311b
+// SHA-256 of the copied text below: da6cfe3a5a0f795861ead2e54043dc490dc2c72d709eda6d7d324ba96b9dfd49
 // Generated from crates/eevee-chat/src/format.rs, choices.rs, choice.rs, and approvals.rs by
 // ts-rs; don't edit. Regenerate with `EEVEE_WRITE_CHAT_TYPES=1 cargo test -p eevee-chat --lib`.
 
@@ -20,9 +20,49 @@ queue: Array<QueueItem>,
  */
 queue_held: boolean, 
 /**
- * How full the session's context is, as its agent last said ([`ContextTokens`]); `null`
- * until a turn's agent has said. A page shows it as how far the chat is from its next
- * compaction.
+ * How full the session's context is, as its agent last said, and the tokens its turns used
+ * ([`ContextTokens`]); `null` until a turn's agent has said either. A page shows it as how
+ * far the chat is from its next compaction.
+ */
+context: ContextTokens | null, };
+
+export type ChatWindow = { 
+/**
+ * The seq of the window's first item, `items[0]`; for an empty window, the seq its first
+ * item would have had. A page passes it as `before` to read the window before this one.
+ */
+first_seq: number, 
+/**
+ * Whether the chat has items before this window's: `first_seq` is above 0.
+ */
+has_older: boolean, 
+/**
+ * Whether the chat has items after this window's last: an older window has, and so has
+ * one read `after` a seq that stopped at its limit.
+ */
+has_newer: boolean, 
+/**
+ * How many items the chat has in all, which is the seq of the next item it gets.
+ */
+total: number, 
+/**
+ * The format's number, [`FORMAT`]: 1.
+ */
+format: number, id: string, status: Status, items: Array<Item>, 
+/**
+ * The messages the user sent while a turn waited or ran, front first: the front one is
+ * the next turn's once the turn ends, unless the queue is held.
+ */
+queue: Array<QueueItem>, 
+/**
+ * Whether the queue waits for the user: after a stop, or a turn that ended any way but
+ * completed or steered, until the user resumes it or steers.
+ */
+queue_held: boolean, 
+/**
+ * How full the session's context is, as its agent last said, and the tokens its turns used
+ * ([`ContextTokens`]); `null` until a turn's agent has said either. A page shows it as how
+ * far the chat is from its next compaction.
  */
 context: ContextTokens | null, };
 
@@ -67,8 +107,8 @@ export type QueueItem = { id: string, text: string, };
 
 export type ContextTokens = { 
 /**
- * Tokens the context holds now; 0 right after the agent compacted it, until it says the
- * new size.
+ * Tokens the context holds now; 0 right after the agent compacted it, or when it said its
+ * turn's usage but not yet the context's size, until it says the size.
  */
 used: number, 
 /**
@@ -81,7 +121,31 @@ window: number | null,
  * window is 1 000 000 tokens or more, [`crate::choice::default_budget`]); `null` when the
  * session set none and the CLI compacts at its own size.
  */
-compacts_at: number | null, };
+compacts_at: number | null, 
+/**
+ * The tokens of the last turn whose agent said its usage ([`eevee::events::Event::Usage`]):
+ * the latest the turn said, as each says the turn's usage so far; `null` until a turn has
+ * said. A turn that said none leaves the one before.
+ */
+last_turn: Tokens | null, 
+/**
+ * The tokens of every turn of the chat that said its usage, added up.
+ */
+turns_total: Tokens, };
+
+export type Tokens = { 
+/**
+ * Input tokens not read from the cache.
+ */
+input: number, 
+/**
+ * Input tokens read from the cache.
+ */
+cache_read: number, 
+/**
+ * Input tokens written to the cache.
+ */
+cache_write: number, output: number, };
 
 export type Item = { "kind": "user", id: string, text: string, at: number, } | { "kind": "assistant", id: string, text: string, streaming: boolean, } | { "kind": "step", id: string, tool: ToolKind, title: string, detail: string | null, status: StepStatus, started_at: number, } | { "kind": "approval", id: string, title: string, detail: string | null, options: Array<ApprovalOption>, status: Asked, answer: string | null, } | { "kind": "question", id: string, questions: Array<Question>, status: Asked, answers: Array<string>, } | { "kind": "proposal", id: string, title: string, body: string, target: string, } | { "kind": "note", id: string, text: string, } | { "kind": "ended", id: string, reason: EndReason, error: string | null, };
 

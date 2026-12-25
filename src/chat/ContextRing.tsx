@@ -2,36 +2,12 @@ import * as popover from "@zag-js/popover";
 import { createUniqueId, For, Show } from "solid-js";
 import { fitWindow } from "../Menu";
 import { spread, useMachine } from "../zag";
-import type { ContextTokens } from "./agentChat.gen";
+import type { ContextTokens, Tokens } from "./agentChat.gen";
 import { budgetSizes, formatTokens } from "./names";
-
-/** The tokens of one turn, or of a chat's turns together, by where they went. */
-export interface TurnTokens {
-  /** Input tokens the model read fresh, not from its cache. */
-  input: number;
-  /** Input tokens read from the cache. */
-  cache_read: number;
-  /** Input tokens written to the cache. */
-  cache_write: number;
-  /** Tokens the model wrote. */
-  output: number;
-}
-
-/** What a turn's tokens went to: the last turn's, and the whole chat's when known. */
-export interface ContextBreakdown {
-  last_turn?: TurnTokens | null;
-  turns_total?: TurnTokens | null;
-}
-
-/**
- * How full the session's context is, as eevee-chat's chat state gives it, with the last turn's
- * tokens and the chat's totals when the eevee-chat in use says them.
- */
-export type ContextUsage = ContextTokens & ContextBreakdown;
 
 export interface ContextRingProps {
   /** How full the session's context is; null hides the ring. */
-  context: ContextUsage | null | undefined;
+  context: ContextTokens | null | undefined;
   /**
    * The sizes, in tokens, the popover offers under "Compacts at", after "Default", such as
    * `CONTEXT_BUDGETS[choice.ai]`. Shown only with `onBudget`.
@@ -67,7 +43,7 @@ function summaryWords(context: ContextTokens) {
 }
 
 /** "290k read from cache · 18k new · 4k written to cache · 2k output". */
-const turnWords = (turn: TurnTokens) =>
+const turnWords = (turn: Tokens) =>
   `${formatTokens(turn.cache_read)} read from cache · ${formatTokens(turn.input)} new · ${formatTokens(turn.cache_write)} written to cache · ${formatTokens(turn.output)} output`;
 
 /**
@@ -133,8 +109,15 @@ export function ContextRing(props: ContextRingProps) {
                 <span class="sc-context-bar-left" style={{ "inline-size": `${barParts(context()).left}%` }} />
                 <span class="sc-context-bar-rest" style={{ "inline-size": `${barParts(context()).rest}%` }} />
               </div>
-              <Show when={props.context?.last_turn}>{(turn) => <p class="sc-context-turn">Last turn: {turnWords(turn())}</p>}</Show>
-              <Show when={props.context?.turns_total}>{(total) => <p class="sc-context-turn">This chat: {turnWords(total())}</p>}</Show>
+              {/* Until a turn says its usage, last_turn is null and turns_total all zeros, so neither shows. */}
+              <Show when={context().last_turn}>
+                {(turn) => (
+                  <>
+                    <p class="sc-context-turn">Last turn: {turnWords(turn())}</p>
+                    <p class="sc-context-turn">This chat: {turnWords(context().turns_total)}</p>
+                  </>
+                )}
+              </Show>
               <Show when={sizes()}>
                 {(shown) => (
                   <fieldset class="sc-context-budgets">
