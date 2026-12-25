@@ -8,6 +8,7 @@ import {
   Composer,
   ComposerChip,
   CONTEXT_BUDGETS,
+  ContextRing,
   EmptyState,
   ErrorNotice,
   Message,
@@ -34,7 +35,7 @@ import { ChatView } from "../src/chat/ChatView";
 import { Kbd } from "../src/Kbd";
 import "../src/styles.css";
 import "./gallery.css";
-import { AGENT_STATES, ANSWER, CHAT_SUMMARIES, CODEX_STREAM, PICKER_AIS, PICKER_CHOICES, QUOTE, SIDE_PANE_STATES, STREAM, TOOL_STEPS } from "./fixtures";
+import { AGENT_STATES, ANSWER, CHAT_SUMMARIES, CODEX_STREAM, IDLE_CONTEXT, PICKER_AIS, PICKER_CHOICES, QUOTE, SIDE_PANE_STATES, STREAM, TOOL_STEPS } from "./fixtures";
 
 function Section(props: { title: string; children: JSX.Element }) {
   return (
@@ -531,6 +532,68 @@ function SidePane(props: { entry: (typeof SIDE_PANE_STATES)[number] }) {
   );
 }
 
+/**
+ * A page that draws its own Composer, as Prompting Time does, rather than AgentChat: ContextRing in
+ * toolbarEnd before the compact AgentPicker, as AgentChat draws them, with a long permission chip on
+ * the left, in a 320-pixel pane. check:gallery narrows it to 240 pixels too.
+ */
+function ComposerRing() {
+  const [called, setCalled] = createSignal("");
+  const [draft, setDraft] = createSignal("");
+  const [choice, setChoice] = createSignal<AgentChoice>({ ai: "devin", model: "claude-opus-5-5-medium-fast" });
+  const [permission, setPermission] = createSignal(SANDBOX_PERMISSIONS[0]!.value);
+  return (
+    <Section title="A page's own Composer at 320 pixels: ContextRing before the compact picker in toolbarEnd, beside a long chip">
+      <div class="g-side-pane g-composer-ring" data-side-pane="composer-ring">
+        <Composer
+          value={draft()}
+          onInput={setDraft}
+          onSubmit={() => setCalled(`onSubmit(${JSON.stringify(draft())})`)}
+          label="Message Prompting Time's agent"
+          placeholder="Ask the agent…"
+          toolbar={
+            <ComposerChip
+              icon={<ShieldIcon />}
+              label={`Permissions: ${SANDBOX_PERMISSIONS.find((level) => level.value === permission())!.label}`}
+              items={SANDBOX_PERMISSIONS}
+              value={permission()}
+              onSelect={setPermission}
+            />
+          }
+          toolbarEnd={
+            <>
+              <ContextRing
+                context={IDLE_CONTEXT}
+                budgets={CONTEXT_BUDGETS[choice().ai]}
+                budget={choice().context_budget}
+                onBudget={(size) => {
+                  const { context_budget: _, ...rest } = choice();
+                  setChoice(size === undefined ? rest : { ...rest, context_budget: size });
+                  setCalled(`onBudget(${size})`);
+                }}
+              />
+              <AgentPicker
+                variant="compact"
+                ais={PICKER_AIS}
+                choice={choice()}
+                choices={PICKER_CHOICES[choice().ai]}
+                onChoose={(next) => {
+                  setChoice(next);
+                  setCalled(`onChoose(${JSON.stringify(next)})`);
+                }}
+                onRefresh={() => setCalled("onRefresh()")}
+              />
+            </>
+          }
+        />
+      </div>
+      <p class="g-note" role="status">
+        {called() ? `Called ${called()}` : ""}
+      </p>
+    </Section>
+  );
+}
+
 const PICKERS: { title: string; choice: AgentChoice; loaded: boolean }[] = [
   { title: "Devin, in a 490-pixel chat pane", choice: { ai: "devin", model: "claude-opus-5-5-medium" }, loaded: true },
   { title: "Claude Code, its list stale", choice: { ai: "claude", model: "opus", effort: "medium" }, loaded: true },
@@ -772,6 +835,7 @@ function Theme(props: { mode: "light" | "dark" }) {
         <CodexChat mode={props.mode} />
       </Section>
       <SidePanes />
+      <ComposerRing />
       <ChipMenus />
       <AgentChats />
       <LongAgentChat />

@@ -66,7 +66,10 @@ export interface ComposerProps {
   notice?: JSX.Element;
   /** Controls on the left of the box's bottom row, such as ComposerChips for how the agent runs. */
   toolbar?: JSX.Element;
-  /** Controls just before Stop and Send, at the row's end, such as an AgentPicker with variant="compact"; they shrink before the toolbar does. */
+  /**
+   * Controls just before Stop and Send, at the row's end, such as a ContextRing and then an AgentPicker
+   * with variant="compact"; they shrink before the toolbar does, never narrower than their narrowest.
+   */
   toolbarEnd?: JSX.Element;
   /** Under everything, such as help text. */
   footer?: JSX.Element;

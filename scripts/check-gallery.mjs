@@ -518,10 +518,11 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await running.getByRole("textbox", { name: "Message", exact: true }).fill("Skip ~/Library");
     if ((await buttons()).join() !== "Steer,Stop") fail(`${name} ${mode}: with text, the running chat doesn't show Steer beside Stop (${await buttons()})`);
     await paneShot(running, null, `ditto-side-pane-${name}-${mode}-running.png`);
-    // The composer's row at 320 and 240 pixels, idle and with a long permission chip: the chips, the
-    // context ring, the picker's button, and Send stay inside the row and off each other, the long
-    // chip's words ending in "…" rather than pushing the ring and the picker over it and Send.
-    for (const pane of ["idle", "long-chip"]) {
+    // The composer's row at 320 and 240 pixels, idle and with a long permission chip, in AgentChat and
+    // in a page's own Composer with the exported ContextRing before the picker in toolbarEnd: the
+    // chips, the context ring, the picker's button, and Send stay inside the row and off each other,
+    // the long chip's words ending in "…" rather than pushing the ring and the picker over it and Send.
+    for (const pane of ["idle", "long-chip", "composer-ring"]) {
       const side = theme.locator(`[data-side-pane="${pane}"]`);
       await side.scrollIntoViewIfNeeded();
       for (const width of [320, 240]) {
@@ -541,15 +542,16 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
               if (p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5) problems.push(`${a} covers ${b}`);
           const chip = bar.querySelector(".sc-composer-chip-menu .sc-composer-chip-text");
           const model = bar.querySelector(".sc-agent-picker-compact button").getBoundingClientRect();
-          const result = { problems, chipCut: chip.scrollWidth > chip.clientWidth, modelWidth: model.width, modelToSend: bar.querySelector(".sc-composer-send").getBoundingClientRect().left - model.right };
+          const result = { problems, ring: !!bar.querySelector(".sc-composer-toolbar-end .sc-context-ring"), chipCut: chip.scrollWidth > chip.clientWidth, modelWidth: model.width, modelToSend: bar.querySelector(".sc-composer-send").getBoundingClientRect().left - model.right };
           el.style.inlineSize = "";
           return result;
         }, width);
-        if (fit.problems.length || fit.modelWidth < 48 || fit.modelToSend > 12 || (pane === "long-chip" && !fit.chipCut))
-          fail(`${name} ${mode}: the ${pane} composer's row at ${width} pixels doesn't keep its controls inside it and off each other, the picker's words beside Send, and a long chip's words cut short (${JSON.stringify(fit)})`);
+        if (fit.problems.length || fit.modelWidth < 48 || fit.modelToSend > 12 || (pane !== "idle" && !fit.chipCut) || !fit.ring)
+          fail(`${name} ${mode}: the ${pane} composer's row at ${width} pixels doesn't keep the context ring, its controls inside it and off each other, the picker's words beside Send, and a long chip's words cut short (${JSON.stringify(fit)})`);
       }
     }
     await paneShot(theme.locator('[data-side-pane="long-chip"]'), null, `ditto-side-pane-${name}-${mode}-long-chip.png`);
+    await paneShot(theme.locator('[data-side-pane="composer-ring"]'), null, `ditto-side-pane-${name}-${mode}-composer-ring.png`);
   }
   // The routing picker, in each theme, its button at the window's bottom as a composer's is: the
   // row lists Auto first, chosen, with Codex disabled and why as its title, and the product's

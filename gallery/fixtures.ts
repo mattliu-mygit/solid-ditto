@@ -221,7 +221,7 @@ export const PICKER_CHOICES: Record<string, AgentChoices> = {
 // The side-panel chat: an idle chat and a running one, and the past chats its history lists.
 
 /** The idle side-panel chat's context, with the tokens of its last turn and of the whole chat. */
-const IDLE_CONTEXT: ContextTokens = {
+export const IDLE_CONTEXT: ContextTokens = {
   used: 300_000,
   window: 1_000_000,
   compacts_at: 500_000,

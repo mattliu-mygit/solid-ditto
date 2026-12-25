@@ -3,6 +3,7 @@ import { createSignal, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import type { ContextTokens } from "./agentChat.gen";
 import { ContextRing, type ContextRingProps } from "./ContextRing";
+import * as chat from "./index";
 import { axeViolations, render } from "../test/render";
 
 /** A context whose turns said no usage yet, with fields given. */
@@ -119,5 +120,50 @@ describe("ContextRing", () => {
     fireEvent.click(sizes.getByRole("radio", { name: "Default" }));
     expect(onBudget).toHaveBeenLastCalledWith(undefined);
     expect(await axeViolations()).toEqual([]);
+  });
+});
+
+describe("ContextRing from solid-ditto/chat, in a page's own Composer", () => {
+  /** A page on Composer, as Prompting Time's: the ring in toolbarEnd before the compact picker, here a button. */
+  function page(initial: ContextTokens | null) {
+    const [context, setContext] = createSignal(initial);
+    const onBudget = vi.fn();
+    render(() => (
+      <chat.Composer
+        value=""
+        onInput={() => {}}
+        onSubmit={() => {}}
+        label="Message"
+        toolbarEnd={
+          <>
+            <chat.ContextRing context={context()} budgets={[200_000, 500_000]} onBudget={onBudget} />
+            <button type="button">Agent</button>
+          </>
+        }
+      />
+    ));
+    return { onBudget, setContext };
+  }
+
+  it("draws the ring before the picker, and its popover's Compacts at calls onBudget", async () => {
+    const { onBudget } = page(context({ used: 312_000, window: 1_000_000, compacts_at: null }));
+    const end = document.querySelector<HTMLElement>(".sc-composer-toolbar-end")!;
+    expect(within(end).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Context: 312k of 1M tokens", "Agent"]);
+    fireEvent.click(within(end).getByRole("button", { name: "Context: 312k of 1M tokens" }));
+    const popover = await screen.findByRole("dialog", { name: "Context" });
+    const sizes = within(within(popover).getByRole("group", { name: "Compacts at" }));
+    fireEvent.click(sizes.getByRole("radio", { name: "500k" }));
+    expect(onBudget).toHaveBeenLastCalledWith(500_000);
+    fireEvent.click(sizes.getByRole("radio", { name: "Default" }));
+    expect(onBudget).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("draws nothing while the context is null", () => {
+    const { setContext } = page(null);
+    expect(document.querySelector(".sc-context-root")).toBeNull();
+    expect(screen.getByRole("button", { name: "Agent" })).toBeInTheDocument();
+    setContext(context({ used: 0, window: 1_000_000, compacts_at: null }));
+    flush();
+    expect(screen.getByRole("button", { name: "Context: 0 of 1M tokens" })).toBeInTheDocument();
   });
 });

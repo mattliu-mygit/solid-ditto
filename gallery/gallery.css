@@ -75,6 +75,11 @@ body {
   overflow: hidden;
 }
 
+/* A page's own Composer in a side panel's width: only the composer, as tall as it is. */
+.g-composer-ring {
+  block-size: auto;
+}
+
 /* ?pane: the side-panel chat as Trubbish's, 610 pixels wide and the window's height, on the right. */
 .g-pane-page {
   grid-template-columns: 1fr 610px;

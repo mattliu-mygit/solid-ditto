@@ -312,6 +312,25 @@ click outside closes it and gives the focus back to the ring. The two token line
 a turn has said its usage (`last_turn` not null); until then `turns_total` is all zeros, and
 neither shows.
 
+**`ContextRing`** is that ring alone, for a page that draws its own `Composer` rather than
+AgentChat, such as Prompting Time's. Its props are AgentChat's under shorter names: `context` (a
+`ContextTokens`, or null to draw nothing), `budgets` (the sizes under "Compacts at", such as
+`CONTEXT_BUDGETS[choice.ai]`), `budget` (the choice's `context_budget`; undefined is Default), and
+`onBudget(size)` (undefined for Default); "Compacts at" shows only with both `budgets` and
+`onBudget`. Put it in `toolbarEnd` before the compact picker, where AgentChat puts it, and the
+narrow row keeps both, as above: past the ring's 24 pixels and the picker's 4rem the toolbar gives
+way.
+
+```tsx
+<Composer value={draft()} onInput={setDraft} onSubmit={send} label="Message"
+  toolbar={<ComposerChip icon={<ShieldIcon />} label={`Permissions: ${level().label}`} items={LEVELS} value={level().value} onSelect={setLevel} />}
+  toolbarEnd={<>
+    <ContextRing context={chat.context} budgets={CONTEXT_BUDGETS[choice().ai]} budget={choice().context_budget}
+      onBudget={(size) => setChoice({ ...choice(), context_budget: size })} />
+    <AgentPicker variant="compact" ais={AIS} choice={choice()} choices={choices()} onChoose={setChoice} onRefresh={refresh} />
+  </>} />
+```
+
 **`ComposerChip`** is a small quiet button for the left of the composer's bottom row, saying how
 the agent runs: an icon and a word or two, such as ⛉ "Auto" for a permission level. A click calls
 `onClick`, as to switch between two levels, or, with `items` (Menu's), opens a menu upward, puts a

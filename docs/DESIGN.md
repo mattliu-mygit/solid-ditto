@@ -154,9 +154,14 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   interruption is pending. `defaultModel` (`{ label?, description? }`) says what a choice with no
   model runs, where that isn't the AI's own default: its `label` names the Default row, the row's
   Default option, and the compact face while no model is chosen, and is what a search matches from
-  its start; `description` replaces "The AI's own default model". What each product changes:
+  its start; `description` replaces "The AI's own default model". New: `ContextRing` and
+  `ContextRingProps` from solid-ditto/chat, the ring AgentChat draws, with its props `context`,
+  `budgets`, `budget`, and `onBudget`, for a page on its own `Composer`; it goes in `toolbarEnd`
+  before the compact picker, and the grid above keeps both there. check:gallery draws such a
+  Composer with the long chip and checks its row at 320 and 240 pixels. What each product changes:
   Wooper names its ask model there, since a choice with no model runs Wooper's configured ask
-  model, not the CLI's default; Prompting Time and the others pass nothing and see no change.
+  model, not the CLI's default; Prompting Time draws the ring in its Composer's `toolbarEnd`
+  before its picker; the others pass nothing and see no change.
 
 ## Follow the frontier agents
 

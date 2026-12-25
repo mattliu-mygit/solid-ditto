@@ -90,7 +90,9 @@ action. While the agent works, Enter steers, ⌘↵ queues, Esc stops. The compo
 its controls inside: a side panel adds `header`, `composerToolbar` (`ComposerChip`s),
 `composerToolbarEnd` (`<AgentPicker variant="compact" …>`), and the context ring's
 `contextBudgets` / `contextBudget` / `onContextBudget`. Use the parts alone (`Thread`, `Message`,
-`Steps`, `Composer`, …) only for a timeline that isn't an eevee-chat chat. Lay out a page beside its
+`Steps`, `Composer`, …) only for a timeline that isn't an eevee-chat chat. A page on its own
+`Composer` draws AgentChat's ring with `<ContextRing context budgets budget onBudget />` in
+`toolbarEnd` before `<AgentPicker variant="compact" …>`; the row keeps both at 320 pixels. Lay out a page beside its
 chat with `SplitPane`. AgentChat draws the newest 80 rows and older ones as the reader scrolls up;
 a page that reads only a window of a long chat (eevee-chat's `first_seq` and `has_older`) passes
 `hasOlder` and an `onLoadOlder` that reads the items before `first_seq` and puts them in front.
