@@ -1,6 +1,7 @@
 import { areDiffRenderOptionsEqual, FileDiff, getFiletypeFromFileName, getHighlighterIfLoaded, type DiffsHighlighter, type FileContents, type FileDiffMetadata, type FileDiffOptions, type ThemedToken } from "@pierre/diffs";
 import type { WorkerPoolManager } from "@pierre/diffs/worker";
 import { scopedTokens, type CodeToken } from "./highlight";
+import { lazyTokenizing, whenTokenized } from "./lazyTokens";
 
 /**
  * The tokens of the lines one Diff draws, with their scopes, as Pierre's highlighter made them:
@@ -159,6 +160,11 @@ export class TokenFileDiff<T> extends FileDiff<T> {
   private collect: Collect = (code, language, tokens) => {
     const found = this.pieces.get(code)?.shift();
     if (!found || !this.onTokens) return;
+    // A big file's lines tokenize as Diff draws its parts, so they are handed over once all are.
+    whenTokenized(tokens, () => this.collected(found, language, tokens));
+  };
+
+  private collected(found: { old: boolean; numbers: number[] }, language: string, tokens: ThemedToken[][]) {
     if (this.tokens?.language !== language) this.tokens = { language, new: new Map(), old: new Map() };
     const lines = this.tokens[found.old ? "old" : "new"];
     scopedTokens(tokens).forEach((line, index) => lines.set(found.numbers[index]!, line));
@@ -171,7 +177,7 @@ export class TokenFileDiff<T> extends FileDiff<T> {
       if (this.source) this.pieces = piecesOf(this.source);
       if (this.tokens) this.onTokens?.({ language: this.tokens.language, new: new Map(this.tokens.new), old: new Map(this.tokens.old) });
     });
-  };
+  }
 
   /**
    * Whether Pierre drew the file plain and is highlighting it, on the main thread or in a worker,
@@ -186,14 +192,23 @@ export class TokenFileDiff<T> extends FileDiff<T> {
     return super.cleanUp(...args);
   }
 
+  /** Draws the file again in Pierre's place, as Diff draws a big file in parts; true when it did. */
+  onRerender: (() => boolean) | null = null;
+
+  override rerender() {
+    if (this.onRerender?.()) return;
+    super.rerender();
+  }
+
   /** Puts the options' unsafeCSS into the shadow DOM without drawing the file again, as Pierre's own render does last. */
   applyStyles() {
     this.injectUnsafeCSS();
   }
 
   override render(...args: Parameters<FileDiff<T>["render"]>): boolean {
-    if (!this.onTokens) return super.render(...args);
     const loaded = getHighlighterIfLoaded();
+    if (loaded) lazyTokenizing(loaded);
+    if (!this.onTokens) return super.render(...args);
     if (loaded) patch(loaded);
     return collectingWith(this.collect, () => super.render(...args));
   }

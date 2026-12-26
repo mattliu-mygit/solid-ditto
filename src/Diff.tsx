@@ -5,6 +5,7 @@ import { DIFF_THEME, registerDiffTheme } from "./diffTheme";
 import { TokenFileDiff, type DiffTokens, type TokenSource } from "./diffTokens";
 import { excerptFile, type LineRange } from "./excerpt";
 import { diffWorkers, highlighterType } from "./highlight";
+import { withLazyTokens } from "./lazyTokens";
 
 /** What Diff draws: a file's old and new contents, or one file of a parsed patch. */
 export type DiffSource =
@@ -119,7 +120,10 @@ interface DiffOptions<T> {
    * diff's ancestors to find it.
    */
   lazy?: boolean | { margin?: number; root?: Element | null };
-  /** Called once, when Diff first draws the file: at once without `lazy`. */
+  /**
+   * Called once, when every line of the file is first on the page: at once without `lazy`, or,
+   * for a file of a patch of more than 1,500 rows, which draws in parts, once its last part is.
+   */
   onDraw?: () => void;
   /**
    * Called with the tokens of the lines Diff draws, with their scopes, each time Pierre highlights
@@ -325,6 +329,47 @@ const sameDrawing = <T,>(a: Drawing<T>, b: Drawing<T>) =>
     ? a.source.fileDiff === b.source.fileDiff
     : "oldFile" in a.source && "oldFile" in b.source && a.source.oldFile === b.source.oldFile && a.source.newFile === b.source.newFile);
 
+const sameSource = (a: TokenSource, b: TokenSource) =>
+  "fileDiff" in a && "fileDiff" in b ? a.fileDiff === b.fileDiff : "oldFile" in a && "oldFile" in b && a.oldFile === b.oldFile && a.newFile === b.newFile;
+
+/**
+ * A file of a patch with more rows than this draws in parts. Drawing a row costs WebKit about
+ * 0.07 ms to build and lay out, so a part of PART rows takes about 35 ms.
+ */
+const PARTS_FROM = 1500;
+/** The rows a big file's first part draws at least, and each later part adds. */
+const FIRST_PART = 400;
+const PART = 500;
+
+/** The rows of a file of a patch in a layout, as Pierre counts them for a render range. */
+const rowCount = (file: FileDiffMetadata, layout: "split" | "unified") => file.hunks.reduce((sum, hunk) => sum + (layout === "split" ? hunk.splitLineCount : hunk.unifiedLineCount), 0);
+
+/** The row of the target's first line in a layout, counting from 0, as Pierre counts rows for a render range, or null when the patch doesn't have it. */
+function rowOf(file: FileDiffMetadata, layout: "split" | "unified", target: DiffTarget): number | null {
+  const old = target.old === true || file.type === "deleted";
+  for (const hunk of file.hunks) {
+    let line = old ? hunk.deletionStart : hunk.additionStart;
+    let unified = hunk.unifiedLineStart;
+    let split = hunk.splitLineStart;
+    for (const content of hunk.hunkContent) {
+      const context = content.type === "context";
+      const deletions = context ? 0 : content.deletions;
+      const count = context ? content.lines : old ? content.deletions : content.additions;
+      if (target.start >= line && target.start < line + count) {
+        const index = target.start - line;
+        return layout === "split" ? split + index : unified + (context || old ? 0 : deletions) + index;
+      }
+      line += count;
+      unified += context ? content.lines : content.deletions + content.additions;
+      split += context ? content.lines : Math.max(content.deletions, content.additions);
+    }
+  }
+  return null;
+}
+
+/** Pierre's render range for the first `drawn` rows of `rows`, with the rest standing as tall as they will likely be. */
+const partRange = (drawn: number, rows: number) => ({ startingLine: 0, totalLines: drawn, bufferBefore: 0, bufferAfter: Math.max(0, rows - drawn) * ROW });
+
 /** How near the view, in pixels, a lazy diff comes before it draws. */
 const LAZY_MARGIN = 1500;
 
@@ -460,6 +505,12 @@ export function Diff<T>(props: DiffProps<T>) {
   let cameFromAbove = false;
   /** The scroller whose view the lazy diff watched, null for the window, once known. */
   let watchedScroller: Element | null | undefined;
+  /** A big file's parts still to draw: the rows drawn so far, of how many, and the task that draws the next part. */
+  let parts: { drawn: number; rows: number; timer: ReturnType<typeof setTimeout> | undefined } | null = null;
+  /** Whether onDraw has been called. */
+  let calledOnDraw = false;
+  /** The big file Diff draws in parts, with its annotations and rows, or null for a file it draws whole. */
+  let big: { source: { fileDiff: FileDiffMetadata }; lineAnnotations: DiffLineAnnotation<T>[]; rows: number } | null = null;
 
   /**
    * Gives a lazy diff its drawn height once Pierre's first draw is on the page. Until here the
@@ -644,18 +695,96 @@ export function Diff<T>(props: DiffProps<T>) {
         last = { drawing, css };
         return;
       }
-      const first = !instance;
+      const fresh = !last || !sameSource(last.drawing.source, source) || last.drawing.layout !== layout;
       kept = keep();
       // A diff that hands over its tokens highlights on the main thread, where they are made.
       if (instance) instance.setOptions(options(layout, css, excerpted, clicks));
-      else instance = new TokenFileDiff<T>(options(layout, css, excerpted, clicks), onTokens ? undefined : diffWorkers());
+      else {
+        instance = new TokenFileDiff<T>(options(layout, css, excerpted, clicks), onTokens ? undefined : diffWorkers());
+        instance.onRerender = drawAgain;
+      }
       instance.setTokenTarget(onTokens, source);
       last = { drawing, css };
       drawPending = true;
-      instance.render({ ...source, lineAnnotations: [...annotations], containerWrapper: wrapper, forceRender: true });
-      if (first) untrack(() => props.onDraw)?.();
+      const lineAnnotations = [...annotations];
+      const patchFile = "fileDiff" in source ? (source.fileDiff ?? null) : null;
+      const rows = patchFile ? rowCount(patchFile, layout) : 0;
+      if (rows <= PARTS_FROM) {
+        big = null;
+        stopParts();
+        instance.render({ ...source, lineAnnotations, containerWrapper: wrapper, forceRender: true });
+        drewWhole();
+        return;
+      }
+      // A big file draws in parts: the first now, through the target's line if there is one, and
+      // the rest a part per task, so no task holds the page long. The target effect below runs
+      // after this one, so a new file's target is read from the props.
+      big = { source: { fileDiff: patchFile! }, lineAnnotations, rows };
+      const target = fresh ? (untrack(() => props.target) ?? null) : pending;
+      const targetRow = target ? rowOf(patchFile!, layout, target) : null;
+      // Drawn again while its parts still come, as for a thread, it draws again the rows it had;
+      // drawn again whole, it draws whole, as a smaller file does.
+      drawParts(Math.max(targetRow === null ? 0 : targetRow + PART, fresh ? 0 : (parts?.drawn ?? rows)));
     },
   );
+
+  /**
+   * Draws the big file from its first row through row `through` (at least FIRST_PART) now, and
+   * the rest a part per task. Pierre tokenizes the file in the first render, so there its lines
+   * tokenize as Pierre draws them: each part tokenizes its own.
+   */
+  function drawParts(through: number) {
+    stopParts();
+    const drawing = big;
+    if (!drawing || !instance) return;
+    const { source, lineAnnotations, rows } = drawing;
+    const part = { drawn: Math.min(rows, Math.max(FIRST_PART, through)), rows, timer: undefined as ReturnType<typeof setTimeout> | undefined };
+    parts = part;
+    const draw = (forceRender: boolean) => withLazyTokens(() => instance!.render({ ...source, lineAnnotations, containerWrapper: wrapper, forceRender, renderRange: partRange(part.drawn, rows) }));
+    const after = () => {
+      if (part.drawn < rows) part.timer = setTimeout(next, 0);
+      else {
+        parts = null;
+        drewWhole();
+      }
+    };
+    const next = () => {
+      part.timer = undefined;
+      if (parts !== part) return;
+      part.drawn = Math.min(rows, part.drawn + PART);
+      draw(false);
+      after();
+    };
+    draw(true);
+    after();
+  }
+
+  /**
+   * Pierre's own draws of the file, as when its colors arrive from a worker or once the
+   * highlighter loads, draw a big file in parts again, from the rows above the bottom of the
+   * window: rows below the window may stand empty for a moment, none the reader sees. Pierre
+   * would draw every row in one task.
+   */
+  function drawAgain(): boolean {
+    if (!big) return false;
+    const top = wrapper.getBoundingClientRect().top;
+    const bottom = wrapper.ownerDocument.defaultView?.innerHeight ?? 0;
+    drawParts(Math.ceil((bottom - top) / ROW) + PART);
+    return true;
+  }
+
+  /** Calls onDraw the first time every line of the file is on the page. */
+  function drewWhole() {
+    if (calledOnDraw) return;
+    calledOnDraw = true;
+    untrack(() => props.onDraw)?.();
+  }
+
+  /** Stops drawing a big file's parts, as when Diff draws again. */
+  function stopParts() {
+    if (parts?.timer !== undefined) clearTimeout(parts.timer);
+    parts = null;
+  }
 
   // Until it draws, a lazy diff stands as tall as the file will likely be.
   createEffect(
@@ -728,6 +857,7 @@ export function Diff<T>(props: DiffProps<T>) {
     scrollToPending(!drawPending);
   });
   onSettled(() => () => {
+    stopParts();
     instance?.cleanUp();
     setHighlights(owner, new Map());
   });

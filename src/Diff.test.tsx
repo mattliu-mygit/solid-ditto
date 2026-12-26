@@ -751,3 +751,88 @@ describe("Diff's onTokens", () => {
     expect(tokens.new.get(7)!.find((token) => token.content === "return")!.scopes).toContain("keyword.control.go");
   });
 });
+
+/** A patch that adds one file of `count` lines of Go. */
+const bigPatch = (count: number) =>
+  ["diff --git a/big.go b/big.go", "new file mode 100644", "--- /dev/null", "+++ b/big.go", `@@ -0,0 +1,${count} @@`, ...Array.from({ length: count }, (_, index) => `+var v${index + 1} = ${index + 1}`), ""].join("\n");
+const bigFile = (count: number) => parsePatchFiles(bigPatch(count)).flatMap((parsed) => parsed.files)[0]!;
+/** The new file's lines Pierre has drawn. */
+const drawnLines = () => host()?.shadowRoot?.querySelectorAll("[data-additions] [data-line], [data-unified] [data-line]").length ?? 0;
+const lineDrawn = (line: number) => !!host()?.shadowRoot?.querySelector(diffLineSelector(line));
+
+describe("Diff's big files", () => {
+  it("draws a file of many lines in parts, each in a task of its own, and calls onDraw once every line is there", async () => {
+    const onDraw = vi.fn();
+    render(() => <Diff file={bigFile(1600)} layout="unified" onDraw={onDraw} />);
+    await waitFor(() => expect(drawnLines()).toBeGreaterThan(0), { timeout: 10_000 });
+    // The first part is on the page before the rest, which later tasks add.
+    expect(drawnLines()).toBeLessThan(1600);
+    expect(onDraw).not.toHaveBeenCalled();
+    await waitFor(() => expect(drawnLines()).toBe(1600), { timeout: 10_000 });
+    expect(lineDrawn(1600)).toBe(true);
+    expect(onDraw).toHaveBeenCalledOnce();
+  }, 30_000);
+
+  it("stands as tall as the whole file while its parts come, so the page doesn't grow under the reader", async () => {
+    render(() => <Diff file={bigFile(1600)} layout="split" />);
+    await waitFor(() => expect(drawnLines()).toBeGreaterThan(0), { timeout: 10_000 });
+    const buffer = host()!.shadowRoot!.querySelector<HTMLElement>("[data-virtualizer-buffer='after'], [data-virtualizer-buffer]");
+    expect(buffer?.style.height).toMatch(/^[1-9]\d+px$/);
+    await waitFor(() => expect(drawnLines()).toBe(1600), { timeout: 10_000 });
+  }, 30_000);
+
+  it.each(["unified", "split"] as const)("draws a target's line in the first part, and scrolls to it (%s)", async (layout) => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute("data-column-number"));
+    };
+    render(() => <Diff file={bigFile(1600)} layout={layout} target={{ start: 1000, end: 1000 }} />);
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith("1000"), { timeout: 10_000 });
+    expect(drawnLines()).toBeLessThan(1600);
+    await waitFor(() => expect(drawnLines()).toBe(1600), { timeout: 10_000 });
+    // @ts-expect-error jsdom has no scrollIntoView; the test put one in for itself.
+    delete Element.prototype.scrollIntoView;
+  }, 30_000);
+
+  it("keeps drawing in parts when a thread arrives before the last part, and draws the thread under its line", async () => {
+    const [annotations, setAnnotations] = createSignal<DiffLineAnnotation<Thread>[]>([]);
+    render(() => (
+      <Diff
+        file={bigFile(1600)}
+        layout="unified"
+        annotations={annotations()}
+        annotationKey={(annotation) => annotation.metadata.id}
+        renderAnnotation={(annotation) => <ThreadView annotation={annotation} />}
+      />
+    ));
+    await waitFor(() => expect(drawnLines()).toBeGreaterThan(0), { timeout: 10_000 });
+    setAnnotations([{ side: "additions", lineNumber: 1550, metadata: { id: "late", text: "Near the end." } }]);
+    flush();
+    expect(drawnLines()).toBeLessThan(1600);
+    const checkbox = await screen.findByRole("checkbox", { name: "Include Near the end." }, { timeout: 10_000 });
+    expect(checkbox.closest("[data-annotation-slot]")).toHaveAttribute("slot", "annotation-additions-1550");
+    await waitFor(() => expect(drawnLines()).toBe(1600), { timeout: 10_000 });
+  }, 30_000);
+
+  it("hands over every line's tokens once, after the last part, as highlightCode gives them", async () => {
+    const onTokens = vi.fn();
+    render(() => <Diff file={bigFile(1600)} layout="unified" onTokens={onTokens} />);
+    await waitFor(() => expect(drawnLines()).toBe(1600), { timeout: 20_000 });
+    await waitFor(() => expect(onTokens).toHaveBeenCalled(), { timeout: 10_000 });
+    const tokens = onTokens.mock.calls.at(-1)![0] as DiffTokens;
+    expect(tokens.new.size).toBe(1600);
+    const expected = await highlightCode(Array.from({ length: 1600 }, (_, index) => `var v${index + 1} = ${index + 1}`).join("\n"), "go", { scopes: true });
+    expect(tokens.new.get(1500)).toEqual(expected![1499]);
+  }, 30_000);
+
+  it("switches from a big file still drawing to a small one, and the big one's parts stop", async () => {
+    const [file, setFile] = createSignal(bigFile(1600));
+    render(() => <Diff file={file()} layout="unified" />);
+    await waitFor(() => expect(drawnLines()).toBeGreaterThan(0), { timeout: 10_000 });
+    setFile(longFile());
+    flush();
+    await waitFor(() => expect(drawnLines()).toBe(33), { timeout: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(drawnLines()).toBe(33);
+  }, 30_000);
+});

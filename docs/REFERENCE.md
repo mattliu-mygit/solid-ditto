@@ -45,6 +45,18 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   structure, such as where functions start, passes `onTokens` instead of calling `highlightCode`
   again: Diff hands it each drawn line's tokens with their scopes (`DiffTokens`), from the same
   pass that colors the file. Such a Diff highlights on the main thread.
+- **A file of thousands of lines.** A file of a patch of more than 1,500 rows in its layout
+  draws in parts: its first 400 rows (through the `target`'s line, if one is set) at once, then
+  500 more a task, standing as tall as the whole file meanwhile, so switching to a 4,000-line file
+  holds the page for about 35 ms before its first rows show rather than a quarter of a second or
+  more. Shiki tokenizes the file a slice at a time as each part draws, continuing the grammar's
+  state, so the colors are those of one pass. `onDraw` and `onTokens` come once the last part is
+  on the page, so a find of the page's own that waits for `onDraw` sees every line; one that reads
+  the page's text as it changes, as a MutationObserver does, sees the parts arrive. Drawn again
+  while its parts still come, as for a new thread, it draws the rows it had and goes on; drawn
+  again once whole, it draws whole. Each later part makes the browser lay out the whole file
+  again, so the last parts' tasks cost about what laying out the file once does (about 0.1 s for
+  4,000 lines in WebKit). Whole files (`oldFile` and `newFile`) draw at once, as before.
 - **Loading the highlighter.** The first Diff or code block waits for Shiki to load and to compile
   the grammar's regexes: in WebKit, a TypeScript file's first colors take about 1.7 seconds.
   `configureHighlighter`, called once before the first Diff draws, chooses how Ditto highlights:

@@ -112,6 +112,14 @@ export function bigPatch(files = 200, bytes = files * 10_000, seed = 7): string 
   return `${out.join("\n")}\n`;
 }
 
+/** A patch that adds one file of `lines` lines, as a review's biggest new file. */
+export function newFilePatch(lines: number, ext = "ts", seed = 5): string {
+  const r = random(seed);
+  const path = `src/${r.pick(WORDS)}/${name(r)}.${ext}`;
+  const added = code(r, ext, lines);
+  return [`diff --git a/${path} b/${path}`, "new file mode 100644", `index 0000000..${r.int(1e6, 9e6).toString(16)}`, "--- /dev/null", `+++ b/${path}`, `@@ -0,0 +1,${added.length} @@`, ...added.map((l) => `+${l}`), ""].join("\n");
+}
+
 const PROSE = ["The tests pass now.", "I read the handler and the store it calls.", "This changes how the cache expires entries.", "Next I will run the full suite.", "The limit was off by one when the window was empty.", "Here is what I found in the logs."];
 
 /** A long chat in eevee-chat's format 1: turns of a user message, steps, and a Markdown answer. */

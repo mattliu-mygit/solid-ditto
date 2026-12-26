@@ -6,7 +6,7 @@ import "../src/styles.css";
 import * as ditto from "../src";
 import { Diff, excerptFile, highlightCode, Markdown, parsePatchFiles, type FileDiffMetadata } from "../src";
 import * as chat from "../src/chat";
-import { bigPatch, longChat, random } from "./data";
+import { bigPatch, longChat, newFilePatch, random } from "./data";
 import * as highlight from "../src/highlight";
 
 const params = new URLSearchParams(location.search);
@@ -460,5 +460,48 @@ async function streamScenario() {
   finish({ chunks, perChunk: Math.round(total / chunks), max: Math.max(...counts), counts: counts.join(","), selectionLost: lost.join(","), ...timing });
 }
 
-const scenarios: Record<string, () => unknown> = { stream: streamScenario, first: firstScenario, diff: diffScenario, rerender: rerenderScenario, excerpt: excerptScenario, chat: chatScenario };
+/**
+ * Switches one Diff from a small file to a big new file (`lines`, default 4078), as a review page
+ * does when the reader picks the biggest file in its list: how long the main thread is held, and
+ * when the big file's last line is on the page and colored.
+ */
+async function switchScenario() {
+  const small = parsePatchFiles(newFilePatch(40, "ts", 9)).flatMap((parsed) => parsed.files)[0];
+  const big = parsePatchFiles(newFilePatch(Number(params.get("lines") ?? 4078))).flatMap((parsed) => parsed.files)[0];
+  const engine = params.get("engine") ?? undefined;
+  if (flag("workers")) {
+    const { default: DiffWorker } = await import("@pierre/diffs/worker/worker-portable.js?worker&inline");
+    (api.configureHighlighter as (options: unknown) => void)({ engine, workers: { create: () => new DiffWorker() } });
+  } else if (engine) (api.configureHighlighter as (options: unknown) => void)({ engine });
+  const [file, setFile] = createSignal(small);
+  let host!: HTMLElement;
+  const layout = (params.get("layout") ?? "split") as "split" | "unified";
+  render(
+    () => (
+      <div style={{ height: "100vh", overflow: "auto" }}>
+        <section ref={(element: HTMLElement) => (host = element)}>
+          <Diff file={file()} layout={layout} {...(flag("tokens") ? { onTokens: () => {} } : {})} />
+        </section>
+      </div>
+    ),
+    root,
+  );
+  await watch().settled(() => highlighted(host), 500);
+  const shadow = () => host.querySelector("diffs-container")?.shadowRoot;
+  const last = big.additionLines.length;
+  const lastLine = () => shadow()?.querySelector(`[data-line="${last}"]`);
+  const watcher = watch();
+  const start = performance.now();
+  setFile(big);
+  flush();
+  const returned = performance.now() - start;
+  let firstShown: number | null = null;
+  const timing = await watcher.settled(() => {
+    if (firstShown === null && shadow()?.querySelector(`[data-line="1"]`) && file() === big) firstShown = Math.round(performance.now() - start);
+    return !!lastLine() && highlighted(host);
+  }, 1000);
+  finish({ lines: last, layout, returned: Math.round(returned), firstShown, ...timing, rows: shadow()?.querySelectorAll("[data-line]").length ?? 0 });
+}
+
+const scenarios: Record<string, () => unknown> = { switch: switchScenario, stream: streamScenario, first: firstScenario, diff: diffScenario, rerender: rerenderScenario, excerpt: excerptScenario, chat: chatScenario };
 void Promise.resolve(scenarios[scenario]?.()).catch((error) => finish({ error: String(error?.stack ?? error) }));
