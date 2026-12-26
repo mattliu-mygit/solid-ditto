@@ -48,7 +48,7 @@ function Sidebar() {
     <aside class="gallery-sidebar" aria-label="All work">
       <div class="gallery-sidebar-toolbar">
         <h2>All work</h2>
-        <IconButton label="Search">
+        <IconButton label="Search" shortcut="Meta+K Control+K">
           <SearchIcon />
         </IconButton>
         <IconButton label="Filter">
@@ -103,7 +103,7 @@ function DraftThread(props: { annotation: () => DiffLineAnnotation<DraftComment>
       <div class="gallery-thread-actions">
         <Checkbox label="Include in review" checked={included()} onChange={(event) => setIncluded(event.currentTarget.checked)} />
         <Button onClick={() => setEditing((on) => !on)}>{editing() ? "Done" : "Edit"}</Button>
-        <Button>Ask about this</Button>
+        <Button shortcut="Meta+Enter Control+Enter">Ask about this</Button>
         <Button>Discard</Button>
       </div>
     </section>

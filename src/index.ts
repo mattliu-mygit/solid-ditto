@@ -1,7 +1,7 @@
 // solid-ditto: Ditto's core controls, Solid 2 components that read Sigil's --s-* CSS variables.
 // Import "solid-ditto/styles.css" once per page. The chat components are in "solid-ditto/chat".
 export { BulkProgress, type BulkProgressProps } from "./BulkProgress";
-export { Button, IconButton, type ButtonProps, type IconButtonProps } from "./Button";
+export { Button, IconButton, shortcutText, type ButtonProps, type IconButtonProps } from "./Button";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { CommandPalette, type CommandPaletteProps, type PaletteGroup, type PaletteItem } from "./CommandPalette";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";

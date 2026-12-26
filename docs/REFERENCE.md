@@ -16,6 +16,11 @@ reasons.
 
 Solid 2 components that read Sigil's `--s-*` variables. Class names start with `pt-`.
 
+- **A button's shortcut.** `Button`'s `shortcut`, in aria-keyshortcuts' words ("Meta+Enter
+  Control+Enter"), sets `aria-keyshortcuts` and draws the platform's keys after the label as a
+  `<kbd>` screen readers skip ("⌘↵" on Apple's, "Ctrl+Enter" elsewhere; `shortcutHint` gives its
+  own words). `IconButton` puts them in its tooltip, "Search (⌘K)". The page still listens for the
+  keys; `shortcutText(shortcut)` writes them for other places, such as a menu item.
 - **A row with a menu.** `Menu`'s `tabIndex={-1}` takes its trigger out of the Tab order, for a
   list of rows that is one Tab stop and opens a row's menu with Shift+F10 or the context-menu key;
   a click still opens it.
