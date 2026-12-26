@@ -913,8 +913,8 @@ export function Diff<T>(props: DiffProps<T>) {
   );
 }
 
-/** The annotations of a diff that has none, one array, so a draw with none again matches the last. */
 /** The ring on a column of code that has the focus, drawn inside it, as Pierre's columns clip. */
 const FOCUS_STYLES = "[data-code]:focus-visible{outline:var(--s-focus-ring-width) solid var(--s-focus-ring-color);outline-offset:calc(-1 * var(--s-focus-ring-width))}";
 
+/** The annotations of a diff that has none, one array, so a draw with none again matches the last. */
 const NO_ANNOTATIONS: readonly never[] = [];
