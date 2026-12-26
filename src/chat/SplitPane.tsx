@@ -309,24 +309,27 @@ export function SplitPane(props: SplitPaneProps) {
       </Show>
     </Show>
   );
+  // The border sits in a small region of its own, named as it is, so a page whose main content
+  // and pane are its landmarks has no control outside them (axe's "region"); a landmark around the
+  // pane would hold the pane's own, such as an aside, which must stay at the top level.
   const handle = (
-    <div
-      class="sc-split-handle"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={props.label ?? "Resize the side pane"}
-      aria-controls={`${id}-pane`}
-      aria-valuenow={shown()}
-      aria-valuemin={min()}
-      aria-valuemax={max()}
-      aria-valuetext={`${shown()} pixels wide`}
-      tabindex={0}
-      hidden={stacked()}
-      style={stuck() ? STUCK : undefined}
-      onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onDblClick={reset}
-    />
+    <div class="sc-split-handle-region" role="region" aria-label={props.label ?? "Resize the side pane"} hidden={stacked()} style={stuck() ? STUCK : undefined}>
+      <div
+        class="sc-split-handle"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={props.label ?? "Resize the side pane"}
+        aria-controls={`${id}-pane`}
+        aria-valuenow={shown()}
+        aria-valuemin={min()}
+        aria-valuemax={max()}
+        aria-valuetext={`${shown()} pixels wide`}
+        tabindex={0}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onDblClick={reset}
+      />
+    </div>
   );
   return (
     <div

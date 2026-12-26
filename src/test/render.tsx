@@ -27,3 +27,9 @@ export async function axeViolations(): Promise<string[]> {
   const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
   return result.violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(" | ")}`);
 }
+
+/** The violations of only the axe rules named, such as "region" for a component that draws outside its page's landmarks. */
+export async function axeRuleViolations(rules: readonly string[]): Promise<string[]> {
+  const result = await axe.run(document.body, { runOnly: { type: "rule", values: [...rules] } });
+  return result.violations.flatMap(({ id, nodes }) => nodes.map((n) => `${id}: ${n.html}`));
+}

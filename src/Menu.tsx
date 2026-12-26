@@ -1,5 +1,5 @@
 import * as menu from "@zag-js/menu";
-import { createUniqueId, For, Show, type Accessor } from "solid-js";
+import { createSignal, createUniqueId, For, Show, type Accessor } from "solid-js";
 import { Portal, type JSX } from "@solidjs/web";
 import { IconButton } from "./Button";
 import { CheckIcon, ChevronDownIcon } from "./icons";
@@ -64,28 +64,50 @@ export type MenuProps = MenuBase &
  */
 export function Menu(props: MenuProps) {
   const id = createUniqueId();
-  const positioning = fitWindow();
+  // Fixed to the window, so a landmark that scrolls or clips, which the list is drawn in, doesn't cut it.
+  const positioning = fitWindow("bottom-start", "fixed");
   const api = useMachine(menu.machine, () => ({ id, positioning, closeOnSelect: props.closeOnSelect ?? true, onSelect: (details) => props.onSelect(details.value) }), menu.connect);
+  const triggerProps = spread(() => api().getTriggerProps());
+  // The list is drawn in the landmark or dialog the button is in, so its items are inside the
+  // page's landmarks (axe's "region") and a dialog's focus trap; with none, at the end of the body.
+  const [mount, setMount] = createSignal<HTMLElement | null>(null);
+  const trigger = (element: HTMLElement) => {
+    triggerProps(element);
+    queueMicrotask(() => setMount(landmarkOf(element)));
+  };
   return (
     <>
       <Show
         when={props.text}
         fallback={
-          <IconButton ref={spread(() => api().getTriggerProps())} label={props.label} tabindex={props.tabIndex}>
+          <IconButton ref={trigger} label={props.label} tabindex={props.tabIndex}>
             {props.icon}
           </IconButton>
         }
       >
-        <button ref={spread(() => api().getTriggerProps())} type="button" class="pt-button pt-menu-text-trigger" title={props.label} tabindex={props.tabIndex}>
+        <button ref={trigger} type="button" class="pt-button pt-menu-text-trigger" title={props.label} tabindex={props.tabIndex}>
           <span class="pt-menu-text">{props.text}</span>
           <ChevronDownIcon />
         </button>
       </Show>
-      <Portal>
-        <MenuList api={api} items={props.items} />
-      </Portal>
+      <Show when={mount()}>
+        {(at) => (
+          <Portal mount={at()}>
+            <MenuList api={api} items={props.items} />
+          </Portal>
+        )}
+      </Show>
     </>
   );
+}
+
+/** Elements that are landmarks, or dialogs, a popup drawn in stays inside of. */
+const LANDMARK =
+  'main, nav, aside, search, [role="main"], [role="navigation"], [role="complementary"], [role="search"], [role="banner"], [role="contentinfo"], section[aria-label], section[aria-labelledby], form[aria-label], form[aria-labelledby], [role="region"][aria-label], [role="region"][aria-labelledby], [role="form"][aria-label], dialog, [role="dialog"], [role="alertdialog"], body > header, body > footer';
+
+/** The nearest landmark or dialog around `element`, else the document's body. */
+export function landmarkOf(element: HTMLElement): HTMLElement {
+  return element.parentElement?.closest<HTMLElement>(LANDMARK) ?? element.ownerDocument.body;
 }
 
 /**

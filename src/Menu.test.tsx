@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Menu } from "./Menu";
-import { axeViolations, render } from "./test/render";
+import { axeRuleViolations, axeViolations, render } from "./test/render";
 
 /**
  * A window `height` pixels tall, 800 wide, with the menu's button from `top` to `top + 30`, and each
@@ -185,6 +185,18 @@ describe("Menu", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     fireEvent.click(trigger);
     await waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
+  });
+
+  it("draws its open list inside the landmark its button is in, for axe's region rule", async () => {
+    render(() => (
+      <main>
+        <Menu label="Add plugin" icon={<span>+</span>} items={items} onSelect={() => {}} />
+      </main>
+    ));
+    fireEvent.click(screen.getByRole("button", { name: "Add plugin" }));
+    await screen.findByRole("menu");
+    await waitFor(() => expect(screen.getByRole("menu").closest("main")).not.toBeNull());
+    expect(await axeRuleViolations(["region"])).toEqual([]);
   });
 
   it("takes its trigger out of the Tab order with tabIndex -1, for a row that opens it with Shift+F10", () => {

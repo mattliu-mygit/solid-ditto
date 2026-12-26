@@ -1674,17 +1674,23 @@
   min-block-size: 0;
 }
 
-.sc-split-handle {
+.sc-split-handle-region {
   position: relative;
   z-index: 1;
+  display: flex;
+}
+
+.sc-split-handle-region[hidden] {
+  display: none;
+}
+
+.sc-split-handle {
+  position: relative;
   inline-size: 1px;
+  block-size: 100%;
   background: var(--s-border-muted);
   cursor: col-resize;
   touch-action: none;
-}
-
-.sc-split-handle[hidden] {
-  display: none;
 }
 
 .sc-split-handle::before {
@@ -1709,13 +1715,13 @@
 
 .sc-split-handle:hover,
 .sc-split-handle:focus-visible,
-.sc-split[data-dragging] > .sc-split-handle {
+.sc-split[data-dragging] .sc-split-handle {
   background: var(--s-border-strong);
 }
 
 .sc-split-handle:hover::after,
 .sc-split-handle:focus-visible::after,
-.sc-split[data-dragging] > .sc-split-handle::after {
+.sc-split[data-dragging] .sc-split-handle::after {
   opacity: 1;
 }
 

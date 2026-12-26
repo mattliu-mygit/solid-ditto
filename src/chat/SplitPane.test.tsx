@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/dom";
 import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SplitPane, type SplitPaneProps } from "./SplitPane";
-import { axeViolations, render } from "../test/render";
+import { axeRuleViolations, axeViolations, render } from "../test/render";
 
 /** The split's width, which the stand-in ResizeObserver reports through clientWidth. */
 let width = 1000;
@@ -81,7 +81,7 @@ describe("SplitPane", () => {
     expect(border()).toHaveAttribute("aria-valuetext", "400 pixels wide");
     expect(document.getElementById(border().getAttribute("aria-controls")!)).toHaveTextContent("Chat");
     expect(split.style.getPropertyValue("--sc-split-size")).toBe("400px");
-    expect([...split.children].map((child) => child.className)).toEqual(["sc-split-main", "sc-split-handle", "sc-split-pane"]);
+    expect([...split.children].map((child) => child.className)).toEqual(["sc-split-main", "sc-split-handle-region", "sc-split-pane"]);
   });
 
   it("resizes the pane as the border is dragged, within its bounds", () => {
@@ -105,7 +105,7 @@ describe("SplitPane", () => {
 
   it("widens a pane at the start when the border is dragged right", () => {
     const { split, border, size } = setup({ side: "start" });
-    expect([...split.children].map((child) => child.className)).toEqual(["sc-split-pane", "sc-split-handle", "sc-split-main"]);
+    expect([...split.children].map((child) => child.className)).toEqual(["sc-split-pane", "sc-split-handle-region", "sc-split-main"]);
     act(fireEvent.pointerDown, border(), { button: 0, clientX: 400, pointerId: 1 });
     act(fireEvent.pointerMove, border(), { clientX: 450, pointerId: 1 });
     expect(size()).toBe(450);
@@ -176,7 +176,7 @@ describe("SplitPane", () => {
   it("keeps the pane and its border in view, as tall as the scrolling view, until it stacks", () => {
     const { split, border } = setup();
     const pane = split.querySelector<HTMLElement>(".sc-split-pane")!;
-    for (const stuck of [pane, border()]) {
+    for (const stuck of [pane, border().parentElement!]) {
       expect(stuck.style.position).toBe("sticky");
       expect(stuck.style.top).toBe("var(--sc-split-sticky-top, 0px)");
       expect(stuck.style.height).toBe("calc(var(--sc-split-sticky-height, 100dvh) - var(--sc-split-sticky-top, 0px))");
@@ -192,7 +192,7 @@ describe("SplitPane", () => {
   it("doesn't stick with sticky false", () => {
     const { split, border } = setup({ sticky: false });
     expect(split.querySelector<HTMLElement>(".sc-split-pane")!.style.position).toBe("");
-    expect(border().style.position).toBe("");
+    expect(border().parentElement!.style.position).toBe("");
   });
 
   it("passes axe, side by side and stacked", async () => {
@@ -304,5 +304,14 @@ describe("SplitPane", () => {
       flush();
       expect(main()).toHaveAttribute("hidden");
     });
+  });
+
+  it("keeps its border inside the page's landmarks, for axe's region rule", async () => {
+    render(() => (
+      <SplitPane side="end" label="Resize the chat" pane={<aside aria-label="Chat">Chat</aside>}>
+        <main>Page</main>
+      </SplitPane>
+    ));
+    expect(await axeRuleViolations(["region"])).toEqual([]);
   });
 });
