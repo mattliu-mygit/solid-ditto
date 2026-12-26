@@ -60,6 +60,10 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
 - **`Markdown`** treats its text as untrusted: it can't run code, embed pages, or load images. It
   highlights code with the same Shiki highlighter and theme as `Diff`, which `highlightCode` also
   uses. `fences` draws a fence's language your way, as the charts do with `ditto-view` (see Viz).
+  While a reply streams, each new `content` draws again only the blocks that changed, usually the
+  last: a finished paragraph, heading, or code block keeps its elements, and a list, quote, or
+  table keeps its element and its finished items or rows. So a selection in a finished block
+  survives the next chunk, and a `role="log"` around it sees only the end change.
 - **Settings forms.** `settingFields`, `formValue`, `changedSettings`, and the rest are the form
   Prompting Time's Settings tab draws for a plugin, without its controls, so a plugin page can draw
   the same form from the plugin's settings JSON Schema. Searching chooses only which fields to draw:

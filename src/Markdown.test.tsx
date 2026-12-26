@@ -121,4 +121,76 @@ describe("Markdown", () => {
     expect(container.querySelector("pre")).toHaveTextContent("raw code");
     expect(container.querySelector("pre code span")).toBeNull();
   });
+
+  describe("while a reply streams", () => {
+    /** Streams `chunks` into one Markdown, counting the nodes each chunk adds and removes. */
+    function stream(first: string) {
+      const [content, setContent] = createSignal(first);
+      const container = render(() => <Markdown content={content()} />);
+      const removed: Node[] = [];
+      const observer = new MutationObserver((records) => records.forEach((record) => removed.push(...record.removedNodes)));
+      observer.observe(container, { childList: true, subtree: true, characterData: true });
+      return {
+        container,
+        removed,
+        push(next: string) {
+          setContent(next);
+          flush();
+          removed.push(...observer.takeRecords().flatMap((record) => [...record.removedNodes]));
+        },
+      };
+    }
+
+    it("keeps a finished block's elements and a selection in it while the last block grows", () => {
+      const reply = stream("## Heading\n\nThe first paragraph is done.\n\nThe second");
+      const paragraph = reply.container.querySelector("p")!;
+      const heading = reply.container.querySelector("h2")!;
+      const text = paragraph.firstChild as Text;
+      const selection = document.getSelection()!;
+      const range = document.createRange();
+      range.setStart(text, 4);
+      range.setEnd(text, 9);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      reply.push("## Heading\n\nThe first paragraph is done.\n\nThe second one grows");
+      reply.push("## Heading\n\nThe first paragraph is done.\n\nThe second one grows.\n\n- a list");
+      expect(reply.container.querySelector("p")).toBe(paragraph);
+      expect(reply.container.querySelector("h2")).toBe(heading);
+      expect(paragraph.firstChild).toBe(text);
+      expect(selection.rangeCount).toBe(1);
+      expect(selection.getRangeAt(0).startContainer).toBe(text);
+      expect(selection.toString()).toBe("first");
+      expect(reply.removed.some((node) => node === paragraph || node === heading || node.contains(paragraph))).toBe(false);
+    });
+
+    it("keeps a list's finished items while its last item grows", () => {
+      const reply = stream("Steps:\n\n- `cacheLimit` checks the window\n- `storeEvent` keeps");
+      const items = () => [...reply.container.querySelectorAll("li")];
+      const [first, second] = items();
+      reply.push("Steps:\n\n- `cacheLimit` checks the window\n- `storeEvent` keeps the count\n- `parse");
+      expect(items()).toHaveLength(3);
+      expect(items()[0]).toBe(first);
+      expect(items()[2]).toHaveTextContent("parse");
+      expect(reply.removed.some((node) => node === first || node.contains(first))).toBe(false);
+      // The item that grew keeps its element, and its inline code too.
+      expect(items()[1]).toBe(second);
+      expect(items()[1]).toHaveTextContent("storeEvent keeps the count");
+    });
+
+    it("draws an earlier block again when a later one changes how it reads, as a link's definition does", () => {
+      const reply = stream("See [the docs][docs].\n\nMore");
+      expect(screen.queryByRole("link")).toBeNull();
+      reply.push("See [the docs][docs].\n\n[docs]: https://example.com");
+      expect(screen.getByRole("link", { name: "the docs" })).toHaveAttribute("href", "https://example.com");
+    });
+
+    it("keeps a code block above the streaming paragraph and its Copy button", () => {
+      const reply = stream("```ts\nconst a = 1;\n```\n\nIt");
+      const block = reply.container.querySelector(".pt-code-block")!;
+      const copy = screen.getByRole("button", { name: "Copy code" });
+      reply.push("```ts\nconst a = 1;\n```\n\nIt sets a.");
+      expect(reply.container.querySelector(".pt-code-block")).toBe(block);
+      expect(screen.getByRole("button", { name: "Copy code" })).toBe(copy);
+    });
+  });
 });

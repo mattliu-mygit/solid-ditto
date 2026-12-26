@@ -2,7 +2,7 @@ import type { Element, ElementContent, Properties, RootContent } from "hast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
-import { createEffect, createMemo, createSignal, Errored, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, For, Show, untrack } from "solid-js";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { unified } from "unified";
 import { CopyButton } from "./CopyButton";
@@ -81,14 +81,19 @@ export function Markdown(props: MarkdownProps) {
   // parses nothing.
   const content = createMemo(() => props.content);
   let drawnText: string | undefined;
+  let drawn: readonly RootContent[] = [];
   const blocks = createMemo(() => {
     const text = content();
     // A streaming reply grows: the text it replaces won't be drawn again, so it leaves the cache.
     if (drawnText !== undefined && text !== drawnText && text.startsWith(drawnText)) forget(drawnText);
     drawnText = text;
-    return parsed(text);
+    // A block that parses as it did before is the same object, so its row draws nothing again.
+    const next = parsed(text).map((block, index) => reuse(drawn[index], block));
+    drawn = next;
+    return next;
   });
-  // Rows are matched by position, so a code block above a streaming paragraph keeps its colors.
+  // Rows are matched by position, so a block that didn't change keeps its elements: a selection
+  // in it, and a code block's colors, survive the chunks of a streaming reply.
   return (
     <div class="pt-markdown">
       <For each={blocks()} keyed={false}>
@@ -101,7 +106,83 @@ export function Markdown(props: MarkdownProps) {
 function Block(props: { node: RootContent; context: Context }) {
   const code = createMemo(() => (props.node.type === "element" ? codeOf(props.node) : null));
   return (
-    <Show when={code()} fallback={<>{props.node.type === "doctype" ? null : renderNode(props.node, props.context)}</>}>
+    <Show when={code()} fallback={props.node.type === "doctype" ? null : <NodeView node={props.node} context={props.context} />}>
+      {(found) => <Fence element={props.node as Element} code={found().code} language={found().language} context={props.context} />}
+    </Show>
+  );
+}
+
+/**
+ * Elements that hold blocks, such as a list's items, or rows: one that a chunk changes keeps its
+ * element, and its children are matched by position, so the items before the one that grows stay
+ * put. Other elements are drawn again whole when they change, as a paragraph is.
+ */
+const CONTAINERS = new Set(["ul", "ol", "li", "blockquote", "table", "thead", "tbody", "tfoot", "tr", "section"]);
+
+type Node = RootContent | ElementContent;
+
+/** Whether two parsed nodes draw the same: the same kind, tag, attributes, text, place in the text, and children. */
+function same(a: Node, b: Node): boolean {
+  if (a === b) return true;
+  if (a.type !== b.type || a.position?.start.offset !== b.position?.start.offset || a.position?.end.offset !== b.position?.end.offset) return false;
+  if (a.type === "element") {
+    const other = b as Element;
+    return a.tagName === other.tagName && sameProperties(a.properties, other.properties) && a.children.length === other.children.length && a.children.every((child, index) => same(child, other.children[index]));
+  }
+  return "value" in a && "value" in b ? a.value === b.value : true;
+}
+
+function sameProperties(a: Properties, b: Properties): boolean {
+  const names = Object.keys(a);
+  if (names.length !== Object.keys(b).length) return false;
+  return names.every((name) => {
+    const x = a[name];
+    const y = b[name];
+    return Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((item, index) => item === y[index]) : x === y;
+  });
+}
+
+/**
+ * The node to draw for `next`, which took `old`'s place: `old` itself when it draws the same, and
+ * for a container whose tag and attributes stayed, a copy whose unchanged children are `old`'s.
+ */
+function reuse<N extends Node>(old: Node | undefined, next: N): N {
+  if (!old) return next;
+  if (same(old, next)) return old as N;
+  if (old.type !== "element" || next.type !== "element" || old.tagName !== next.tagName || !CONTAINERS.has(next.tagName) || !sameProperties(old.properties, next.properties)) return next;
+  return { ...next, children: next.children.map((child, index) => reuse(old.children[index], child)) };
+}
+
+/** What a container is keyed by: its tag and attributes, which make its element. */
+const containerKey = (node: Node): string | false => (node.type === "element" && CONTAINERS.has(node.tagName) ? `${node.tagName} ${JSON.stringify(node.properties)}` : false);
+
+/** One node: a container keeps its element while its key stays and matches its children by position; anything else is drawn again when it changes. */
+function NodeView(props: { node: Node; context: Context }) {
+  return (
+    <Show when={containerKey(props.node)} keyed fallback={<>{props.node.type === "doctype" ? null : renderNode(props.node, props.context)}</>}>
+      {(_key: string) => <Container node={props.node as Element} context={props.context} />}
+    </Show>
+  );
+}
+
+function Container(props: { node: Element; context: Context }) {
+  const children = () => (tableParts.has(props.node.tagName) ? props.node.children.filter((child) => child.type !== "text" || child.value.trim() !== "") : props.node.children);
+  const element = untrack(() => props.node);
+  const inner = (
+    <Dynamic component={element.tagName} {...attributes(element.properties)}>
+      <For each={children()} keyed={false}>
+        {(child) => <Child node={child()} context={props.context} />}
+      </For>
+    </Dynamic>
+  );
+  return element.tagName === "table" ? <div class="pt-markdown-table">{inner}</div> : inner;
+}
+
+/** A container's child: a code block among a list's items is a Fence, as at the top. */
+function Child(props: { node: ElementContent; context: Context }) {
+  const code = createMemo(() => (props.node.type === "element" ? codeOf(props.node) : null));
+  return (
+    <Show when={code()} fallback={<NodeView node={props.node} context={props.context} />}>
       {(found) => <Fence element={props.node as Element} code={found().code} language={found().language} context={props.context} />}
     </Show>
   );

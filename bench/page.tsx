@@ -376,5 +376,89 @@ async function firstScenario() {
   finish({ file: file.name, lines: file.additionLines.length, engine: (highlight as unknown as { highlighterType?: () => string }).highlighterType?.() ?? "shiki-js", ...timing });
 }
 
-const scenarios: Record<string, () => unknown> = { first: firstScenario, diff: diffScenario, rerender: rerenderScenario, excerpt: excerptScenario, chat: chatScenario };
+/** A reply an agent streams: a heading, paragraphs, a list, a code block, and a closing paragraph. */
+const REPLY = [
+  "## What I changed",
+  "",
+  "The cache kept entries past their limit when the window was empty, so I read the handler and the store it calls before changing anything.",
+  "",
+  "- `cacheLimit` now checks the window first",
+  "- `storeEvent` keeps the count it read",
+  "- `parseToken` drops the stale entry",
+  "",
+  "```ts",
+  "export function cacheLimit(window: number[], limit: number): boolean {",
+  "  if (window.length === 0) return false;",
+  "  return window.length > limit;",
+  "}",
+  "```",
+  "",
+  "The tests pass now. Next I will run the full suite and look at the logs again, since the limit was off by one when the window was empty.",
+].join("\n");
+
+/**
+ * Streams REPLY in `chunks` pieces into a Markdown inside StreamingText inside a Thread, as
+ * AgentChat draws a reply, and counts what each chunk changes on the page: nodes added and removed
+ * and text changed. With the first paragraph's first words selected, it says on which chunks the
+ * selection was lost.
+ */
+async function streamScenario() {
+  const chunks = Number(params.get("chunks") ?? 30);
+  const [text, setText] = createSignal("");
+  const { Thread, StreamingText } = chat as unknown as { Thread: (props: Record<string, unknown>) => JSX.Element; StreamingText: (props: Record<string, unknown>) => JSX.Element };
+  render(
+    () => (
+      <div style={{ height: "100vh", display: "flex", "flex-direction": "column" }}>
+        <Thread label="Conversation">
+          <StreamingText streaming>
+            <Markdown content={text()} />
+          </StreamingText>
+        </Thread>
+      </div>
+    ),
+    root,
+  );
+  const size = Math.ceil(REPLY.length / chunks);
+  const counts: number[] = [];
+  const lost: number[] = [];
+  let selected: Text | null = null;
+  let changes = 0;
+  const count = (records: MutationRecord[]) => {
+    // A node added or removed counts with every node inside it.
+    const size = (node: Node) => 1 + (node instanceof Element ? node.querySelectorAll("*").length : 0);
+    for (const record of records) {
+      for (const node of [...record.addedNodes, ...record.removedNodes]) changes += size(node);
+      if (record.type === "characterData") changes += 1;
+    }
+  };
+  const observer = new MutationObserver(count);
+  observer.observe(root, { childList: true, subtree: true, characterData: true });
+  const watcher = watch();
+  for (let chunk = 1; chunk <= chunks; chunk += 1) {
+    setText(REPLY.slice(0, chunk * size));
+    flush();
+    await new Promise((resolve) => setTimeout(resolve, 16));
+    count(observer.takeRecords());
+    counts.push(changes);
+    changes = 0;
+    const selection = document.getSelection()!;
+    if (selected && (!selected.isConnected || selection.rangeCount === 0 || selection.getRangeAt(0).startContainer !== selected)) lost.push(chunk);
+    // Select the first words of the first paragraph once it shows, and again after a loss.
+    const paragraph = root.querySelector(".pt-markdown p")?.firstChild;
+    if (paragraph instanceof Text && paragraph.length >= 9 && (!selected || lost.at(-1) === chunk)) {
+      selected = paragraph;
+      const range = document.createRange();
+      range.setStart(paragraph, 0);
+      range.setEnd(paragraph, 9);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }
+  observer.disconnect();
+  const timing = await watcher.settled(() => true, 300);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  finish({ chunks, perChunk: Math.round(total / chunks), max: Math.max(...counts), counts: counts.join(","), selectionLost: lost.join(","), ...timing });
+}
+
+const scenarios: Record<string, () => unknown> = { stream: streamScenario, first: firstScenario, diff: diffScenario, rerender: rerenderScenario, excerpt: excerptScenario, chat: chatScenario };
 void Promise.resolve(scenarios[scenario]?.()).catch((error) => finish({ error: String(error?.stack ?? error) }));
