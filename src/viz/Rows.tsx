@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { cellParts, formatNumber, place, rankText, scaleAxis, seriesColor, shapeOf, shapePath, sortByMetric, TONE_COLORS, toneWord, withUnit } from "./common";
+import { cellParts, formatNumber, place, rankText, scaleAxis, seriesColor, shapeOf, shapePath, shownText, sortByMetric, TONE_COLORS, toneWord, withUnit } from "./common";
 import { firstRows, Frame, MoreInLarger, Pickers, PickButton, tickCount, ToneWord, useMetric, type CellModel, type TableModel, type ViewContext } from "./Frame";
 import type { IntervalsView, Metric, MetricValue, RankingView, ValueRow } from "./spec";
 
@@ -236,11 +236,11 @@ export function Rows(props: { view: RankingView | IntervalsView; ctx: ViewContex
                           class={{ "dt-rowgrid": true, "dt-row": true, "dt-rowgrid-extra": rowExtras().length > 0 }}
                           style={gridStyle()}
                           aria-pressed={on(entry.row) ? "true" : "false"}
-                          aria-label={`${placeWord(entry)}. ${entry.row.label}: ${words(entry.row)}`}
+                          aria-label={`${shownText([ranking() ? rankText(entry.rank, c().rank_range) : entry.rank, entry.row.label, c().count ?? formatNumber(c().value, decimals()), toneWord(toned(c()).tone, toned(c()).words), ...rowExtras().map((key) => extraText(entry.row, key))])}: ${ranking() ? `${placeWord(entry)}, ` : ""}${words(entry.row)}`}
                           onClick={() => toggle(entry.row)}
                         >
-                          <span class="dt-rank">{ranking() ? rankText(entry.rank, c().rank_range) : entry.rank}</span>
-                          <span class="dt-label">{entry.row.label}</span>
+                          <span class="dt-rank">{ranking() ? rankText(entry.rank, c().rank_range) : entry.rank}</span>{" "}
+                          <span class="dt-label">{entry.row.label}</span>{" "}
                           <svg class="dt-track" overflow="visible" aria-hidden="true">
                             <For each={axis().ticks}>{(tick) => <line class="dt-grid" x1={x(tick)} x2={x(tick)} y1="0" y2="100%" />}</For>
                             <Show when={reference()}>{(ref) => <line class="dt-reference" x1={x(ref().value)} x2={x(ref().value)} y1="0" y2="100%" />}</Show>
@@ -250,13 +250,13 @@ export function Rows(props: { view: RankingView | IntervalsView; ctx: ViewContex
                             <Show when={c().value !== null}>
                               <Marker at={x(c().value!)} index={groupIndex(entry.row)} color={markColor(entry.row)} size={on(entry.row) ? 8 : 6} muted={anyOn() && !on(entry.row)} />
                             </Show>
-                          </svg>
+                          </svg>{" "}
                           <span class="dt-value">
                             {/* A count such as "4 of 6" stands in for its value: from few items, it says more than 0.67. The value stays in the row's name, its details, and the table. */}
                             {c().count ?? formatNumber(c().value, decimals())}{" "}
                             <ToneWord tone={toned(c()).tone} words={toned(c()).words} />
                           </span>
-                          <For each={rowExtras()}>{(key) => <span class={{ "dt-extra": true, "dt-extra-words": wordy() }}>{extraText(entry.row, key)}</span>}</For>
+                          <For each={rowExtras()}>{(key) => <>{" "}<span class={{ "dt-extra": true, "dt-extra-words": wordy() }}>{extraText(entry.row, key)}</span></>}</For>
                         </button>
                       </li>
                     );

@@ -27,6 +27,11 @@ export function Outcomes(props: { view: OutcomesView; ctx: ViewContext }) {
     const tone = toneWord(row.tone, row.words);
     return `${counts(row).join(", ")}, of ${formatNumber(total(row))}${unit()}${tone ? `; ${tone}` : ""}`;
   };
+  /** The row's name: its label and counts as drawn, so it starts with what the row shows. */
+  const name = (row: OutcomeRow) => {
+    const tone = toneWord(row.tone, row.words);
+    return `${row.label} ${counts(row).join(" · ")} · of ${formatNumber(total(row))}${unit()}${tone ? ` · ${tone}` : ""}`;
+  };
   const on = (row: OutcomeRow) => props.ctx.choice.highlight().includes(row.id);
   const anyOn = () => data().rows.some(on);
   const drawn = createMemo(() => firstRows(data().rows, props.ctx, on));
@@ -65,10 +70,10 @@ export function Outcomes(props: { view: OutcomesView; ctx: ViewContext }) {
                 type="button"
                 class="dt-outcome-row"
                 aria-pressed={on(row) ? "true" : "false"}
-                aria-label={`${row.label}: ${words(row)}`}
+                aria-label={name(row)}
                 onClick={() => props.ctx.choice.setHighlight(on(row) ? [] : [row.id])}
               >
-                <span class="dt-label">{row.label}</span>
+                <span class="dt-label">{row.label}</span>{" "}
                 <span class={{ "dt-outcome-bar": true, "dt-muted": anyOn() && !on(row) }} aria-hidden="true">
                   <For each={data().outcomes}>
                     {(o) => (
@@ -78,23 +83,23 @@ export function Outcomes(props: { view: OutcomesView; ctx: ViewContext }) {
                     )}
                   </For>
                 </span>
+                {/* The separators sit between the parts, not inside them, so the row's text, which its name starts with, keeps the spaces around them. */}
                 <span class="dt-outcome-counts" aria-hidden="true">
                   <For each={data().outcomes}>
                     {(o, index) => (
-                      <span class="dt-outcome-count">
+                      <>
                         {index() > 0 ? " · " : ""}
-                        <Swatch outcome={o} /> {formatNumber(row.counts[o.id] ?? 0)} {o.label}
-                      </span>
+                        <span class="dt-outcome-count">
+                          <Swatch outcome={o} />
+                          {` ${formatNumber(row.counts[o.id] ?? 0)} ${o.label}`}
+                        </span>
+                      </>
                     )}
                   </For>
-                  <span>
-                    {" "}
-                    · of {formatNumber(total(row))}
-                    {unit()}
-                  </span>
+                  {` · of ${formatNumber(total(row))}${unit()}`}
                   <Show when={toneWord(row.tone, row.words)}>
-                    {" "}
-                    · <ToneWord tone={row.tone} words={row.words} />
+                    {" · "}
+                    <ToneWord tone={row.tone} words={row.words} />
                   </Show>
                 </span>
               </button>

@@ -65,6 +65,20 @@ const hiddenTextEscapes = (page) =>
   });
 
 /**
+ * axe's rules that need the whole page, which the other runs leave out by taking one theme's part
+ * of it: every part inside a landmark ("region"), as an open menu's list and SplitPane's border
+ * must be; a widget's name starts with its visible text ("label-content-name-mismatch",
+ * experimental, so named here); and the keyboard reaches each part that scrolls, as a Diff's columns
+ * of code ("scrollable-region-focusable"). Pierre's shadow DOM included.
+ */
+async function wholePageViolations(page) {
+  return page.evaluate(async () => {
+    const result = await window.axe.run(document, { runOnly: { type: "rule", values: ["region", "label-content-name-mismatch", "scrollable-region-focusable", "aria-command-name"] } });
+    return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
+  });
+}
+
+/**
  * What forced colors (Windows' contrast themes) would hide: they draw no backgrounds or shadows, so a
  * status dot, a selected row's bar, a highlighted menu item, or a Diff's added line drawn only that
  * way vanishes. Each check flips one state on the page (hides a dot, takes a row's aria-current
@@ -253,6 +267,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   });
   if (violations.length) fail(`${name} axe: ${violations.join("; ")}`);
   else console.log(`ok ${name} axe: no violations, color contrast included`);
+  const indexWhole = await wholePageViolations(page);
+  if (indexWhole.length) fail(`${name} axe on the whole page: ${indexWhole.join("; ")}`);
+  else console.log(`ok ${name} axe on the whole page: landmarks, names that start with their text, and scrolling parts the keyboard reaches`);
 
   // Keyboard: ⌘↵ queues from the light theme's composer, ↑ in the empty box edits the last queued
   // message, Esc cancels the edit without leaving the editor's text behind.
@@ -394,7 +411,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   // Scrolled halfway through the long page beside it, the chat and its border stay at the top of the
   // view, as tall as it, with the composer in view.
   const stuck = await splitBorder.evaluate((border) => {
-    const split = border.parentElement;
+    const split = border.closest(".sc-split");
     const pane = split.querySelector(".sc-split-pane");
     split.querySelector(".sc-split-main").scrollIntoView();
     window.scrollBy(0, (split.getBoundingClientRect().height - innerHeight) / 2);
@@ -801,14 +818,30 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.goto(`${coreUrl}?theme=${mode}`);
     await page.getByRole("heading", { name: "Diff", exact: true }).waitFor();
     await page.addScriptTag({ content: axeSource });
-    // A known defect, left out until its own fix: @pierre/diffs's shadow DOM has a nameless expand
-    // button, unfocusable scrolling code, and line numbers under 4.5:1.
+    // Diff's shadow DOM is checked next, without color contrast: Pierre's line numbers are under
+    // 4.5:1 on some lines, which the check further down measures.
     const coreViolations = await page.evaluate(async () => {
       const result = await window.axe.run({ exclude: [["diffs-container"]] }, { rules: { region: { enabled: false } } });
       return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
     });
     if (coreViolations.length) fail(`${name} core ${mode} axe: ${coreViolations.join("; ")}`);
     else console.log(`ok ${name} core ${mode} axe: no violations, color contrast included`);
+    // Pierre's shadow DOM, its line numbers' contrast left to the check below, which measures them
+    // on their own lines; then the whole page, and again with a menu open, whose list is drawn in
+    // the landmark its button is in.
+    const diffViolations = await page.evaluate(async () => {
+      const result = await window.axe.run({ include: [["diffs-container"]] }, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
+      return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
+    });
+    if (diffViolations.length) fail(`${name} core ${mode} axe in Diff's shadow DOM: ${diffViolations.join("; ")}`);
+    const coreWhole = await wholePageViolations(page);
+    if (coreWhole.length) fail(`${name} core ${mode} axe on the whole page: ${coreWhole.join("; ")}`);
+    await page.getByRole("button", { name: "More actions" }).first().click();
+    await page.getByRole("menu").first().waitFor();
+    const menuWhole = await wholePageViolations(page);
+    if (menuWhole.length) fail(`${name} core ${mode} axe on the whole page with a menu open: ${menuWhole.join("; ")}`);
+    await page.keyboard.press("Escape");
+    if (!diffViolations.length && !coreWhole.length && !menuWhole.length) console.log(`ok ${name} core ${mode} axe in Diff's shadow DOM and on the whole page, a menu open too`);
     // A hovered ListRow beside the selected one: axe's color contrast on the sidebar and on the
     // status words, on the background and each surface. Then what axe leaves out: graphics at 3:1
     // (status dots on what they sit on, the selected row's bar on its fill), the rows' fills on the
@@ -1081,10 +1114,13 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   });
   if (vizViolations.length) fail(`${name} viz axe: ${vizViolations.join("; ")}`);
   else console.log(`ok ${name} viz axe: no violations, color contrast included`);
+  const vizWhole = await wholePageViolations(page);
+  if (vizWhole.length) fail(`${name} viz axe on the whole page: ${vizWhole.join("; ")}`);
+  else console.log(`ok ${name} viz axe on the whole page: landmarks, and names that start with their text`);
   const vizLight = page.getByRole("group", { name: "light theme" });
   const leaders = vizLight.getByRole("figure", { name: "Judges by rung pairs ordered right", exact: true });
   // Enter on a row writes its values under the chart.
-  const first = leaders.getByRole("button", { name: /^Rank 1\. swe-2-medium/ });
+  const first = leaders.getByRole("button", { name: /^1 swe-2-medium .*: Rank 1,/ });
   await first.focus();
   await page.keyboard.press("Enter");
   const details = leaders.locator(".dt-details");
@@ -1107,7 +1143,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   const metricSelect = judges.getByRole("combobox", { name: "Metric" });
   await metricSelect.focus();
   await page.keyboard.press("h");
-  const firstRow = () => judges.getByRole("button", { name: /^Rank / }).first().getAttribute("aria-label");
+  const firstRow = () => judges.getByRole("button", { name: /: (Rank |Unranked)/ }).first().getAttribute("aria-label");
   if ((await metricSelect.inputValue()) !== "separation") fail(`${name} viz: typing on the metric picker didn't pick "How clearly it separates rungs"`);
   else if (!(await firstRow())?.includes("claude-opus-4-8-medium")) fail(`${name} viz: the ranking didn't follow the picked metric (first: ${await firstRow()})`);
   else if (!(await judges.getByText("Sorted by How clearly it separates rungs, best first.").isVisible())) fail(`${name} viz: the live region didn't say what the list is sorted by`);
@@ -1120,24 +1156,24 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   else if ((await focusedName()) !== "Worst first") fail(`${name} viz: the order button lost the focus (focus on ${await focusedName()})`);
   // One highlight across facets: Enter on partial in one judge's panel highlights partial in all four.
   const strips = vizLight.getByRole("figure", { name: "Every score each judge gave, rung by rung", exact: true });
-  const partials = strips.getByRole("button", { name: /^partial: / });
+  const partials = strips.getByRole("button", { name: /^partial / });
   await partials.first().focus();
   await page.keyboard.press("Enter");
   const pressed = await partials.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-pressed")));
   if (pressed.length !== 4 || pressed.some((p) => p !== "true")) fail(`${name} viz: the highlight didn't reach every facet (${pressed.join(", ")})`);
   // One highlight across an experiment's views: Enter on the leaderboard's swe-2-medium highlights it in the ladder and the bump chart.
   const full = vizLight.getByRole("article", { name: "Which judge orders the quality ladder best, in full" });
-  await full.getByRole("figure", { name: "Leaderboard" }).getByRole("button", { name: /^Rank .*swe-2-medium/ }).focus();
+  await full.getByRole("figure", { name: "Leaderboard" }).getByRole("button", { name: /^\S+ swe-2-medium .*: Rank / }).focus();
   await page.keyboard.press("Enter");
   for (const child of ["Mean closeness per rung, per judge", "Each judge's rank under the two metrics"]) {
-    const item = full.getByRole("figure", { name: child, exact: true }).getByRole("button", { name: /^1\. swe-2-medium/ });
+    const item = full.getByRole("figure", { name: child, exact: true }).getByRole("button", { name: /^1\.? swe-2-medium[ :]/ });
     if ((await item.getAttribute("aria-pressed")) !== "true") fail(`${name} viz: the highlight didn't reach "${child}"`);
   }
   // The experiment's one picker drives its children: the ladder's members follow it.
   await full.getByRole("combobox", { name: "Metric" }).focus();
   await page.keyboard.press("h");
   const ladderFirst = await full.getByRole("figure", { name: "Mean closeness per rung, per judge", exact: true }).getByRole("list", { name: "Members" }).getByRole("button").first().getAttribute("aria-label");
-  if (!ladderFirst?.startsWith("20. claude-opus-4-8-medium: rank 1")) fail(`${name} viz: the experiment's picker didn't re-sort the ladder (first: ${ladderFirst})`);
+  if (!/^20 claude-opus-4-8-medium .*: rank 1/.test(ladderFirst ?? "")) fail(`${name} viz: the experiment's picker didn't re-sort the ladder (first: ${ladderFirst})`);
   // The agreement matrix: the arrow keys stay in the lower triangle, and Enter writes the pair's extra values.
   const matrix = vizLight.getByRole("figure", { name: "How often the judges agree, pair by pair", exact: true }).first();
   await matrix.locator(".dt-heat [tabindex='0']").focus();
@@ -1148,7 +1184,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   // The treemap is one Tab stop; ArrowRight moves to the nearest tile to the right and Enter picks it.
   const diskMap = vizLight.getByRole("group", { name: "Disk map" });
   await diskMap.locator(".dt-tile[tabindex='0']").focus();
-  if (!(await focusedName())?.startsWith("widgets/target, 150 GiB")) fail(`${name} viz: the treemap's Tab stop isn't its largest tile (focus on ${await focusedName()})`);
+  if (!(await focusedName())?.startsWith("widgets/target 150 GiB")) fail(`${name} viz: the treemap's Tab stop isn't its largest tile (focus on ${await focusedName()})`);
   await page.keyboard.press("ArrowRight");
   const tileName = await focusedName();
   await page.keyboard.press("Enter");
@@ -1165,7 +1201,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await page.keyboard.press("Enter");
   if ((await sectionFold.getAttribute("aria-expanded")) !== "true") fail(`${name} viz: Enter didn't open the section again`);
   const outcomeFigure = vizLight.getByRole("figure", { name: "Each judge's pairs, by outcome", exact: true }).first();
-  await outcomeFigure.getByRole("button", { name: /^claude-sonnet-5-medium: 297 right order/ }).focus();
+  await outcomeFigure.getByRole("button", { name: /^claude-sonnet-5-medium 297 right order/ }).focus();
   await page.keyboard.press("Enter");
   if (!(await outcomeFigure.locator(".dt-details").textContent())?.includes("9 wrong order, of 360 pairs")) fail(`${name} viz: Enter on an outcome row didn't write its counts`);
   // Marks at the axis ends stay in the plot's column, full and compact, best first and worst first,
@@ -1173,7 +1209,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   const overflowsBefore = await markOverflows(page);
   for (const figure of await vizLight.getByRole("figure", { name: "Rung pairs ahead, at the axis ends", exact: true }).all()) {
     await figure.getByRole("button", { name: "Order Best first" }).click();
-    await figure.getByRole("button", { name: /^Rank 1\. claude-opus-4-8-high/ }).click();
+    await figure.getByRole("button", { name: /^1 claude-opus-4-8-high / }).click();
   }
   const overflows = [...new Set([...overflowsBefore, ...(await markOverflows(page))])];
   if (overflows.length) fail(`${name} viz: marks reach past the plot into the label or value column: ${overflows.slice(0, 8).join("; ")}${overflows.length > 8 ? ` and ${overflows.length - 8} more` : ""}`);
@@ -1202,7 +1238,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   const escapes = await hiddenTextEscapes(page);
   if (!escapes.view || escapes.unstyled) fail(`${name} viz compact: the hidden-text check found no compact view or an unstyled hidden class`);
   else if (escapes.grew > 1) fail(`${name} viz compact: text hidden for screen readers in a scroller made the page ${escapes.grew}px taller`);
-  if ((await steps.getByRole("button", { name: /^Rank / }).count()) !== 5 || !(await steps.getByText("And 15 more; Maximize shows every one.").isVisible())) fail(`${name} viz: the compact leaderboard didn't show its first 5 rows and say how many more`);
+  if ((await steps.getByRole("button", { name: /: (Rank |Unranked)/ }).count()) !== 5 || !(await steps.getByText("And 15 more; Maximize shows every one.").isVisible())) fail(`${name} viz: the compact leaderboard didn't show its first 5 rows and say how many more`);
   const maximize = steps.getByRole("button", { name: "Maximize" });
   await maximize.focus();
   await page.keyboard.press("Enter");
@@ -1210,7 +1246,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   const opened = await dialog.waitFor({ timeout: 2000 }).then(() => true, () => false);
   if (!opened) fail(`${name} viz: Maximize didn't open the dialog`);
   else {
-    if ((await dialog.getByRole("button", { name: /^Rank / }).count()) !== 20) fail(`${name} viz: the dialog doesn't draw every row`);
+    if ((await dialog.getByRole("button", { name: /: (Rank |Unranked)/ }).count()) !== 20) fail(`${name} viz: the dialog doesn't draw every row`);
     await page.waitForFunction(() => document.activeElement?.closest("[role=dialog]"), null, { timeout: 2000 }).catch(() => fail(`${name} viz: the dialog didn't take the focus`));
     await page.keyboard.press("Escape");
     const closed = await dialog.waitFor({ state: "hidden", timeout: 2000 }).then(() => true, () => false);

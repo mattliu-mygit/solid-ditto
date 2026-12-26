@@ -135,6 +135,14 @@ export const rankText = (rank: number | null, range?: [number, number]) => (rang
 
 const TONE_WORDS: Record<Tone, string> = { good: "better", bad: "worse", warn: "check", neutral: "" };
 
+/**
+ * A mark's visible text, its parts as drawn and joined by spaces, which its name starts with, so
+ * that a person who says what they see, as with voice control, names the mark (WCAG 2.5.3, axe's
+ * "label-content-name-mismatch"). The mark's DOM has a space between the same parts.
+ */
+export const shownText = (parts: readonly (string | number | null | undefined | false)[]) =>
+  parts.filter((part): part is string | number => part !== null && part !== undefined && part !== false && String(part).trim() !== "").join(" ");
+
 /** The word written beside a mark: its own words, else its tone's default. */
 export const toneWord = (tone?: Tone, words?: string) => words ?? (tone ? TONE_WORDS[tone] : "");
 

@@ -207,7 +207,7 @@ export function Heatmap(props: { view: HeatmapView; ctx: ViewContext }) {
                     class="dt-heat-row"
                     data-cell={`${row()}:0`}
                     tabindex={isActive(row(), 0) ? 0 : -1}
-                    aria-label={`${label}: all values`}
+                    aria-label={`${numbered() ? `${row() + 1} ` : ""}${label}: all values`}
                     aria-pressed={picked()?.row === row() && picked()?.column === null ? "true" : "false"}
                     onClick={() => pick(row(), null)}
                   >

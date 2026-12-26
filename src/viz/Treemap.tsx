@@ -194,7 +194,10 @@ export function Treemap(props: TreemapProps) {
     document.getElementById(domId(next.tile.id))?.focus();
   };
 
-  const name = (tile: TreemapTile) => [tile.label, format(tile.value), tile.detail, tile.busy].filter(Boolean).join(", ");
+  /** The meta line a tile draws under its label: its size, then what it is doing or else its detail. */
+  const meta = (tile: TreemapTile) => [format(tile.value), tile.busy ?? tile.detail].filter(Boolean).join(" · ");
+  /** A tile's name starts with its label and meta line as drawn, then the detail the meta line leaves out. */
+  const name = (tile: TreemapTile) => [`${tile.label} ${meta(tile)}`, tile.busy ? tile.detail : undefined].filter(Boolean).join(", ");
   const percent = (r: Rect, of: Rect) => ({
     left: `${(r.x / of.w) * 100}%`,
     top: `${(r.y / of.h) * 100}%`,
@@ -232,8 +235,9 @@ export function Treemap(props: TreemapProps) {
           </span>
         </Show>
         <Show when={full()}>
+          {" "}
           <span class="dt-tile-meta" aria-hidden="true">
-            {[format(tile().value), tile().busy ?? tile().detail].filter(Boolean).join(" · ")}
+            {meta(tile())}
           </span>
         </Show>
       </button>
@@ -251,7 +255,8 @@ export function Treemap(props: TreemapProps) {
               {(children) => (
                 <div class="dt-treemap-group" role="group" aria-label={`${node().tile.label}, ${format(node().tile.value)}`} style={percent(node().rect, mapRect())}>
                   <Show when={node().header}>
-                    <span class="dt-treemap-group-label" aria-hidden="true">
+                    {/* Cut to the group's width; the tooltip has it whole, and the group's name says it. */}
+                    <span class="dt-treemap-group-label" aria-hidden="true" title={`${node().tile.label} · ${format(node().tile.value)}`}>
                       {node().tile.label} · {format(node().tile.value)}
                     </span>
                   </Show>

@@ -63,7 +63,9 @@ export function ListRow(props: ListRowProps) {
       <span id={`${id}-title`} class="pt-list-row-title" title={props.title}>
         {props.title}
       </span>
+      {/* Spaces between the parts, which the layout drops, keep their words apart in the row's text, as in its name. */}
       <Show when={props.count !== undefined || props.trailing}>
+        {" "}
         <span class="pt-list-row-end">
           <Show when={props.count !== undefined}>
             <span id={`${id}-count`} class="pt-list-row-count">
@@ -74,6 +76,7 @@ export function ListRow(props: ListRowProps) {
         </span>
       </Show>
       <Show when={props.meta}>
+        {" "}
         <span class="pt-list-row-meta">
           <Show when={props.status}>{(status) => <StatusDot status={status()} />}</Show>
           <span id={`${id}-meta`} class="pt-list-row-meta-text" title={props.meta}>

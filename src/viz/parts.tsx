@@ -1,6 +1,6 @@
 // SVG and list pieces the line charts (ladder, series) and scatter share.
 import { For, Show } from "solid-js";
-import { formatNumber, seriesColor, shapeOf, shapePath } from "./common";
+import { formatNumber, seriesColor, shapeOf, shapePath, shownText, toneWord } from "./common";
 import { firstRows, MoreInLarger, ToneWord, type ViewContext } from "./Frame";
 import type { Tone } from "./spec";
 
@@ -44,8 +44,23 @@ export interface LegendItem {
   value?: string;
   tone?: Tone;
   words?: string;
-  /** The button's whole accessible name. */
+  /** The button's whole meaning, for its accessible name; one that doesn't start with the item's visible text gets it in front. */
   aria: string;
+}
+
+/** Lower case, with no stops or commas and single spaces, to compare a name with a mark's visible text. */
+const plain = (text: string) => text.toLowerCase().replace(/[.,:;!?]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * A legend item's name: its `aria` when that starts with the item's visible text, else the visible
+ * text, then the rest of `aria` past its own "1. label" at the start.
+ */
+function legendName(item: LegendItem) {
+  const shown = shownText([item.index + 1, item.label, item.value, toneWord(item.tone, item.words)]);
+  if (plain(item.aria).startsWith(plain(shown))) return item.aria;
+  const own = `${item.index + 1}. ${item.label}`;
+  const rest = item.aria.startsWith(own) ? item.aria.slice(own.length).replace(/^[:,;.]?\s*/, "") : item.aria;
+  return rest ? `${shown}: ${rest}` : shown;
 }
 
 /**
@@ -61,13 +76,15 @@ export function Legend(props: { label: string; items: LegendItem[]; picked: stri
       <For each={shown()}>
         {(item) => (
           <li>
-            <button type="button" class="dt-legend-item" aria-pressed={props.picked === item.id ? "true" : "false"} aria-label={item.aria} onClick={() => props.onPick(props.picked === item.id ? null : item.id)}>
+            <button type="button" class="dt-legend-item" aria-pressed={props.picked === item.id ? "true" : "false"} aria-label={legendName(item)} onClick={() => props.onPick(props.picked === item.id ? null : item.id)}>
               <Swatch index={item.index} />
-              <span class="dt-legend-number">{item.index + 1}</span>
+              <span class="dt-legend-number">{item.index + 1}</span>{" "}
               <span class="dt-label">{item.label}</span>
               <Show when={item.value}>
+                {" "}
                 <span class="dt-value">{item.value}</span>
               </Show>
+              {" "}
               <ToneWord tone={item.tone} words={item.words} />
             </button>
           </li>

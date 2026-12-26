@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { formatNumber, place, scaleAxis, seriesColor, toneWord } from "./common";
+import { formatNumber, place, scaleAxis, seriesColor, shownText, toneWord } from "./common";
 import { firstRows, Frame, MoreInLarger, PickButton, tickCount, ToneWord, type TableModel, type ViewContext } from "./Frame";
 import type { DistMode, DistRow, DistView } from "./spec";
 
@@ -232,6 +232,8 @@ export function Dist(props: { view: DistView; ctx: ViewContext }) {
         }),
       ),
   );
+  /** The counts written on a counts-mode track, in order, which the row's name starts with after its label. */
+  const countWords = (row: DistRow) => drawings().get(row)!.segments.filter((c) => c.share >= 0.08).map((c) => `${formatNumber(c.level, decimals())}: ${c.count}`);
   const Track = (row: DistRow) => {
     const d = () => drawings().get(row)!;
     return (
@@ -242,6 +244,7 @@ export function Dist(props: { view: DistView; ctx: ViewContext }) {
             <>
               <rect class="dt-count-segment" x={pct(c.from)} width={pct(c.share)} y="2" height={d().height - 4} style={{ fill: `color-mix(in srgb, var(--s-chart-heat) ${c.heat}%, var(--s-background))` }} />
               <Show when={c.share >= 0.08}>
+                {" "}
                 <text class="dt-count-text" x={pct(c.from + c.share / 2)} y={d().height / 2 + 4} text-anchor="middle">
                   {formatNumber(c.level, decimals())}: {c.count}
                 </text>
@@ -360,9 +363,9 @@ export function Dist(props: { view: DistView; ctx: ViewContext }) {
                 <For each={facet.rows}>
                   {(row) => (
                     <li>
-                      <button type="button" class="dt-distgrid dt-row" aria-pressed={on(row) ? "true" : "false"} aria-label={`${row.label}: ${words(row)}`} onClick={() => toggle(row)}>
-                        <span class="dt-label">{row.label}</span>
-                        {Track(row)}
+                      <button type="button" class="dt-distgrid dt-row" aria-pressed={on(row) ? "true" : "false"} aria-label={`${shownText([row.label, ...countWords(row), summaryText(row), toneWord(row.tone, row.words)])}: ${words(row)}`} onClick={() => toggle(row)}>
+                        <span class="dt-label">{row.label}</span>{" "}
+                        {Track(row)}{" "}
                         <span class="dt-value">
                           {summaryText(row)} <ToneWord tone={row.tone} words={row.words} />
                         </span>

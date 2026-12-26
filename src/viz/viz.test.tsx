@@ -15,6 +15,11 @@ const click = (element: Element) => {
   flush();
 };
 
+/** A ranking row's button: its name, which starts with the row's visible text, has its place after the colon. */
+const ROW = /: (Rank |Unranked)/;
+/** A ranking row's rank and label as drawn. */
+const rowStart = (row: HTMLElement) => `${row.querySelector(".dt-rank")!.textContent} ${row.querySelector(".dt-label")!.textContent}`;
+
 describe("ViewFigure", () => {
   it.each([ranking, intervals, ladder, heatmap, series, scatter, table, judges, agreement, strips, counts, latency, frontier, bump, order, outcomes, agreementCounts, items] as View[])("draws $kind with its title, summary, and labeled marks", async (view) => {
     render(() => <ViewFigure view={view} />);
@@ -30,11 +35,11 @@ describe("ViewFigure", () => {
     const onPick = vi.fn();
     // Given worst first, drawn best first.
     render(() => <ViewFigure mode="full" view={{ ...ranking, data: { rows: [...ranking.data.rows].reverse() } }} onPick={onPick} pickLabel="Open the step" />);
-    const rows = within(figure(ranking.title)).getAllByRole("button", { name: /^Rank / });
+    const rows = within(figure(ranking.title)).getAllByRole("button", { name: ROW });
     expect(rows).toHaveLength(20);
-    expect(rows[0]).toHaveAccessibleName("Rank 1. swe-2-medium: 0.91 rung pairs in order, range 0.87 to 0.95, n 45, 3 wrong");
-    expect(rows.slice(1, 4).map((row) => row.getAttribute("aria-label")!.split(":")[0])).toEqual(["Rank 2. swe-2-high", "Rank 2. gpt-5.6-sol", "Rank 4. gpt-5.6-sol-high"]);
-    expect(rows[18]).toHaveAccessibleName(/^Rank 19\. claude-opus-4-8-medium.*7 ties$/);
+    expect(rows[0]).toHaveAccessibleName("1 swe-2-medium 0.91 3 wrong: Rank 1, 0.91 rung pairs in order, range 0.87 to 0.95, n 45, 3 wrong");
+    expect(rows.slice(1, 4).map(rowStart)).toEqual(["2 swe-2-high", "2 gpt-5.6-sol", "4 gpt-5.6-sol-high"]);
+    expect(rows[18]).toHaveAccessibleName(/^19 claude-opus-4-8-medium .*: Rank 19, .*7 ties$/);
     expect(screen.getByText("Click a row, or focus it and press Enter, for its values.")).toBeInTheDocument();
     click(rows[0]);
     expect(rows[0]).toHaveAttribute("aria-pressed", "true");
@@ -49,9 +54,9 @@ describe("ViewFigure", () => {
     render(() => <ViewFigure view={view} mode={mode} />);
     const value = figure("Counts").querySelector(".dt-value")!;
     expect(value).toHaveTextContent(/^4 of 6$/);
-    expect(within(figure("Counts")).getAllByRole("button", { name: /^Rank / })[0]).toHaveAccessibleName(/0\.67 pairs right \(4 of 6\)/);
+    expect(within(figure("Counts")).getAllByRole("button", { name: ROW })[0]).toHaveAccessibleName(/0\.67 pairs right \(4 of 6\)/);
     expect(figure("Counts").querySelector(".dt-details")).not.toHaveAttribute("data-picked");
-    click(within(figure("Counts")).getAllByRole("button", { name: /^Rank / })[0]);
+    click(within(figure("Counts")).getAllByRole("button", { name: ROW })[0]);
     expect(figure("Counts").querySelector(".dt-details")).toHaveAttribute("data-picked");
   });
 
@@ -70,7 +75,7 @@ describe("ViewFigure", () => {
     expect(within(tableForm).getByRole("rowheader", { name: /offtopic/ }).closest("tr")).toHaveTextContent("offtopic-0.52 within noise-1.050.01");
     click(within(box).getByRole("button", { name: "Show as chart" }));
     expect(within(box).queryByRole("table")).toBeNull();
-    expect(within(box).getByRole("button", { name: /^1\. verbatim: 2\.8/ })).toBeInTheDocument();
+    expect(within(box).getByRole("button", { name: /^1 verbatim 2\.80 / })).toBeInTheDocument();
   });
 
   it("shows a table's first rows, then all of them, never cutting silently", () => {
@@ -107,10 +112,10 @@ describe("ViewFigure", () => {
     render(() => <ViewFigure mode="full" view={ladder} />);
     const box = figure(ladder.title);
     expect(within(box).getByText("Known order: 1 verbatim = 1 paraphrase · 3 partial · 4 plausible · 5 offtopic")).toBeInTheDocument();
-    const qwen = within(box).getByRole("button", { name: /^17\. qwen-4-coder/ });
+    const qwen = within(box).getByRole("button", { name: /^17 qwen-4-coder / });
     expect(qwen).toHaveAccessibleName(/out of order: plausible above partial$/);
     expect(within(qwen).getByText("out of order")).toHaveAttribute("data-tone", "warn");
-    click(within(box).getByRole("button", { name: /^20\. claude-opus-4-8-medium/ }));
+    click(within(box).getByRole("button", { name: /^20 claude-opus-4-8-medium / }));
     expect(within(box).getByRole("table", { name: "claude-opus-4-8-medium: values per item" })).toBeInTheDocument();
   });
 
@@ -118,9 +123,9 @@ describe("ViewFigure", () => {
     const errors = (better: "higher" | "lower") =>
       ({ ...ladder, title: `Error, ${better} better`, metric: { label: "error", better }, data: { order: ["exact", "close", "far"], members: [{ id: "m", label: "judge", values: { exact: 0.1, close: 0.3, far: 0.9 } }] } }) as View;
     render(() => <ViewFigure mode="full" view={errors("lower")} />);
-    expect(within(figure("Error, lower better")).getByRole("button", { name: /^1\. judge/ })).toHaveAccessibleName(/in order$/);
+    expect(within(figure("Error, lower better")).getByRole("button", { name: /^1\.? judge[ :]/ })).toHaveAccessibleName(/in order$/);
     render(() => <ViewFigure mode="full" view={errors("higher")} />);
-    expect(within(figure("Error, higher better")).getByRole("button", { name: /^1\. judge/ })).toHaveAccessibleName(/out of order: close above exact, far above exact, far above close$/);
+    expect(within(figure("Error, higher better")).getByRole("button", { name: /^1\.? judge[ :]/ })).toHaveAccessibleName(/out of order: close above exact, far above exact, far above close$/);
   });
 
   it("makes each series point a button with its values, and the legend picks a line", () => {
@@ -130,7 +135,7 @@ describe("ViewFigure", () => {
     fireEvent.keyDown(point, { key: "Enter" });
     flush();
     expect(box.querySelector(".dt-details")).toHaveTextContent("1. top judge, hill climb 3: 0.86, best so far 0.87.");
-    click(within(box).getByRole("button", { name: /^2\. median judge: 6 points/ }));
+    click(within(box).getByRole("button", { name: /^2 median judge last 0\.84: 6 points/ }));
     expect(box.querySelector(".dt-details")).toHaveTextContent("2. median judge: 6 points, hill climb 1 to 6; last 0.84, best 0.85.");
   });
 
@@ -236,7 +241,7 @@ describe("ViewFigure", () => {
 });
 
 describe("ViewFigure with metrics, facets, and the new kinds", () => {
-  const rowNames = (box: HTMLElement) => within(box).getAllByRole("button", { name: /^Rank / }).map((row) => row.getAttribute("aria-label")!.split(":")[0]);
+  const rowNames = (box: HTMLElement) => within(box).getAllByRole("button", { name: ROW }).map(rowStart);
   const pickMetric = (box: HTMLElement, id: string) => {
     const select = within(box).getByRole("combobox", { name: "Metric" }) as HTMLSelectElement;
     select.value = id;
@@ -247,10 +252,10 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
   it("re-ranks by the picked metric, with the app's rank ranges, the metric's own summary, and the table in step", () => {
     render(() => <ViewFigure mode="full" view={judges} />);
     const box = figure(judges.title);
-    expect(rowNames(box)[0]).toMatch(/^Rank 1–\d+\. swe-2-medium$/);
-    expect(within(box).getAllByRole("button", { name: /^Rank / })[0]).toHaveAccessibleName(/0\.91 Rung pairs ordered right \(41\/45\), range 0\.89 to 0\.93, 3 wrong$/);
+    expect(rowNames(box)[0]).toMatch(/^1–\d+ swe-2-medium$/);
+    expect(within(box).getAllByRole("button", { name: ROW })[0]).toHaveAccessibleName(/0\.91 Rung pairs ordered right \(41\/45\), range 0\.89 to 0\.93, 3 wrong$/);
     pickMetric(box, "separation");
-    expect(rowNames(box)[0]).toMatch(/^Rank 1–\d+\. claude-opus-4-8-medium$/);
+    expect(rowNames(box)[0]).toMatch(/^1–\d+ claude-opus-4-8-medium$/);
     expect(rowNames(box).at(-1)).toMatch(/qwen-4-coder$/);
     expect(box).toHaveTextContent(judges.metrics![1] && (judges.metrics![1] as { summary: string }).summary);
     expect(box).toHaveTextContent("How clearly it separates rungs (points), higher is better, ranges: 95% from resampling the 5 items");
@@ -268,7 +273,7 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
     click(order);
     expect(order).toHaveTextContent("Worst first");
     expect(rowNames(box)[0]).toMatch(/claude-opus-4-8-medium$/);
-    expect(rowNames(box).at(-1)).toMatch(/^Rank 1–\d+\. swe-2-medium$/);
+    expect(rowNames(box).at(-1)).toMatch(/^1–\d+ swe-2-medium$/);
   });
 
   it("takes the metric, the order, and the highlight from the app, and reports the reader's changes", () => {
@@ -277,10 +282,10 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
     render(() => <ViewFigure mode="full" view={judges} metric="separation" order="worst_first" highlight={["j_swe2"]} onMetricChange={onMetricChange} onHighlightChange={onHighlightChange} />);
     const box = figure(judges.title);
     expect(rowNames(box)[0]).toMatch(/qwen-4-coder$/);
-    expect(within(box).getByRole("button", { name: /^Rank .*swe-2-medium/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(box).getByRole("button", { name: /^\S+ swe-2-medium / })).toHaveAttribute("aria-pressed", "true");
     pickMetric(box, "pairs");
     expect(onMetricChange).toHaveBeenCalledWith("pairs");
-    click(within(box).getByRole("button", { name: /^Rank .*gpt-5\.6-sol:/ }));
+    click(within(box).getByRole("button", { name: /^\S+ gpt-5\.6-sol / }));
     expect(onHighlightChange).toHaveBeenCalledWith(["j_gpt56"]);
   });
 
@@ -288,24 +293,24 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
     render(() => <ViewFigure mode="full" view={strips} />);
     const box = figure(strips.title);
     expect(within(box).getByText("judge: swe-2-medium")).toBeInTheDocument();
-    const partials = within(box).getAllByRole("button", { name: /^partial: / });
+    const partials = within(box).getAllByRole("button", { name: /^partial / });
     expect(partials).toHaveLength(4);
     click(partials[0]);
     expect(partials.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "true", "true", "true"]);
-    expect(partials[3]).toHaveAccessibleName("partial: 5 values; 3, 2, 3, 3, 2; median 3; judge swe-2-medium");
+    expect(partials[3]).toHaveAccessibleName("partial median 3, n 5: 5 values; 3, 2, 3, 3, 2; median 3; judge swe-2-medium");
   });
 
   it("drives an experiment's children with one picker and one highlight", () => {
     render(() => <ViewFigure view={experiment} mode="full" />);
     const full = screen.getByRole("article", { name: experiment.title });
     expect(within(full).getAllByRole("combobox", { name: "Metric" })).toHaveLength(1);
-    click(within(within(full).getByRole("figure", { name: "Leaderboard" })).getByRole("button", { name: /^Rank .*swe-2-medium/ }));
+    click(within(within(full).getByRole("figure", { name: "Leaderboard" })).getByRole("button", { name: /^\S+ swe-2-medium / }));
     const ladderBox = within(full).getByRole("figure", { name: ladder.title });
-    expect(within(ladderBox).getByRole("button", { name: /^1\. swe-2-medium/ })).toHaveAttribute("aria-pressed", "true");
-    expect(within(within(full).getByRole("figure", { name: bump.title })).getByRole("button", { name: /^1\. swe-2-medium/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(ladderBox).getByRole("button", { name: /^1\.? swe-2-medium[ :]/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(within(full).getByRole("figure", { name: bump.title })).getByRole("button", { name: /^1\.? swe-2-medium[ :]/ })).toHaveAttribute("aria-pressed", "true");
     pickMetric(full, "separation");
     const legend = within(within(ladderBox).getByRole("list", { name: "Members" })).getAllByRole("button");
-    expect(legend[0]).toHaveAccessibleName(/^20\. claude-opus-4-8-medium: rank 1–\d+ by How clearly it separates rungs/);
+    expect(legend[0]).toHaveAccessibleName(/^20 claude-opus-4-8-medium 2\.2 clearly apart: rank 1–\d+ by How clearly it separates rungs/);
   });
 
   it("draws an agreement matrix's lower triangle, moves within it, and writes a cell's extra values", () => {
@@ -372,7 +377,7 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
     const box = figure(ranking.title);
     expect(box.querySelector(".dt-extra-head")).toHaveTextContent("seconds per item");
     expect([...box.querySelectorAll(".dt-extra")].map((cell) => cell.textContent)).toEqual(["3.2", "6.7"]);
-    expect(within(box).getAllByRole("button", { name: /^Rank / })[0]).toHaveAccessibleName(/, seconds per item 3\.2$/);
+    expect(within(box).getAllByRole("button", { name: ROW })[0]).toHaveAccessibleName(/, seconds per item 3\.2$/);
   });
 
   it("gives a column of extra words a header and the whole name", () => {
@@ -413,7 +418,7 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
     render(() => <ViewFigure mode="full" view={grouped} />);
     const box = figure(strips.title);
     expect(within(box).getByRole("list", { name: "rung" })).toHaveTextContent("rung:toplow");
-    expect(within(box).getByRole("button", { name: /^A: 3 values \(1 not measured\); top 5, 5; low 2; median 5$/ })).toBeInTheDocument();
+    expect(within(box).getByRole("button", { name: /^A median 5, n 3: 3 values \(1 not measured\); top 5, 5; low 2; median 5$/ })).toBeInTheDocument();
     const dots = [...box.querySelectorAll<SVGCircleElement>(".dt-dist-dot")];
     expect(dots.map((dot) => dot.getAttribute("cx"))).toEqual(["-2", "2", "0"]);
     expect(box.querySelectorAll(".dt-count-segment")).toHaveLength(0);
@@ -465,7 +470,7 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
   it("ranks bump rows per column and says how many lines each crosses", () => {
     render(() => <ViewFigure mode="full" view={bump} />);
     const box = figure(bump.title);
-    expect(within(box).getByRole("button", { name: /^1\. swe-2-medium/ })).toHaveAccessibleName(/^1\. swe-2-medium: Rung pairs ordered right rank 1 \(0\.91\), How clearly it separates rungs rank 16 \(0\.4\); crosses \d+ lines$/);
+    expect(within(box).getByRole("button", { name: /^1\.? swe-2-medium[ :]/ })).toHaveAccessibleName(/^1\. swe-2-medium: Rung pairs ordered right rank 1 \(0\.91\), How clearly it separates rungs rank 16 \(0\.4\); crosses \d+ lines$/);
   });
 });
 
@@ -483,14 +488,14 @@ describe("ViewFigure: one answer per question", () => {
     render(() => <ViewFigure view={order} mode="full" />);
     const marks = [...figure(order.title).querySelectorAll<SVGPathElement>(".dt-marker path")].map((path) => path.getAttribute("fill"));
     expect(marks).toEqual(["var(--s-chart-positive)", "var(--s-chart-neutral)", "var(--s-chart-neutral)", "var(--s-chart-neutral)"]);
-    expect(within(figure(order.title)).getAllByRole("button", { name: /^Rank / })[0]).toHaveAccessibleName(/first, within noise$/);
+    expect(within(figure(order.title)).getAllByRole("button", { name: ROW })[0]).toHaveAccessibleName(/first, within noise$/);
   });
 
   it("draws each outcome row as a bar with its counts in words, and writes a picked row", () => {
     render(() => <ViewFigure view={outcomes} mode="full" />);
     const rows = within(figure(outcomes.title)).getAllByRole("button", { name: /pairs/ });
     expect(rows).toHaveLength(4);
-    expect(rows[0]).toHaveAccessibleName("claude-sonnet-5-medium: 297 right order, 54 tied, 9 wrong order, of 360 pairs; the most wrong order");
+    expect(rows[0]).toHaveAccessibleName("claude-sonnet-5-medium 297 right order · 54 tied · 9 wrong order · of 360 pairs · the most wrong order");
     expect(rows[0]).toHaveTextContent("297 right order · 54 tied · 9 wrong order · of 360 pairs · the most wrong order");
     const parts = [...rows[0].querySelectorAll<HTMLElement>(".dt-outcome-part")];
     expect(parts.map((part) => [part.dataset.look, part.style.inlineSize])).toEqual([
@@ -522,7 +527,7 @@ describe("ViewFigure: one answer per question", () => {
     render(() => <ViewFigure view={agreementCounts} mode="full" />);
     const box = figure(agreementCounts.title);
     expect(within(box).getAllByRole("columnheader").slice(1).map((head) => head.textContent)).toEqual(["1", "2", "3"]);
-    expect(within(box).getByRole("button", { name: "claude-fable-5-2-medium: all values" })).toHaveTextContent("2 claude-fable-5-2-medium");
+    expect(within(box).getByRole("button", { name: "2 claude-fable-5-2-medium: all values" })).toHaveTextContent("2 claude-fable-5-2-medium");
     const cell = within(box).getByRole("button", { name: /^claude-fable-5-2-high × claude-fable-5-2-medium/ });
     expect(cell).toHaveTextContent("196");
     expect(cell).toHaveAccessibleName("claude-fable-5-2-high × claude-fable-5-2-medium: 0.98 share within 0.5 (196)");
@@ -601,21 +606,21 @@ describe("ViewFigure compact", () => {
   it("shows the first 5 rows, says how many more, and leaves the secondary captions to the larger view", async () => {
     render(() => <ViewFigure view={ranking} />);
     const box = figure(ranking.title);
-    expect(within(box).getAllByRole("button", { name: /^Rank / })).toHaveLength(5);
+    expect(within(box).getAllByRole("button", { name: ROW })).toHaveLength(5);
     expect(box).toHaveTextContent("And 15 more; Maximize shows every one.");
     expect(box.querySelector(".dt-metric")).toBeNull();
     expect(box.querySelector(".dt-note")).toBeNull();
     // Maximize opens the dialog, which draws every row and the note.
     click(within(box).getByRole("button", { name: "Maximize" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getAllByRole("button", { name: /^Rank / })).toHaveLength(20);
+    expect(within(dialog).getAllByRole("button", { name: ROW })).toHaveLength(20);
     expect(dialog.querySelector(".dt-note")).toHaveTextContent(ranking.note!);
   });
 
   it("keeps a highlighted row past the first 5", () => {
     const last = ranking.data.rows.find((row) => row.label === "claude-opus-4-8-medium")!;
     render(() => <ViewFigure view={ranking} highlight={[last.id]} />);
-    const rows = within(figure(ranking.title)).getAllByRole("button", { name: /^Rank / });
+    const rows = within(figure(ranking.title)).getAllByRole("button", { name: ROW });
     expect(rows).toHaveLength(6);
     expect(rows[5]).toHaveAttribute("aria-pressed", "true");
     expect(figure(ranking.title)).toHaveTextContent("And 14 more");
@@ -676,10 +681,10 @@ describe("ViewFigure compact", () => {
       flush();
       const box = figure(ranking.title);
       expect(box).toHaveAttribute("data-mode", "compact");
-      expect(within(box).getAllByRole("button", { name: /^Rank / })).toHaveLength(5);
+      expect(within(box).getAllByRole("button", { name: ROW })).toHaveLength(5);
       // The dialog Maximize opens draws full however narrow it is.
       click(within(box).getByRole("button", { name: "Maximize" }));
-      expect(within(await screen.findByRole("dialog")).getAllByRole("button", { name: /^Rank / })).toHaveLength(20);
+      expect(within(await screen.findByRole("dialog")).getAllByRole("button", { name: ROW })).toHaveLength(20);
     } finally {
       globalThis.ResizeObserver = original;
       Object.defineProperty(Element.prototype, "clientWidth", width);

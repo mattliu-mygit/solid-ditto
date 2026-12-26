@@ -56,16 +56,16 @@ describe("Treemap", () => {
     const tiles = within(map).getAllByRole("button");
     // Largest first, so Tab and a screen reader meet them in that order.
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-      "widgets/target, 150 GiB, Can be deleted",
-      "Pictures, 90 GiB",
-      ".cache/uv, 20 GiB, Can be deleted",
-      ".codex/sessions, 6 GiB, Check first",
-      ".npm/_logs, 0.2 GiB",
+      "widgets/target 150 GiB · Can be deleted",
+      "Pictures 90 GiB",
+      ".cache/uv 20 GiB · Can be deleted",
+      ".codex/sessions 6 GiB · Check first",
+      ".npm/_logs 0.2 GiB",
     ]);
     expect(tiles[0]).toHaveAttribute("data-tone", "danger");
     expect(tiles[1]).toHaveAttribute("data-tone", "neutral");
     expect(tiles[3]).toHaveAttribute("data-tone", "warning");
-    expect(tiles[0]).toHaveTextContent("widgets/target150 GiB · Can be deleted");
+    expect(tiles[0]).toHaveTextContent("widgets/target 150 GiB · Can be deleted");
     // A label cut short reads in full in the tooltip.
     expect(tiles.map((tile) => tile.getAttribute("title"))).toEqual(tiles.map((tile) => tile.getAttribute("aria-label")));
     // 0.2 of 266.2 of 600 × 210 pixels is about 95 square pixels: too small for any words.
@@ -107,13 +107,13 @@ describe("Treemap", () => {
   it("stripes a busy tile with its words, keeping its element and the focus as the words change", () => {
     const [percent, setPercent] = createSignal(41);
     render(() => <Treemap label="Disk map" tiles={TILES.map((t) => (t.id === "target" ? { ...t, busy: `Cleaning ${percent()}%` } : t))} format={gib} />);
-    const busy = screen.getByRole("button", { name: "widgets/target, 150 GiB, Can be deleted, Cleaning 41%" });
+    const busy = screen.getByRole("button", { name: "widgets/target 150 GiB · Cleaning 41%, Can be deleted" });
     expect(busy).toHaveAttribute("data-busy");
     expect(busy).toHaveTextContent("150 GiB · Cleaning 41%");
     busy.focus();
     setPercent(42);
     flush();
-    expect(busy).toHaveAttribute("aria-label", "widgets/target, 150 GiB, Can be deleted, Cleaning 42%");
+    expect(busy).toHaveAttribute("aria-label", "widgets/target 150 GiB · Cleaning 42%, Can be deleted");
     expect(document.activeElement).toBe(busy);
     expect(screen.getByRole("button", { name: /^Pictures/ })).not.toHaveAttribute("data-busy");
   });
@@ -133,11 +133,13 @@ describe("Treemap", () => {
     ));
     const group = screen.getByRole("group", { name: "repos, 200 GiB" });
     expect(group).toHaveTextContent("repos · 200 GiB");
+    // The group's label is cut to its width; the tooltip has it whole.
+    expect(group.querySelector(".dt-treemap-group-label")).toHaveAttribute("title", "repos · 200 GiB");
     const [a, b] = within(group).getAllByRole("button");
-    expect(a).toHaveAccessibleName("a/target, 150 GiB");
-    expect(b).toHaveAccessibleName("b/node_modules, 30 GiB");
+    expect(a).toHaveAccessibleName("a/target 150 GiB");
+    expect(b).toHaveAccessibleName("b/node_modules 30 GiB");
     // The group isn't a tile; its children are, after it in Tab order the cache tile.
-    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["a/target, 150 GiB", "b/node_modules, 30 GiB", ".cache, 50 GiB"]);
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["a/target 150 GiB", "b/node_modules 30 GiB", ".cache 50 GiB"]);
     // 180 of the group's 200 is drawn; its children's areas are 150 and 30 of its 200.
     const area = (el: HTMLElement) => (parseFloat(el.style.width) * parseFloat(el.style.height)) / 10_000;
     expect(area(a) / area(b)).toBeCloseTo(5, 6);
