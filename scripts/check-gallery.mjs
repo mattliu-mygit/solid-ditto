@@ -900,6 +900,21 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   await search.press("Enter");
   const pickedText = await page.getByText("Palette pick: chat1").waitFor({ timeout: 2000 }).then(() => true, () => false);
   if (!pickedText) fail(`${name} core: Enter in the command palette didn't pick the matching item`);
+  // Esc, or a click outside the palette, gives the focus back to the button that opened it, and it
+  // stays there once the palette's focus trap lets go, rather than falling to the page's body.
+  const opener = page.getByRole("button", { name: /Open command palette/ });
+  for (const how of ["Escape", "a click outside"]) {
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await search.waitFor();
+    await page.waitForTimeout(150);
+    if (how === "Escape") await page.keyboard.press("Escape");
+    else await page.mouse.click(4, 4);
+    await search.waitFor({ state: "hidden" });
+    await page.waitForTimeout(300);
+    const back = await opener.evaluate((button) => document.activeElement === button);
+    if (!back) fail(`${name} core: after ${how} the command palette left the focus on ${await focusedName()}, not the button that opened it`);
+  }
   // SelectableList: Space unchecks a row; Shift+Space two rows down checks all three; a row a filter hides
   // stays selected and is counted as not shown. BulkProgress: Dismiss takes the summary away.
   const rows = page.getByRole("list", { name: "Items to clean" });

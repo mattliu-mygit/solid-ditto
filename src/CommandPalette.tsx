@@ -92,11 +92,17 @@ export function CommandPalette(props: CommandPaletteProps) {
         queueMicrotask(() => input?.focus());
       } else if (wasOpen) {
         const item = chosen;
+        const back = returnFocus;
         chosen = null;
-        returnFocus?.focus();
         returnFocus = null;
-        // The caller's handler reads its own state as it is now, as a click handler would.
-        if (item !== null) untrack(() => props.onSelect(item));
+        // Zag's focus trap lets go of the palette only once its machine has closed, after this
+        // effect; a focus given back before then, the trap pulls into the closing palette, and it
+        // falls to the page's body as the palette hides. So it waits for that.
+        queueMicrotask(() => {
+          back?.focus();
+          // The caller's handler reads its own state as it is now, as a click handler would.
+          if (item !== null) untrack(() => props.onSelect(item));
+        });
       }
     },
   );

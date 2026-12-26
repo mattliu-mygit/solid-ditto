@@ -101,4 +101,14 @@ describe("CommandPalette", () => {
     flush();
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it("gives the focus back to where it was on Escape, and it stays there once the palette's focus trap lets go", async () => {
+    const { onClose } = await renderPalette([{ heading: "Commands", items: [{ id: "a", label: "Show inspector" }] }]);
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveFocus());
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    flush();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole("button", { name: "Search" })).toHaveFocus();
+  });
 });
