@@ -31,6 +31,16 @@ export interface ChatHistoryProps {
   label?: string;
   /** The search box's accessible name and placeholder, such as "Search requests" where a chat is a request. Default "Search chats". */
   searchLabel?: string;
+  /** The list's accessible name. Default "Chats". */
+  listLabel?: string;
+  /** What the list says while a search or a page loads. Default "Loading chats…". */
+  loadingLabel?: string;
+  /** What the list says with no chats. Default "No chats yet.". */
+  emptyLabel?: string;
+  /** What the list says when no chat matches the search. Default "No chats match.". */
+  noMatchLabel?: string;
+  /** A chat's title while it has none. Default "New chat". */
+  untitledLabel?: string;
   class?: string;
 }
 
@@ -75,7 +85,7 @@ export function ChatHistory(props: ChatHistoryProps) {
   const label = () => props.label ?? "Chat history";
   const shown = createMemo(() => {
     const words = query().trim().toLowerCase();
-    const matching = props.onSearch || !words ? props.chats : props.chats.filter((chat) => title(chat).toLowerCase().includes(words));
+    const matching = props.onSearch || !words ? props.chats : props.chats.filter((chat) => title(chat, props.untitledLabel).toLowerCase().includes(words));
     return [...matching].sort((a, b) => b.last_at - a.last_at);
   });
   const optionId = (index: number) => `${listId}-${index}`;
@@ -212,7 +222,7 @@ export function ChatHistory(props: ChatHistoryProps) {
             }}
             onKeyDown={onKeyDown}
           />
-          <ul id={listId} role="listbox" aria-label="Chats" class="sc-history-list">
+          <ul id={listId} role="listbox" aria-label={props.listLabel ?? "Chats"} class="sc-history-list">
             <For each={shown()} keyed={(chat) => chat.id}>
               {(chat, index) => {
                 const running = () => ACTIVE[chat().status];
@@ -230,7 +240,7 @@ export function ChatHistory(props: ChatHistoryProps) {
                   >
                     <span class="sc-history-title">
                       <Show when={running()}>{(on) => <StatusDot status={on().dot} />}</Show>
-                      <span class="sc-history-name">{title(chat())}</span>
+                      <span class="sc-history-name">{title(chat(), props.untitledLabel)}</span>
                       <Show when={chat().id === props.current}>
                         <span class="sc-history-current">Open</span>
                       </Show>
@@ -247,11 +257,11 @@ export function ChatHistory(props: ChatHistoryProps) {
             </For>
           </ul>
           <Show when={shown().length === 0 && !props.loading}>
-            <p class="sc-history-empty">{query().trim() ? "No chats match." : "No chats yet."}</p>
+            <p class="sc-history-empty">{query().trim() ? (props.noMatchLabel ?? "No chats match.") : (props.emptyLabel ?? "No chats yet.")}</p>
           </Show>
           {/* On the page while empty, so the words it gets are announced. */}
           <p role="status" class="sc-history-status">
-            {props.loading ? "Loading chats…" : ""}
+            {props.loading ? (props.loadingLabel ?? "Loading chats…") : ""}
           </p>
           <Show when={props.onMore}>
             {(more) => (
@@ -266,7 +276,7 @@ export function ChatHistory(props: ChatHistoryProps) {
   );
 }
 
-const title = (chat: ChatSummary) => chat.title?.trim() || "New chat";
+const title = (chat: ChatSummary, untitled = "New chat") => chat.title?.trim() || untitled;
 
 export interface NewChatButtonProps extends Omit<IconButtonProps, "label" | "children"> {
   /** Default "New chat". */

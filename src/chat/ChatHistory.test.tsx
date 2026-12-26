@@ -203,6 +203,38 @@ describe("ChatHistory", () => {
     expect(search).toHaveAttribute("placeholder", "Search requests");
   });
 
+  it("takes its other words as props, for a product whose chats are requests", () => {
+    const [loading, setLoading] = createSignal(true);
+    const [chats, setChats] = createSignal<ChatSummary[]>([]);
+    render(() => (
+      <ChatHistory
+        chats={chats()}
+        loading={loading()}
+        onOpen={() => {}}
+        label="Your requests"
+        listLabel="Requests"
+        loadingLabel="Loading requests…"
+        emptyLabel="No requests yet."
+        noMatchLabel="No requests match."
+        untitledLabel="New request"
+      />
+    ));
+    fireEvent.click(screen.getByRole("button", { name: "Your requests" }));
+    flush();
+    expect(screen.getByRole("listbox", { name: "Requests" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading requests…");
+    setLoading(false);
+    flush();
+    expect(screen.getByText("No requests yet.")).toBeInTheDocument();
+    fireEvent.input(screen.getByRole("combobox"), { target: { value: "disk" } });
+    flush();
+    expect(screen.getByText("No requests match.")).toBeInTheDocument();
+    fireEvent.input(screen.getByRole("combobox"), { target: { value: "" } });
+    setChats([summary("r1", null, 3)]);
+    flush();
+    expect(screen.getByRole("option")).toHaveTextContent("New request");
+  });
+
   it("NewChatButton is a plus button named New chat", async () => {
     const onClick = vi.fn();
     render(() => <NewChatButton onClick={onClick} />);

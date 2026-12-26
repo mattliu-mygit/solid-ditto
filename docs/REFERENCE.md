@@ -407,7 +407,9 @@ box: ↑ and ↓ move, Enter opens, Esc or a click outside closes, and each open
 search cleared and the open chat in view. The list opens under the button, or over it when there
 is more room above, no taller than the room on its side. Without `onSearch` it matches titles itself; with it, it draws the `chats` you pass
 for the query. `searchLabel` names the search box and is its placeholder (default "Search chats"),
-such as "Search requests" beside `label` "Your requests". Pass `onMore` only while older chats remain. `ChatSummary` is eevee-chat's, one of
+such as "Search requests" beside `label` "Your requests"; `listLabel` ("Chats"), `loadingLabel`
+("Loading chats…"), `emptyLabel` ("No chats yet."), `noMatchLabel` ("No chats match."), and
+`untitledLabel` ("New chat") give its other words. Pass `onMore` only while older chats remain. `ChatSummary` is eevee-chat's, one of
 `ChatList`'s `chats`, and `ChatList.next` says whether to pass `onMore`. `NewChatButton` is the plus button beside it.
 Both popups are fixed to the window, so a pane that scrolls or clips doesn't cut them, and sit
 beside their button in the DOM, so they keep the theme around it.
