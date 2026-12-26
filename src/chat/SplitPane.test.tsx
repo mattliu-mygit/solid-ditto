@@ -216,6 +216,8 @@ describe("SplitPane", () => {
       narrowSetup({ narrow: "tabs", mainLabel: "Disk", onPaneOpenChange, onNarrowChange });
       expect(screen.queryByRole("tab")).toBeNull();
       resizeTo(500);
+      // Narrowing with the focus outside the split leaves it there.
+      expect(document.activeElement).toBe(document.body);
       expect(onNarrowChange).toHaveBeenLastCalledWith(true);
       const [page, chat] = screen.getAllByRole("tab");
       expect(page).toHaveTextContent("Disk");

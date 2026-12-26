@@ -1620,7 +1620,7 @@
   grid-area: 1 / 1;
 }
 
-.sc-split[data-narrow="cover"] > .sc-split-pane {
+.sc-split[data-narrow="cover"] > .sc-split-pane:not([hidden]) {
   z-index: 2;
   display: flex;
   flex-direction: column;

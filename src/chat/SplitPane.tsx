@@ -170,6 +170,8 @@ export function SplitPane(props: SplitPaneProps) {
   let opener: HTMLButtonElement | undefined;
   let mainTab: HTMLButtonElement | undefined;
   let paneTab: HTMLButtonElement | undefined;
+  /** The element in the split that had the focus last, while the focus is in the split. */
+  let lastFocused: Element | null = null;
   /** Where the focus was when the pane opened over the page, to give it back on close. */
   let before: HTMLElement | null = null;
   const setOpen = (next: boolean) => {
@@ -200,9 +202,11 @@ export function SplitPane(props: SplitPaneProps) {
         (controls.find((element) => !element.closest(".sc-split-cover-bar")) ?? controls[0] ?? paneElement)?.focus();
         return;
       }
+      // Only a focus inside the part that hid moves, so a page that loads or narrows with the
+      // focus elsewhere keeps it there.
       const active = document.activeElement;
-      const lost = active === null || active === document.body || !active.isConnected;
       const hiddenPart = !now.paneShown ? paneElement : !now.mainShown ? mainElement : undefined;
+      const lost = (active === null || active === document.body) && !!lastFocused && (!lastFocused.isConnected || !!hiddenPart?.contains(lastFocused));
       if (!lost && !(hiddenPart && active && hiddenPart.contains(active))) return;
       if (now.mode === "cover") {
         const back = before?.isConnected ? before : (opener ?? null);
@@ -332,6 +336,10 @@ export function SplitPane(props: SplitPaneProps) {
       data-stacked={stacked() ? "" : undefined}
       data-dragging={dragging() ? "" : undefined}
       data-narrow={folding() ? mode() : undefined}
+      onFocusIn={(event: FocusEvent) => (lastFocused = event.target as Element)}
+      onFocusOut={(event: FocusEvent) => {
+        if (!root?.contains(event.relatedTarget as Node | null) && event.relatedTarget !== null) lastFocused = null;
+      }}
       data-open={folding() && open() ? "" : undefined}
       style={{ "--sc-split-size": `${shown()}px` }}
     >
