@@ -185,6 +185,8 @@ export class TokenFileDiff<T> extends FileDiff<T> {
     this.queued = true;
     queueMicrotask(() => {
       this.queued = false;
+      // A side that started tokenizing after this was queued hands everything over once it is done.
+      if (this.waiting.size > 0) return;
       // The next highlight of the same file finds its pieces again.
       if (this.source) this.pieces = piecesOf(this.source);
       if (this.tokens) this.onTokens?.({ language: this.tokens.language, new: new Map(this.tokens.new), old: new Map(this.tokens.old) });
