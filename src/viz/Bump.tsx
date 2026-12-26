@@ -166,12 +166,20 @@ export function Bump(props: { view: BumpView; ctx: ViewContext }) {
                 <text class="dt-bump-label" x={x(0) - 10} y={ends().left[index] + 4} text-anchor="end">
                   {showRank() ? `${ranks()[index][0]}. ` : ""}
                   {short(row.label)}
+                  {/* A cut name's tooltip has it whole; the legend gives it to a screen reader. */}
+                  <Show when={short(row.label) !== row.label}>
+                    <title>{row.label}</title>
+                  </Show>
                 </text>
               </Show>
               <Show when={ends().last > 0 && position(index, ends().last) !== null}>
                 <text class="dt-bump-label" x={x(ends().last) + 10} y={ends().right[index] + 4}>
                   {showRank() ? `${ranks()[index][ends().last]}. ` : ""}
                   {short(row.label)}
+                  {/* A cut name's tooltip has it whole; the legend gives it to a screen reader. */}
+                  <Show when={short(row.label) !== row.label}>
+                    <title>{row.label}</title>
+                  </Show>
                 </text>
               </Show>
             </g>

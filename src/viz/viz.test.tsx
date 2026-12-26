@@ -472,6 +472,16 @@ describe("ViewFigure with metrics, facets, and the new kinds", () => {
     const box = figure(bump.title);
     expect(within(box).getByRole("button", { name: /^1\.? swe-2-medium[ :]/ })).toHaveAccessibleName(/^1\. swe-2-medium: Rung pairs ordered right rank 1 \(0\.91\), How clearly it separates rungs rank 16 \(0\.4\); crosses \d+ lines$/);
   });
+
+  it("gives a bump label cut with … its whole name as a tooltip", () => {
+    const long = "a-judge-with-a-much-longer-name-than-fits";
+    render(() => <ViewFigure mode="full" view={{ ...bump, data: { ...bump.data, rows: [{ id: "x", label: long, values: [1, 2] }, ...bump.data.rows.slice(1)] } }} />);
+    const labels = [...figure(bump.title).querySelectorAll(".dt-bump-label")].filter((label) => label.textContent!.includes("…"));
+    expect(labels).toHaveLength(2);
+    for (const label of labels) expect(label.querySelector("title")).toHaveTextContent(long);
+    // A label that fits has none.
+    expect([...figure(bump.title).querySelectorAll(".dt-bump-label title")]).toHaveLength(2);
+  });
 });
 
 describe("ViewFigure: one answer per question", () => {
