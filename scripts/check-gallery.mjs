@@ -404,6 +404,29 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   });
   if (stuck.splitTop > -100 || Math.abs(stuck.paneTop) > 1 || Math.abs(stuck.borderTop) > 1 || Math.abs(stuck.paneHeight - stuck.view) > 1 || Math.abs(stuck.borderHeight - stuck.view) > 1 || stuck.composerBottom > stuck.view + 1)
     fail(`${name}: scrolled, SplitPane's chat and border don't stay at the top of the view, as tall as it, with the composer in view (${JSON.stringify(stuck)})`);
+  // SplitPane's narrow modes at 560 pixels: as tabs, the Chat tab shows the chat in the page's
+  // place and ← goes back to Disk with the focus on its tab; as a covering panel, Chat opens the
+  // chat over the page with the focus in its box, and Esc closes it and gives the focus back.
+  const tabsSplit = light.locator(".sc-split[data-narrow='tabs']");
+  await tabsSplit.getByRole("tab", { name: "Chat" }).click();
+  const tabbed = await tabsSplit.evaluate((split) => ({ pane: split.querySelector(".sc-split-pane").getBoundingClientRect().height, main: split.querySelector(".sc-split-main").getBoundingClientRect().height }));
+  await page.keyboard.press("ArrowLeft");
+  const tabFocus = await page.evaluate(() => document.activeElement?.textContent);
+  const tabbedBack = await tabsSplit.evaluate((split) => split.querySelector(".sc-split-pane").getBoundingClientRect().height);
+  if (!(tabbed.pane > 100 && tabbed.main === 0 && tabFocus === "Disk" && tabbedBack === 0)) fail(`${name}: SplitPane's narrow tabs didn't switch between Disk and Chat with a click and ← (${JSON.stringify({ ...tabbed, tabFocus, tabbedBack })})`);
+  else console.log(`ok ${name}: SplitPane's narrow tabs switch with a click and ←`);
+  const coverSplit = light.locator(".sc-split[data-narrow='cover']");
+  const openChat = coverSplit.getByRole("button", { name: "Chat", exact: true });
+  await openChat.click();
+  const covered = await coverSplit.evaluate((split) => {
+    const [pane, main] = [split.querySelector(".sc-split-pane"), split.querySelector(".sc-split-main")].map((element) => element.getBoundingClientRect());
+    const center = document.elementFromPoint(main.left + main.width / 2, Math.max(main.top, 0) + 40);
+    return { overMain: Math.abs(pane.left - main.left) < 1 && Math.abs(pane.width - main.width) < 1, onTop: !!center?.closest(".sc-split-pane"), focusInPane: split.querySelector(".sc-split-pane").contains(document.activeElement), inert: split.querySelector(".sc-split-main").inert };
+  });
+  await page.keyboard.press("Escape");
+  const closedFocus = await openChat.evaluate((button) => document.activeElement === button);
+  if (!(covered.overMain && covered.onTop && covered.focusInPane && covered.inert && closedFocus)) fail(`${name}: SplitPane's covering pane didn't open over the page with the focus in it, or Esc didn't give the focus back (${JSON.stringify({ ...covered, closedFocus })})`);
+  else console.log(`ok ${name}: SplitPane's covering pane opens over the page and Esc gives the focus back`);
   // The side-panel chat, in each theme: the chips on the left, and the compact picker's model text
   // right beside the send button, fit the composer's row at 320 pixels; the permission chip's menu
   // says what Auto and Ask do and switches between them; the context ring's popover breaks the

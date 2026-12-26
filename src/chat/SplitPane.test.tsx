@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/dom";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SplitPane, type SplitPaneProps } from "./SplitPane";
 import { axeViolations, render } from "../test/render";
@@ -201,5 +201,106 @@ describe("SplitPane", () => {
     resizeTo(500);
     expect(split).toHaveAttribute("data-stacked");
     expect(await axeViolations()).toEqual([]);
+  });
+
+  describe("narrow", () => {
+    const pane = () => document.querySelector<HTMLElement>(".sc-split-pane")!;
+    const main = () => document.querySelector<HTMLElement>(".sc-split-main")!;
+    // Copies `more` with its getters, so a paneOpen getter stays reactive.
+    const narrowSetup = (more: Partial<SplitPaneProps>) =>
+      setup(Object.defineProperties({ paneLabel: "Chat", pane: <label>Message <textarea /></label> } as Partial<SplitPaneProps>, Object.getOwnPropertyDescriptors(more)));
+
+    it("as tabs: below stackBelow, the page and the pane are two tabs, one shown, both kept drawn", async () => {
+      const onPaneOpenChange = vi.fn();
+      const onNarrowChange = vi.fn();
+      narrowSetup({ narrow: "tabs", mainLabel: "Disk", onPaneOpenChange, onNarrowChange });
+      expect(screen.queryByRole("tab")).toBeNull();
+      resizeTo(500);
+      expect(onNarrowChange).toHaveBeenLastCalledWith(true);
+      const [page, chat] = screen.getAllByRole("tab");
+      expect(page).toHaveTextContent("Disk");
+      expect(page).toHaveAttribute("aria-selected", "true");
+      expect(chat).toHaveTextContent("Chat");
+      expect(pane()).toHaveAttribute("hidden");
+      expect(main()).not.toHaveAttribute("hidden");
+      expect(main()).toHaveAttribute("role", "tabpanel");
+      act(fireEvent.click, chat);
+      expect(onPaneOpenChange).toHaveBeenLastCalledWith(true);
+      expect(chat).toHaveAttribute("aria-selected", "true");
+      expect(main()).toHaveAttribute("hidden");
+      expect(pane()).not.toHaveAttribute("hidden");
+      // ← and → move between the two tabs, as WAI-ARIA's tabs do.
+      chat.focus();
+      act(fireEvent.keyDown, chat, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(page);
+      expect(page).toHaveAttribute("aria-selected", "true");
+      expect(await axeViolations()).toEqual([]);
+      resizeTo(1000);
+      expect(onNarrowChange).toHaveBeenLastCalledWith(false);
+      expect(screen.queryByRole("tab")).toBeNull();
+      expect(main()).not.toHaveAttribute("hidden");
+      expect(pane()).not.toHaveAttribute("hidden");
+    });
+
+    it("as tabs: a hidden part that had the focus gives it to the tab of the part shown", () => {
+      const [open, setOpen] = createSignal(true);
+      narrowSetup({ narrow: "tabs", get paneOpen() {
+        return open();
+      }, onPaneOpenChange: setOpen });
+      resizeTo(500);
+      const box = pane().querySelector("textarea")!;
+      box.focus();
+      setOpen(false);
+      flush();
+      expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Page" }));
+    });
+
+    it("as a covering panel: a button opens the pane over the page, which goes inert; Close and Esc give the focus back", async () => {
+      narrowSetup({ narrow: "cover" });
+      resizeTo(500);
+      const opener = screen.getByRole("button", { name: "Chat" });
+      expect(opener).toHaveAttribute("aria-expanded", "false");
+      expect(pane()).toHaveAttribute("hidden");
+      act(fireEvent.click, opener);
+      expect(pane()).not.toHaveAttribute("hidden");
+      expect(main()).toHaveAttribute("inert");
+      // The focus goes into the pane, to its first field.
+      expect(document.activeElement).toBe(pane().querySelector("textarea"));
+      expect(await axeViolations()).toEqual([]);
+      act(fireEvent.click, screen.getByRole("button", { name: "Close Chat" }));
+      expect(pane()).toHaveAttribute("hidden");
+      expect(main()).not.toHaveAttribute("inert");
+      expect(document.activeElement).toBe(opener);
+      act(fireEvent.click, opener);
+      act(fireEvent.keyDown, pane().querySelector("textarea")!, { key: "Escape" });
+      expect(pane()).toHaveAttribute("hidden");
+      expect(document.activeElement).toBe(opener);
+      // An Esc the pane's own content took, such as a menu closing, leaves it open.
+      act(fireEvent.click, opener);
+      const taken = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      taken.preventDefault();
+      pane().querySelector("textarea")!.dispatchEvent(taken);
+      flush();
+      expect(pane()).not.toHaveAttribute("hidden");
+      // Wide again, the pane sits beside the page, and nothing is inert.
+      resizeTo(1000);
+      expect(main()).not.toHaveAttribute("inert");
+      expect(screen.queryByRole("button", { name: "Chat" })).toBeNull();
+      expect(screen.getByRole("separator")).toBeVisible();
+    });
+
+    it("leaves the tabs or buttons to the page with narrowControls false", () => {
+      const [open, setOpen] = createSignal(false);
+      narrowSetup({ narrow: "tabs", narrowControls: false, get paneOpen() {
+        return open();
+      } });
+      resizeTo(500);
+      expect(screen.queryByRole("tab")).toBeNull();
+      expect(screen.queryByRole("tablist")).toBeNull();
+      expect(pane()).toHaveAttribute("hidden");
+      setOpen(true);
+      flush();
+      expect(main()).toHaveAttribute("hidden");
+    });
   });
 });

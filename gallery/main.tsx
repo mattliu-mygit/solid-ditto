@@ -748,7 +748,7 @@ function RoutingPicker() {
   );
 }
 
-const SPLITS: { title: string; width: string; chat: string; rows: number }[] = [
+const SPLITS: { title: string; width: string; chat: string; rows: number; narrow?: "tabs" | "cover" }[] = [
   {
     title: "SplitPane: a chat pane beside a long page; scroll and the chat stays in view; drag the border, or focus it and press ← → Home End; double-click resets",
     width: "100%",
@@ -756,6 +756,8 @@ const SPLITS: { title: string; width: string; chat: string; rows: number }[] = [
     rows: 80,
   },
   { title: "SplitPane at 560 pixels, under its 640: the chat stacks under the page", width: "560px", chat: "Message Trubbish, stacked", rows: 3 },
+  { title: "SplitPane narrow=\"tabs\" at 560 pixels: Disk and Chat are tabs, ← → move between them", width: "560px", chat: "Message Trubbish, as a tab", rows: 12, narrow: "tabs" },
+  { title: "SplitPane narrow=\"cover\" at 560 pixels: Chat opens over the page; Close or Esc gives the focus back", width: "560px", chat: "Message Trubbish, covering", rows: 12, narrow: "cover" },
 ];
 
 /** Folders on the page beside the chat, as many as a long scan lists. */
@@ -786,6 +788,10 @@ function SplitPanes(props: { mode: "light" | "dark" }) {
                 stackBelow={640}
                 storageKey={`ditto-gallery-split-${props.mode}-${index()}`}
                 label="Resize the chat"
+                narrow={entry.narrow}
+                paneLabel="Chat"
+                mainLabel="Disk"
+                onPaneOpenChange={(open) => setCalled(`onPaneOpenChange(${open})`)}
                 onResize={(size) => setCalled(`onResize(${size})`)}
                 pane={
                   <div class="g-split-chat">

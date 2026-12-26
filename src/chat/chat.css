@@ -1597,6 +1597,72 @@
   border-block-end: 1px solid var(--s-border-muted);
 }
 
+/* Narrow as tabs: the tab strip above the part shown; the other stays drawn, hidden. */
+.sc-split-tabs {
+  padding-inline: var(--s-space-12);
+}
+
+.sc-split-main[hidden],
+.sc-split-pane[hidden],
+.sc-split-open[hidden] {
+  display: none;
+}
+
+/* Narrow as a covering panel: the pane, when open, lies over the main content, which keeps its
+   place; the button that opens it stays at the top end of the view while the page scrolls. */
+.sc-split[data-narrow="cover"] {
+  position: relative;
+}
+
+.sc-split[data-narrow="cover"] > .sc-split-main,
+.sc-split[data-narrow="cover"] > .sc-split-pane,
+.sc-split[data-narrow="cover"] > .sc-split-open {
+  grid-area: 1 / 1;
+}
+
+.sc-split[data-narrow="cover"] > .sc-split-pane {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  border-block-start: 0;
+  background: var(--s-background);
+}
+
+.sc-split[data-narrow="cover"] > .sc-split-pane > :not(.sc-split-cover-bar) {
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.sc-split-open {
+  position: sticky;
+  inset-block-start: calc(var(--sc-split-sticky-top, 0px) + var(--s-space-8));
+  z-index: 1;
+  align-self: start;
+  justify-self: end;
+  margin: var(--s-space-8);
+}
+
+.sc-split[data-side="start"] > .sc-split-open {
+  justify-self: start;
+}
+
+.sc-split-cover-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-space-8);
+  padding: var(--s-space-4) var(--s-space-8);
+  border-block-end: 1px solid var(--s-border-muted);
+}
+
+.sc-split-cover-title {
+  overflow: hidden;
+  font-weight: var(--s-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sc-split[data-dragging] {
   cursor: col-resize;
   user-select: none;

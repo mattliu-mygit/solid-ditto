@@ -416,6 +416,24 @@ page; stacked, nothing sticks.
 </SplitPane>
 ```
 
+**Narrow, as tabs or a covering panel.** `narrow` says what the split does below `stackBelow`:
+`"stack"`, the default, stacks as above; `"tabs"` makes the main content and the pane two tabs,
+`mainLabel` ("Page") and `paneLabel` ("Side pane"), with ← → Home End between them, one shown at
+a time; `"cover"` hides the pane behind a button named `paneLabel` at the view's top end, which
+opens it over the main content: the main content keeps its place and scroll and goes `inert`, the
+focus goes to the pane's first control, and the pane's Close button or Esc (unless something in
+the pane took it, calling `preventDefault()`) closes it and gives the focus back to where it was,
+or to the button. In both, the hidden part stays drawn, so a draft lasts, and a part that hides
+with the focus in it gives the focus to the shown part's tab or the button. `paneOpen` with
+`onPaneOpenChange` keeps the choice in the page (it starts closed otherwise), and
+`narrowControls={false}` leaves the tabs or the buttons to the page, such as the pane as one more
+tab among the page's own; `onNarrowChange` says when the split becomes narrow or wide again.
+
+```tsx
+<SplitPane side="end" narrow="tabs" mainLabel="Disk" paneLabel="Ask" pane={<Chat />}>…</SplitPane>
+<SplitPane side="end" narrow="cover" paneLabel="Ask" paneOpen={asking()} onPaneOpenChange={setAsking} pane={<Ask />}>…</SplitPane>
+```
+
 ### Keys
 
 While `running`, the handlers you pass to the Composer decide what the send key (by

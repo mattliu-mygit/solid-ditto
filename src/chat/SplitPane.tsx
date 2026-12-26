@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, createUniqueId, onSettled, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, onSettled, Show, untrack } from "solid-js";
 import { readStorage, writeStorage } from "../storage";
 
 export interface SplitPaneProps {
@@ -32,8 +32,38 @@ export interface SplitPaneProps {
   sticky?: boolean;
   /** The border's accessible name. Default "Resize the side pane". */
   label?: string;
+  /**
+   * What the split does below `stackBelow`: "stack" (the default) puts the pane under (or, at
+   * "start", over) the main content; "tabs" makes the two tabs, `mainLabel` and `paneLabel`, one
+   * shown at a time; "cover" hides the pane behind a button named `paneLabel` that opens it over
+   * the main content, which keeps its place and goes inert, with a Close button and Esc to close
+   * it. In "tabs" and "cover" both parts stay drawn, so a draft or a scroll position lasts.
+   */
+  narrow?: "stack" | "tabs" | "cover";
+  /** The pane's name: its tab, or the button that opens it, and its region. Default "Side pane". */
+  paneLabel?: string;
+  /** The main content's tab, in "tabs". Default "Page". */
+  mainLabel?: string;
+  /**
+   * Whether the pane shows while narrow, in "tabs" and "cover". Leave it out for the split to keep
+   * it, starting closed; pass it with `onPaneOpenChange` to keep it yourself.
+   */
+  paneOpen?: boolean;
+  /** The pane opened or closed while narrow: by its tab, its button, Close, or Esc. */
+  onPaneOpenChange?: (open: boolean) => void;
+  /**
+   * Draw the tabs ("tabs") or the open and Close buttons ("cover"). False when the page draws its
+   * own, such as the pane as a tab beside its own tabs, and sets `paneOpen`; the focus still moves
+   * as with the split's own. Default true.
+   */
+  narrowControls?: boolean;
+  /** The split became narrower than `stackBelow`, or wide again, as the page may lay itself out differently. */
+  onNarrowChange?: (narrow: boolean) => void;
   class?: string;
 }
+
+/** What a part's first control is, where the focus goes when the pane opens over the page. */
+const FOCUSABLE = 'textarea, input:not([type="hidden"]), select, button, [href], [tabindex]:not([tabindex="-1"])';
 
 /** The pane and the border, side by side, stuck to the top of the scrolling view and as tall as it. */
 const STUCK = {
@@ -127,11 +157,153 @@ export function SplitPane(props: SplitPaneProps) {
     props.onResize?.(value);
   };
 
-  const main = <div class="sc-split-main">{props.children}</div>;
+  // Narrow, as tabs or a covering panel: which part shows, and where the focus goes.
+  const mode = () => (stacked() ? (props.narrow ?? "stack") : "wide");
+  const folding = () => mode() === "tabs" || mode() === "cover";
+  const controls = () => props.narrowControls !== false;
+  const [kept, setKept] = createSignal(false);
+  const open = () => props.paneOpen ?? kept();
+  const paneShown = () => !folding() || open();
+  const mainShown = () => !folding() || mode() === "cover" || !open();
+  let mainElement: HTMLDivElement | undefined;
+  let paneElement: HTMLDivElement | undefined;
+  let opener: HTMLButtonElement | undefined;
+  let mainTab: HTMLButtonElement | undefined;
+  let paneTab: HTMLButtonElement | undefined;
+  /** Where the focus was when the pane opened over the page, to give it back on close. */
+  let before: HTMLElement | null = null;
+  const setOpen = (next: boolean) => {
+    if (next === open()) return;
+    if (next && mode() === "cover") {
+      const active = document.activeElement;
+      before = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    setKept(next);
+    props.onPaneOpenChange?.(next);
+  };
+  createEffect(
+    () => stacked(),
+    (narrow, was) => {
+      if (was !== undefined || narrow) props.onNarrowChange?.(narrow);
+    },
+  );
+  // A part that hides with the focus in it, or goes inert, gives the focus to what took its place:
+  // the pane opened over the page takes it to its first control; closed, it goes back to where it
+  // was, or to the button that opens the pane; as tabs, it goes to the shown part's tab.
+  createEffect(
+    () => ({ mode: mode(), open: open(), paneShown: paneShown(), mainShown: mainShown() }),
+    (now, was) => {
+      if (!was || (now.mode === was.mode && now.open === was.open)) return;
+      if (now.mode === "cover" && now.open && was.mode === "cover") {
+        // The pane's own first control, else its Close button, else the pane.
+        const controls = [...(paneElement?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+        (controls.find((element) => !element.closest(".sc-split-cover-bar")) ?? controls[0] ?? paneElement)?.focus();
+        return;
+      }
+      const active = document.activeElement;
+      const lost = active === null || active === document.body || !active.isConnected;
+      const hiddenPart = !now.paneShown ? paneElement : !now.mainShown ? mainElement : undefined;
+      if (!lost && !(hiddenPart && active && hiddenPart.contains(active))) return;
+      if (now.mode === "cover") {
+        const back = before?.isConnected ? before : (opener ?? null);
+        before = null;
+        back?.focus();
+      } else if (now.mode === "tabs") (now.open ? paneTab : mainTab)?.focus();
+    },
+  );
+  const onPaneKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || mode() !== "cover" || !open()) return;
+    event.preventDefault();
+    setOpen(false);
+  };
+  const onTabKeyDown = (event: KeyboardEvent) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const toPane = event.key === "End" || ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !open());
+    const first = props.side === "start";
+    // The tabs read in the parts' order: the pane first at "start".
+    const pane = event.key === "Home" ? first : event.key === "End" ? !first : toPane;
+    setOpen(pane);
+    (pane ? paneTab : mainTab)?.focus();
+  };
+  const paneName = () => props.paneLabel ?? "Side pane";
+
+  const main = (
+    <div
+      class="sc-split-main"
+      id={`${id}-main`}
+      ref={(element: HTMLDivElement) => (mainElement = element)}
+      role={mode() === "tabs" && controls() ? "tabpanel" : undefined}
+      aria-labelledby={mode() === "tabs" && controls() ? `${id}-main-tab` : undefined}
+      hidden={!mainShown()}
+      inert={mode() === "cover" && open() ? true : undefined}
+    >
+      {props.children}
+    </div>
+  );
   const pane = (
-    <div class="sc-split-pane" id={`${id}-pane`} style={stuck() ? { ...STUCK, "overflow-y": "auto" } : undefined}>
+    <div
+      class="sc-split-pane"
+      id={`${id}-pane`}
+      ref={(element: HTMLDivElement) => (paneElement = element)}
+      role={mode() === "tabs" && controls() ? "tabpanel" : mode() === "cover" ? "region" : undefined}
+      aria-labelledby={mode() === "tabs" && controls() ? `${id}-pane-tab` : undefined}
+      aria-label={mode() === "cover" ? paneName() : undefined}
+      tabindex={mode() === "cover" ? -1 : undefined}
+      hidden={!paneShown()}
+      style={stuck() || (mode() === "cover" && open()) ? { ...STUCK, "overflow-y": "auto" } : undefined}
+      onKeyDown={onPaneKeyDown}
+    >
+      <Show when={mode() === "cover" && controls()}>
+        <div class="sc-split-cover-bar">
+          <span class="sc-split-cover-title">{paneName()}</span>
+          <button type="button" class="sc-button" aria-label={`Close ${paneName()}`} onClick={() => setOpen(false)}>
+            Close
+          </button>
+        </div>
+      </Show>
       {props.pane}
     </div>
+  );
+  const tab = (part: "main" | "pane") => (
+    <button
+      type="button"
+      role="tab"
+      class="pt-tab sc-split-tab"
+      id={`${id}-${part}-tab`}
+      ref={(element: HTMLButtonElement) => (part === "main" ? (mainTab = element) : (paneTab = element))}
+      aria-controls={`${id}-${part}`}
+      aria-selected={(part === "pane") === open() ? "true" : "false"}
+      tabindex={(part === "pane") === open() ? 0 : -1}
+      onClick={() => setOpen(part === "pane")}
+      onKeyDown={onTabKeyDown}
+    >
+      {part === "main" ? (props.mainLabel ?? "Page") : paneName()}
+    </button>
+  );
+  const narrowControls = (
+    <Show when={controls() && (mode() === "tabs" || mode() === "cover")}>
+      <Show
+        when={mode() === "tabs"}
+        fallback={
+          <button
+            type="button"
+            class="sc-button sc-split-open"
+            ref={(element: HTMLButtonElement) => (opener = element)}
+            aria-expanded={open() ? "true" : "false"}
+            aria-controls={`${id}-pane`}
+            hidden={open()}
+            onClick={() => setOpen(true)}
+          >
+            {paneName()}
+          </button>
+        }
+      >
+        <div class="pt-tablist sc-split-tabs" role="tablist">
+          {props.side === "start" ? [tab("pane"), tab("main")] : [tab("main"), tab("pane")]}
+        </div>
+      </Show>
+    </Show>
   );
   const handle = (
     <div
@@ -159,8 +331,11 @@ export function SplitPane(props: SplitPaneProps) {
       data-side={props.side}
       data-stacked={stacked() ? "" : undefined}
       data-dragging={dragging() ? "" : undefined}
+      data-narrow={folding() ? mode() : undefined}
+      data-open={folding() && open() ? "" : undefined}
       style={{ "--sc-split-size": `${shown()}px` }}
     >
+      {narrowControls}
       {props.side === "start" ? [pane, handle, main] : [main, handle, pane]}
     </div>
   );
