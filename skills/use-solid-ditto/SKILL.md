@@ -19,7 +19,7 @@ win over this skill:
 ## Install an exact version
 
 ```json
-"dependencies": { "solid-ditto": "0.19.2" }
+"dependencies": { "solid-ditto": "0.20.0" }
 ```
 
 Pin the exact version, no `^`. Peers: `solid-js` and `@solidjs/web` 2.0.1 or later; Solid 2
@@ -27,7 +27,7 @@ publishes almost daily, so pin Solid releases at least 7 days old, and pin `@sol
 `@solidjs/signals` to the same 2.0.x with `overrides` (as Ditto's own `package.json` does). Ditto
 is first-party, so its exact reviewed version may skip a package manager's release-age wait: with
 pnpm's `minimumReleaseAge`, list it in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`
-(`- solid-ditto@0.19.2`) with a comment saying when it turns a week old, and drop the entry then.
+(`- solid-ditto@0.20.0`) with a comment saying when it turns a week old, and drop the entry then.
 Third-party packages, Solid included, wait the full week.
 
 Import the CSS once per page: `import "solid-ditto/styles.css";`.
@@ -95,12 +95,17 @@ a chat's start, since with them the ring is drawn empty before the first turn re
 chat can set "Compacts at". A `ComposerChip` for a level the user can't
 change there takes no `onClick` or `items` and is words with its tooltip, not a button; pass its
 `label` ("Permissions: Auto"), which a screen reader reads. Where a chat is called something else,
-pass `ChatHistory` its `label` and `searchLabel` ("Your requests", "Search requests"), and AgentChat
+pass `ChatHistory` its `label` and `searchLabel` ("Your requests", "Search requests"), and its
+`listLabel`, `loadingLabel`, `emptyLabel`, `noMatchLabel`, and `untitledLabel`, and AgentChat
 the `headingLevel` that fits the page's headings for its approval and question cards. Use the parts alone (`Thread`, `Message`,
 `Steps`, `Composer`, …) only for a timeline that isn't an eevee-chat chat. A page on its own
 `Composer` draws AgentChat's ring with `<ContextRing context budgets budget defaultBudget onBudget />` in
 `toolbarEnd` before `<AgentPicker variant="compact" …>`; the row keeps both at 320 pixels. Lay out a page beside its
-chat with `SplitPane`. AgentChat draws the newest 80 rows and older ones as the reader scrolls up;
+chat with `SplitPane`; below `stackBelow` it stacks, or with `narrow="tabs"` makes the page and
+the pane two tabs, or with `narrow="cover"` opens the pane over the page from a button, the focus
+moving for you (`paneOpen`, `onPaneOpenChange`, and `narrowControls={false}` when the page draws
+its own tabs or button). A timeline of Messages whose `headerActions` hold a Copy each passes
+`Thread`'s `roveHeaderActions`, so they are one Tab stop. AgentChat draws the newest 80 rows and older ones as the reader scrolls up;
 a page that reads only a window of a long chat (eevee-chat's `first_seq` and `has_older`) passes
 `hasOlder` and an `onLoadOlder` that reads the items before `first_seq` and puts them in front.
 
@@ -117,7 +122,8 @@ calls `onChoose` with no `model`; where no model runs something else, such as Wo
 ask model, pass `defaultModel={{ label, description }}` to name it, in the menu, the row's select,
 the face, and the search. To name a model elsewhere as the face does, such as what Auto ran
 last turn, import `readableModel` and `shortModel` from solid-ditto/chat rather than copying them:
-`shortModel(option?.label ?? readableModel(model))`. `title` is the compact face's tooltip in place of the whole
+`shortModel(option?.label ?? readableModel(model))`. A model the product can't run now stays
+listed, disabled with why, through `modelUnavailable={(family) => reason}`. `title` is the compact face's tooltip in place of the whole
 name, such as why the AI is the one it is; while Auto is chosen `auto.detail` wins over it.
 
 ## Diffs
@@ -127,7 +133,9 @@ name, such as why the AI is the one it is; while Auto is chosen `auto.detail` wi
 its scroller, which spares Diff finding it), call `warmHighlighter({ paths })` once the page
 knows the files, and read the code's structure from `onTokens` rather than `highlightCode` again.
 `configureHighlighter({ engine: "wasm" })` is faster where the page's policy allows
-`'wasm-unsafe-eval'`, and falls back where it doesn't (docs/REFERENCE.md, Core).
+`'wasm-unsafe-eval'`, and falls back where it doesn't (docs/REFERENCE.md, Core). A file of more
+than 1,500 rows draws in parts on its own; `onDraw` and `onTokens` come once its last part is
+on the page.
 
 ## Charts
 
@@ -151,6 +159,8 @@ untrusted JSON and returns each problem with a code and path. For an app's own S
   cancelled Prompting Time confirmation reads as words, not "Failed:".
 - `createNarrowFold(minRem)`: `observe` the view's element as its `ref`; draw a rail while
   `folded()`, whose button calls `open`.
+- `<Button shortcut="Meta+Enter Control+Enter">`: aria-keyshortcuts and a `<kbd>` hint, "⌘↵";
+  don't put a Kbd in the label. `Menu`'s `tabIndex={-1}` keeps a row's ⋯ out of the Tab order.
 - `readStorage(key)` / `writeStorage(key, value | null)`: localStorage that never throws, since a
   sandboxed page may have none.
 - `formatLocalTime(time)` and `formatElapsed(ms)` (`"42 s"`, `"3 min 5 s"`).
@@ -193,7 +203,7 @@ commit needs the plugin's eevee-chat at that commit or later.
 
 ## Common mistakes
 
-- `^0.19.2` or `latest`: pin exactly.
+- `^0.20.0` or `latest`: pin exactly.
 - Importing `AgentChat` or the viz from `solid-ditto`: each has its own entry.
 - Raw hex colors or a separate dark stylesheet: use `--s-*` variables.
 - Treating a cancelled confirmation as an error: check `failure.stage === "cancelled"`.

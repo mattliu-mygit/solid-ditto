@@ -211,6 +211,19 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   product gets the empty ring in a new chat by passing `contextBudgets` and `onContextBudget` (or
   ContextRing's `budgets` and `onBudget`), and may pass `contextDefaultBudget`; the others see the
   fixes with no change.
+- 2026-12-25, `solid-ditto` 0.20.0: the items the December frontend audit deferred, each
+  reproduced or measured first. A streaming `Markdown` draws again only the blocks that changed:
+  a block that parses as before is the object drawn before, and a list, quote, or table keeps its
+  element and matches its children by position (30-chunk reply: 25 nodes a chunk to 3, and a
+  selection in a finished paragraph survives). `Diff` draws a file of a patch of more than 1,500
+  rows in parts through Pierre's render range, Shiki tokenizing a slice at a time from the last
+  slice's grammar state (WebKit, 4,078 lines: first rows 216 to 33 ms, longest task 290 to about
+  170 ms; the rest is WebKit laying out the whole file again, which virtualized rows would take,
+  at the cost of the browser's find). `SplitPane`'s `narrow` ("tabs", "cover") folds the pane
+  below `stackBelow`, so Golem's rail, Trubbish's Ask tab, and Wooper's covering panels can
+  become one primitive. `AgentPicker`'s `modelUnavailable`, `Menu`'s `tabIndex`, `Thread`'s
+  `roveHeaderActions`, `Button`'s `shortcut`, and `ChatHistory`'s words take the places where
+  Prompting Time and the plugins reached into Ditto's DOM or hard-coded words.
 
 ## Follow the frontier agents
 
