@@ -72,8 +72,8 @@ function Chat() {
   };
   return (
     <div class="g-chat">
-      <Thread label="Conversation">
-        <Message role="user" context={<Quote source="Selected in internal/cacheconfig/config.go:18">{QUOTE}</Quote>}>
+      <Thread label="Conversation" roveHeaderActions>
+        <Message role="user" context={<Quote source="Selected in internal/cacheconfig/config.go:18">{QUOTE}</Quote>} headerActions={<CopyButton content="Why does the TTL default to 18 minutes here?" label="Copy your question" iconOnly />}>
           <p class="sc-plain">Why does the TTL default to 18 minutes here?</p>
         </Message>
         <Message
@@ -84,7 +84,7 @@ function Chat() {
         >
           <Markdown content={ANSWER} />
         </Message>
-        <Message role="user">
+        <Message role="user" headerActions={<CopyButton content={"And who reads it?\nList the callers."} label="Copy your follow-up" iconOnly />}>
           <p class="sc-plain">{"And who reads it?\nList the callers."}</p>
         </Message>
         <Steps label="What the agent did so far">

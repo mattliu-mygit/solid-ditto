@@ -404,6 +404,14 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   });
   if (stuck.splitTop > -100 || Math.abs(stuck.paneTop) > 1 || Math.abs(stuck.borderTop) > 1 || Math.abs(stuck.paneHeight - stuck.view) > 1 || Math.abs(stuck.borderHeight - stuck.view) > 1 || stuck.composerBottom > stuck.view + 1)
     fail(`${name}: scrolled, SplitPane's chat and border don't stay at the top of the view, as tall as it, with the composer in view (${JSON.stringify(stuck)})`);
+  // Thread's roveHeaderActions: the messages' Copy buttons are one Tab stop, the newest's, and ↑
+  // moves to the one before.
+  const rovers = await light.getByRole("log", { name: "Conversation", exact: true }).first().locator(".sc-message-header-actions button").evaluateAll((buttons) => buttons.map((button) => button.tabIndex));
+  await light.getByRole("button", { name: "Copy your follow-up" }).focus();
+  await page.keyboard.press("ArrowUp");
+  const roved = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  if (rovers.join() !== "-1,-1,0" || roved !== "Copy message") fail(`${name}: Thread's header actions aren't one Tab stop that ↑ moves along (${rovers.join()}, ↑ reached ${roved})`);
+  else console.log(`ok ${name}: Thread's header actions are one Tab stop that ↑ moves along`);
   // SplitPane's narrow modes at 560 pixels: as tabs, the Chat tab shows the chat in the page's
   // place and ← goes back to Disk with the focus on its tab; as a covering panel, Chat opens the
   // chat over the page with the focus in its box, and Esc closes it and gives the focus back.

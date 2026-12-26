@@ -3,6 +3,8 @@ import { createSignal, flush, For } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { axeViolations, render } from "../test/render";
 import { Thread, type ThreadHandle } from "./Thread";
+import { Message } from "./Message";
+import { CopyButton } from "../CopyButton";
 
 /** Gives the scroller a fake size, since jsdom lays nothing out. */
 function size(box: HTMLElement, scrollHeight: number, clientHeight: number) {
@@ -122,5 +124,47 @@ describe("Thread", () => {
     observers.forEach((callback) => callback([], {} as ResizeObserver));
     expect(box.scrollTop).toBe(100);
     vi.unstubAllGlobals();
+  });
+
+  it("with roveHeaderActions, makes the messages' header actions one Tab stop that ↑ ↓ Home End move along", () => {
+    const [count, setCount] = createSignal(3);
+    render(() => (
+      <Thread label="Conversation" roveHeaderActions>
+        <For each={Array.from({ length: count() }, (_, index) => index + 1)}>
+          {(n) => (
+            <Message role="assistant" headerActions={<CopyButton content={`reply ${n}`} label={`Copy reply ${n}`} iconOnly />}>
+              <p>Reply {n}</p>
+              <CopyButton content="code" label="Copy code" />
+            </Message>
+          )}
+        </For>
+      </Thread>
+    ));
+    const copy = (n: number) => screen.getByRole("button", { name: `Copy reply ${n}` });
+    const stops = () => [1, 2, 3].filter((n) => n <= count() && copy(n).tabIndex === 0);
+    // The newest message's is the stop; a code block's Copy keeps its own.
+    expect(stops()).toEqual([3]);
+    expect(screen.getAllByRole("button", { name: "Copy code" }).every((button) => button.tabIndex === 0)).toBe(true);
+    copy(3).focus();
+    fireEvent.keyDown(copy(3), { key: "ArrowUp" });
+    expect(copy(2)).toHaveFocus();
+    expect(stops()).toEqual([2]);
+    fireEvent.keyDown(copy(2), { key: "Home" });
+    expect(copy(1)).toHaveFocus();
+    fireEvent.keyDown(copy(1), { key: "End" });
+    expect(copy(3)).toHaveFocus();
+    fireEvent.keyDown(copy(3), { key: "ArrowDown" });
+    expect(copy(3)).toHaveFocus();
+    // A message that arrives takes no stop while the reader's is still there.
+    fireEvent.keyDown(copy(3), { key: "ArrowUp" });
+    setCount(4);
+    flush();
+    return new Promise<void>((done) =>
+      setTimeout(() => {
+        expect(screen.getByRole("button", { name: "Copy reply 4" }).tabIndex).toBe(-1);
+        expect(copy(2).tabIndex).toBe(0);
+        done();
+      }, 0),
+    );
   });
 });

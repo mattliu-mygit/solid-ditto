@@ -187,6 +187,19 @@ describe("Menu", () => {
     await waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
   });
 
+  it("takes its trigger out of the Tab order with tabIndex -1, for a row that opens it with Shift+F10", () => {
+    render(() => (
+      <>
+        <Menu label="Row actions" icon={<span>⋯</span>} items={items} onSelect={() => {}} tabIndex={-1} />
+        <Menu label="Version" text="v2" items={items} onSelect={() => {}} tabIndex={-1} />
+        <Menu label="More actions" icon={<span>⋯</span>} items={items} onSelect={() => {}} />
+      </>
+    ));
+    expect(screen.getByRole("button", { name: "Row actions" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("button", { name: "v2" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("button", { name: "More actions" })).not.toHaveAttribute("tabindex");
+  });
+
   it("takes an icon or text for its trigger, not both", () => {
     // Checked by the type checker; the test only names the case.
     // @ts-expect-error: a trigger is an icon button or a text button.

@@ -32,6 +32,12 @@ interface MenuBase {
   onSelect: (value: string) => void;
   /** Whether choosing an item closes the list, as it does by default; false keeps a list of switches open. */
   closeOnSelect?: boolean;
+  /**
+   * The trigger's tabindex: -1 takes it out of the Tab order, for a row whose menu opens with
+   * Shift+F10 or the context-menu key on the row, so a list of rows stays one Tab stop. A click
+   * still opens it. Default: in the Tab order.
+   */
+  tabIndex?: number;
 }
 
 /** A menu's trigger is an icon button or a text button with a chevron, never both. */
@@ -65,12 +71,12 @@ export function Menu(props: MenuProps) {
       <Show
         when={props.text}
         fallback={
-          <IconButton ref={spread(() => api().getTriggerProps())} label={props.label}>
+          <IconButton ref={spread(() => api().getTriggerProps())} label={props.label} tabindex={props.tabIndex}>
             {props.icon}
           </IconButton>
         }
       >
-        <button ref={spread(() => api().getTriggerProps())} type="button" class="pt-button pt-menu-text-trigger" title={props.label}>
+        <button ref={spread(() => api().getTriggerProps())} type="button" class="pt-button pt-menu-text-trigger" title={props.label} tabindex={props.tabIndex}>
           <span class="pt-menu-text">{props.text}</span>
           <ChevronDownIcon />
         </button>

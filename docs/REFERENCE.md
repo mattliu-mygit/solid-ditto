@@ -16,6 +16,9 @@ reasons.
 
 Solid 2 components that read Sigil's `--s-*` variables. Class names start with `pt-`.
 
+- **A row with a menu.** `Menu`'s `tabIndex={-1}` takes its trigger out of the Tab order, for a
+  list of rows that is one Tab stop and opens a row's menu with Shift+F10 or the context-menu key;
+  a click still opens it.
 - **Dialogs and menus** get their focus and keyboard behavior from Zag.js state machines, run
   through Zag's framework-free `VanillaMachine` (`src/zag.ts`), because Zag's Solid adapter targets
   Solid 1. `Tabs` follows WAI-ARIA's tabs pattern: you own the selection and draw the selected
@@ -161,6 +164,11 @@ const [chat, setChat] = createSignal<ChatWindow>(first); // what chat-read retur
 `ChatWindow` is eevee-chat's type for such a read: the chat (`ChatState`) with `first_seq`,
 `has_older`, `has_newer`, and `total`. `host.call` resolves to `unknown`, since Ditto can't know what
 a plugin's action prints, so the page names the type once, where it reads.
+
+`Thread`'s `roveHeaderActions` makes the controls in its Messages' `headerActions`, such as
+each message's Copy, one Tab stop across the thread: Tab reaches the newest message's, or the one
+used last, ↑ and ↓ move between them, and Home and End go to the first and the last. A code
+block's Copy keeps its own stop.
 
 With the parts alone, draw the conversation inside `Thread` with a keyed `For`, so a refresh that
 hands new copies keeps each item's element, its focus, and its open folds. For history that loads

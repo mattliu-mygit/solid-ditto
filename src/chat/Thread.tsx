@@ -33,6 +33,14 @@ export interface ThreadProps extends Omit<JSX.HTMLAttributes<HTMLDivElement>, "r
   onScroll?(event: Event): void;
   /** The class of the element inside the scroller that holds the children, such as a centered column. */
   contentClass?: string;
+  /**
+   * Makes the controls in the Messages' `headerActions`, such as each message's Copy, one Tab stop
+   * across the thread rather than one each, so crossing a long chat by Tab takes one press: Tab
+   * reaches the newest message's, or the one used last, and ↑ and ↓ move between them, Home and End
+   * to the first and the last. Other controls, such as a code block's Copy, keep their own stops.
+   * Read once. Default false.
+   */
+  roveHeaderActions?: boolean;
   ref?: (handle: ThreadHandle) => void;
 }
 
@@ -44,7 +52,7 @@ const AT_END = 2;
  * following and shows Jump to latest; reaching the end again follows again.
  */
 export function Thread(props: ThreadProps) {
-  const rest = omit(props, "label", "children", "autoFollow", "initialFollowing", "onFollowingChange", "jumpLabel", "live", "onScroll", "contentClass", "ref", "class");
+  const rest = omit(props, "label", "children", "autoFollow", "initialFollowing", "onFollowingChange", "jumpLabel", "live", "onScroll", "contentClass", "roveHeaderActions", "ref", "class");
   const initial = untrack(() => props.initialFollowing ?? true);
   const [following, setFollowingSignal] = createSignal(initial);
   // Plain copies for event handlers and the observer: a signal's write reads back only after its flush.
@@ -92,6 +100,8 @@ export function Thread(props: ThreadProps) {
     return () => observer.disconnect();
   });
 
+  onSettled(() => (untrack(() => props.roveHeaderActions) && content ? roveHeaderActions(content) : undefined));
+
   const onScroll = (event: Event) => {
     const box = event.currentTarget as HTMLDivElement;
     const movedUp = box.scrollTop < lastTop;
@@ -132,4 +142,53 @@ export function Thread(props: ThreadProps) {
       </Show>
     </div>
   );
+}
+
+/** The controls in a Message's header actions, such as its Copy. */
+const HEADER_ACTION = ".sc-message-header-actions :is(button, a[href], input, select, textarea)";
+
+/**
+ * Makes the header actions of the Messages in `list` one Tab stop: the one used last, else the
+ * newest, has tabindex 0 and the rest -1, kept as messages come and go; ↑ ↓ Home End move the
+ * focus between them. Returns the cleanup.
+ */
+function roveHeaderActions(list: HTMLElement): () => void {
+  let current: HTMLElement | null = null;
+  const actions = () => [...list.querySelectorAll<HTMLElement>(HEADER_ACTION)];
+  const sync = () => {
+    const all = actions();
+    const stop = current && all.includes(current) ? current : all.at(-1);
+    for (const action of all) {
+      const index = action === stop ? 0 : -1;
+      if (action.tabIndex !== index) action.tabIndex = index;
+    }
+  };
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.matches(HEADER_ACTION) || target === current) return;
+    current = target;
+    sync();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.matches(HEADER_ACTION) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const all = actions();
+    const index = all.indexOf(target);
+    const next =
+      event.key === "ArrowUp" ? all[Math.max(index - 1, 0)] : event.key === "ArrowDown" ? all[Math.min(index + 1, all.length - 1)] : event.key === "Home" ? all[0] : event.key === "End" ? all.at(-1) : undefined;
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+  // Only added and removed elements matter; tabindex changes here would observe themselves.
+  const observer = new MutationObserver(sync);
+  observer.observe(list, { childList: true, subtree: true });
+  list.addEventListener("focusin", onFocusIn);
+  list.addEventListener("keydown", onKeyDown);
+  sync();
+  return () => {
+    observer.disconnect();
+    list.removeEventListener("focusin", onFocusIn);
+    list.removeEventListener("keydown", onKeyDown);
+  };
 }
