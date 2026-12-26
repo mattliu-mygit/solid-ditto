@@ -325,12 +325,11 @@ const sameDrawing = <T,>(a: Drawing<T>, b: Drawing<T>) =>
   a.clicks.marks === b.clicks.marks &&
   a.clicks.folds === b.clicks.folds &&
   a.clicks.tokens === b.clicks.tokens &&
-  ("fileDiff" in a.source && "fileDiff" in b.source
-    ? a.source.fileDiff === b.source.fileDiff
-    : "oldFile" in a.source && "oldFile" in b.source && a.source.oldFile === b.source.oldFile && a.source.newFile === b.source.newFile);
+  sameSource(a.source, b.source);
 
-const sameSource = (a: TokenSource, b: TokenSource) =>
-  "fileDiff" in a && "fileDiff" in b ? a.fileDiff === b.fileDiff : "oldFile" in a && "oldFile" in b && a.oldFile === b.oldFile && a.newFile === b.newFile;
+function sameSource(a: TokenSource, b: TokenSource): boolean {
+  return "fileDiff" in a && "fileDiff" in b ? a.fileDiff === b.fileDiff : "oldFile" in a && "oldFile" in b && a.oldFile === b.oldFile && a.newFile === b.newFile;
+}
 
 /**
  * A file of a patch with more rows than this draws in parts. Drawing a row costs WebKit about

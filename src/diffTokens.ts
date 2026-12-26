@@ -1,7 +1,7 @@
 import { areDiffRenderOptionsEqual, FileDiff, getFiletypeFromFileName, getHighlighterIfLoaded, type DiffsHighlighter, type FileContents, type FileDiffMetadata, type FileDiffOptions, type ThemedToken } from "@pierre/diffs";
 import type { WorkerPoolManager } from "@pierre/diffs/worker";
 import { scopedTokens, type CodeToken } from "./highlight";
-import { lazyTokenizing, whenTokenized } from "./lazyTokens";
+import { lazyTokenizing, stillTokenizing, whenTokenized } from "./lazyTokens";
 
 /**
  * The tokens of the lines one Diff draws, with their scopes, as Pierre's highlighter made them:
@@ -155,21 +155,33 @@ export class TokenFileDiff<T> extends FileDiff<T> {
     this.source = source;
     this.pieces = onTokens ? piecesOf(source) : new Map();
     this.tokens = null;
+    this.waiting = new Set();
   }
 
   private collect: Collect = (code, language, tokens) => {
     const found = this.pieces.get(code)?.shift();
     if (!found || !this.onTokens) return;
-    // A big file's lines tokenize as Diff draws its parts, so they are handed over once all are.
-    whenTokenized(tokens, () => this.collected(found, language, tokens));
+    // A big file's lines tokenize as Diff draws its parts, so the file's tokens are handed over
+    // once every side's are, not when a short side is done first.
+    if (!stillTokenizing(tokens)) return this.collected(found, language, tokens);
+    const sides = this.waiting;
+    const side = {};
+    sides.add(side);
+    whenTokenized(tokens, () => {
+      sides.delete(side);
+      if (sides === this.waiting) this.collected(found, language, tokens);
+    });
   };
+
+  /** The sides of this source still tokenizing, which hold the hand-over until they are done. */
+  private waiting = new Set<object>();
 
   private collected(found: { old: boolean; numbers: number[] }, language: string, tokens: ThemedToken[][]) {
     if (this.tokens?.language !== language) this.tokens = { language, new: new Map(), old: new Map() };
     const lines = this.tokens[found.old ? "old" : "new"];
     scopedTokens(tokens).forEach((line, index) => lines.set(found.numbers[index]!, line));
     // A file's pieces come in one render or one highlight; hand them over once it ends.
-    if (this.queued) return;
+    if (this.queued || this.waiting.size > 0) return;
     this.queued = true;
     queueMicrotask(() => {
       this.queued = false;

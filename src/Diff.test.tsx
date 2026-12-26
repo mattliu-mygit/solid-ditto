@@ -825,6 +825,21 @@ describe("Diff's big files", () => {
     expect(tokens.new.get(1500)).toEqual(expected![1499]);
   }, 30_000);
 
+  it("hands over a rewritten big file's tokens once, with both sides, though one side is short", async () => {
+    const removed = Array.from({ length: 1200 }, (_, index) => `-var old${index + 1} = ${index + 1}`);
+    const added = Array.from({ length: 400 }, (_, index) => `+var v${index + 1} = ${index + 1}`);
+    const patch = ["diff --git a/big.go b/big.go", "--- a/big.go", "+++ b/big.go", "@@ -1,1200 +1,400 @@", ...removed, ...added, ""].join("\n");
+    const file = parsePatchFiles(patch).flatMap((parsed) => parsed.files)[0]!;
+    // Load the grammar first, so Diff tokenizes as it draws rather than once it loads.
+    await highlightCode("var a = 1", "go");
+    const onTokens = vi.fn();
+    render(() => <Diff file={file} layout="unified" onTokens={onTokens} />);
+    await waitFor(() => expect(drawnLines()).toBeGreaterThan(1500), { timeout: 20_000 });
+    await waitFor(() => expect(onTokens).toHaveBeenCalled(), { timeout: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(onTokens.mock.calls.map(([tokens]) => [(tokens as DiffTokens).old.size, (tokens as DiffTokens).new.size])).toEqual([[1200, 400]]);
+  }, 30_000);
+
   it("switches from a big file still drawing to a small one, and the big one's parts stop", async () => {
     const [file, setFile] = createSignal(bigFile(1600));
     render(() => <Diff file={file()} layout="unified" />);

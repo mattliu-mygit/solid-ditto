@@ -153,3 +153,9 @@ export function whenTokenized(tokens: readonly unknown[], then: () => void) {
   if (lazy && !lazy.done()) lazy.whenDone(then);
   else then();
 }
+
+/** Whether `tokens` are a lazy result's lines not all tokenized yet. */
+export function stillTokenizing(tokens: readonly unknown[]): boolean {
+  const lazy = (tokens as unknown as { [LAZY]?: Lazy })[LAZY];
+  return !!lazy && !lazy.done();
+}

@@ -841,7 +841,7 @@ describe("AgentPicker", () => {
       fireEvent.click(swe);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(onChoose).not.toHaveBeenCalled();
-      // A search that leaves only the unavailable model chooses nothing on Enter, and says nothing matches.
+      // A search that leaves only the unavailable model chooses nothing on Enter, and keeps showing it, disabled.
       const search = screen.getByRole("searchbox", { name: "Search models" });
       fireEvent.input(search, { target: { value: "swe" } });
       flush();
