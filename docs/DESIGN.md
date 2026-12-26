@@ -224,6 +224,18 @@ panel (`page/src/review/Ask.tsx` at `0eb1fbd`) and Prompting Time's conversation
   become one primitive. `AgentPicker`'s `modelUnavailable`, `Menu`'s `tabIndex`, `Thread`'s
   `roveHeaderActions`, `Button`'s `shortcut`, and `ChatHistory`'s words take the places where
   Prompting Time and the plugins reached into Ditto's DOM or hard-coded words.
+  The products' re-audit then found five more, each reproduced first. `CommandPalette` gave the
+  focus back while Zag's focus trap still held it, so the trap pulled it into the closing palette
+  and it fell to the page's body; it now waits for the trap to let go. An open `Menu`'s list is
+  drawn in the landmark or dialog its button is in, fixed to the window, and `SplitPane`'s border
+  sits in a small region named as it is, rather than a landmark around the pane, which would hold
+  the pane's own `aside`: both were outside the page's landmarks (axe's "region"). Chart marks,
+  treemap tiles, and `ListRow` have names that start with their visible text (WCAG 2.5.3), with
+  spaces between the drawn parts so the text reads as the name does. `Diff`'s scrolling columns of
+  code take the focus with a name ("score.go, new lines"), and Pierre's icon-only expand buttons
+  get one. A treemap group's cut label and a bump chart's cut name have the whole text as a
+  tooltip. `check:gallery` now runs these axe rules on whole pages, a menu open and inside Diff's
+  shadow DOM too.
 
 ## Follow the frontier agents
 

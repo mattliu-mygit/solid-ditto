@@ -24,6 +24,8 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
 - **A row with a menu.** `Menu`'s `tabIndex={-1}` takes its trigger out of the Tab order, for a
   list of rows that is one Tab stop and opens a row's menu with Shift+F10 or the context-menu key;
   a click still opens it.
+  An open menu's list is drawn in the landmark or dialog its button is in (else at the end of the
+  body), fixed to the window, so it stays inside the page's landmarks and a dialog's focus trap.
 - **Dialogs and menus** get their focus and keyboard behavior from Zag.js state machines, run
   through Zag's framework-free `VanillaMachine` (`src/zag.ts`), because Zag's Solid adapter targets
   Solid 1. `Tabs` follows WAI-ARIA's tabs pattern: you own the selection and draw the selected
@@ -37,6 +39,8 @@ Solid 2 components that read Sigil's `--s-*` variables. Class names start with `
   shadow DOM; select lines with `diffLineSelector`, the only selector Pierre's markup promises.
   A change of styles alone (marks, `target`, `separators`, `folds`, `css`) swaps the styles inside
   the shadow DOM without drawing the lines again.
+  Each column of code scrolls sideways on its own, so it takes the focus, named such as
+  "score.go, new lines", for the arrow keys to scroll it.
 - **Big reviews with `Diff`.** A page that shows many files at once passes `lazy`: each file draws
   once it comes within 1500 pixels of its scroller's view (`lazy={{ margin }}` to change it),
   standing empty until then as tall as the file will likely be, and stays drawn. The scroller is
@@ -415,7 +419,8 @@ Both popups are fixed to the window, so a pane that scrolls or clips doesn't cut
 beside their button in the DOM, so they keep the theme around it.
 
 **`SplitPane`** lays out a page and its chat side by side, with a border the user drags to resize
-the chat. The border is a focusable separator whose value is the pane's width in pixels: Left and
+the chat. The border, in a small region named as it is so it sits inside a landmark, is a
+focusable separator whose value is the pane's width in pixels: Left and
 Right move it by 16, Home and End make the pane its narrowest and widest, and a double-click puts
 back `defaultSize`. The main content keeps `mainMinSize`, so the widest the pane gets is
 `maxSize` or the container's width less that, whichever is smaller. With `storageKey` the width is
