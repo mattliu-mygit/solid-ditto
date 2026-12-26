@@ -58,7 +58,7 @@ function ShortcutHint(props: Shortcut) {
 export function Button(props: ButtonProps) {
   const rest = omit(props, "variant", "class", "children", "shortcut", "shortcutHint");
   return (
-    <button type="button" {...rest} class={["pt-button", props.class]} data-variant={props.variant ?? "plain"} aria-keyshortcuts={props.shortcut}>
+    <button type="button" {...rest} class={["pt-button", props.class]} data-variant={props.variant ?? "plain"} aria-keyshortcuts={props.shortcut ?? props["aria-keyshortcuts"]}>
       {props.children}
       <ShortcutHint shortcut={props.shortcut} shortcutHint={props.shortcutHint} />
     </button>
@@ -77,7 +77,7 @@ export function IconButton(props: IconButtonProps) {
   const rest = omit(props, "label", "class", "children", "shortcut", "shortcutHint");
   const title = () => (props.shortcut || props.shortcutHint ? `${props.label} (${props.shortcutHint ?? shortcutText(props.shortcut!)})` : props.label);
   return (
-    <button type="button" {...rest} class={["pt-icon-button", props.class]} aria-label={props.label} title={title()} aria-keyshortcuts={props.shortcut}>
+    <button type="button" {...rest} class={["pt-icon-button", props.class]} aria-label={props.label} title={title()} aria-keyshortcuts={props.shortcut ?? props["aria-keyshortcuts"]}>
       {props.children}
     </button>
   );

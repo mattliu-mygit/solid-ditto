@@ -52,6 +52,20 @@ describe("Button and IconButton", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it("keeps an aria-keyshortcuts the page passes without shortcut", () => {
+    render(() => (
+      <>
+        <Button aria-keyshortcuts="Shift+F10">Row actions</Button>
+        <IconButton label="Fold" aria-keyshortcuts="Meta+B">
+          <svg aria-hidden="true" />
+        </IconButton>
+      </>
+    ));
+    expect(screen.getByRole("button", { name: "Row actions" })).toHaveAttribute("aria-keyshortcuts", "Shift+F10");
+    expect(screen.getByRole("button", { name: "Row actions" }).querySelector("kbd")).toBeNull();
+    expect(screen.getByRole("button", { name: "Fold" })).toHaveAttribute("aria-keyshortcuts", "Meta+B");
+  });
+
   it("writes a shortcut's keys for the platform", () => {
     expect(shortcutText("Meta+Enter Control+Enter", true)).toBe("⌘↵");
     expect(shortcutText("Meta+Enter Control+Enter", false)).toBe("Ctrl+Enter");
