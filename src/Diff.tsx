@@ -664,8 +664,36 @@ export function Diff<T>(props: DiffProps<T>) {
       drawPending = instance?.colorsPending() ?? false;
       scrollToPending(!drawPending);
       paintHighlights();
+      nameParts();
     },
   });
+
+  /**
+   * Each column of code Pierre drew scrolls sideways on its own, so it takes the focus, with a name
+   * such as "score.go, new lines", for the arrow keys to scroll it (axe's
+   * "scrollable-region-focusable"). Pierre's buttons that show unchanged lines hold only an icon, so
+   * they get a name from the count beside them. Pierre's onPostRender calls this after each draw.
+   */
+  function nameParts() {
+    const root = wrapper.querySelector("diffs-container")?.shadowRoot;
+    if (!root) return;
+    const name = untrack(() => props.file?.name ?? props.newFile?.name ?? props.oldFile?.name);
+    for (const code of root.querySelectorAll<HTMLElement>("[data-code]")) {
+      const which = code.hasAttribute("data-deletions") ? "old lines" : code.hasAttribute("data-additions") ? "new lines" : "lines";
+      const label = name ? `${name}, ${which}` : `Diff, ${which}`;
+      if (code.getAttribute("aria-label") === label) continue;
+      code.tabIndex = 0;
+      code.setAttribute("role", "group");
+      code.setAttribute("aria-label", label);
+    }
+    for (const button of root.querySelectorAll<HTMLElement>("[data-expand-button]:not([data-expand-all-button])")) {
+      const lines = button.closest("[data-separator-wrapper]")?.querySelector("[data-unmodified-lines]")?.textContent?.trim();
+      if (!lines) continue;
+      // The name says which way Pierre's arrow opens the lines, as its icon shows.
+      const way = button.hasAttribute("data-expand-up") ? ", upward" : button.hasAttribute("data-expand-down") ? ", downward" : "";
+      button.setAttribute("aria-label", `Show more of the ${lines}${way}`);
+    }
+  }
 
   /** What Pierre last drew, and the styles it has. */
   let last: { drawing: Drawing<T>; css: string } | null = null;
@@ -678,7 +706,7 @@ export function Diff<T>(props: DiffProps<T>) {
       source: props.file ? (file() ? { fileDiff: file()! } : null) : { oldFile: props.oldFile, newFile: props.newFile },
       layout: props.layout ?? "split",
       annotations: props.annotations ?? NO_ANNOTATIONS,
-      css: [markStyles(props.marks?.ranges ?? [], props.target ?? null, deleted()), sectionStyles(file(), props.separators ?? [], props.folds?.ranges ?? [], props.folds?.onClick !== undefined), props.css ?? ""].filter(Boolean).join("\n"),
+      css: [FOCUS_STYLES, markStyles(props.marks?.ranges ?? [], props.target ?? null, deleted()), sectionStyles(file(), props.separators ?? [], props.folds?.ranges ?? [], props.folds?.onClick !== undefined), props.css ?? ""].filter(Boolean).join("\n"),
       excerpted: props.excerpt !== undefined,
       clicks: { marks: props.marks?.onClick !== undefined, folds: props.folds?.onClick !== undefined && props.folds.ranges.length > 0, tokens: props.onTokenClick !== undefined },
       onTokens: props.onTokens ?? null,
@@ -886,4 +914,7 @@ export function Diff<T>(props: DiffProps<T>) {
 }
 
 /** The annotations of a diff that has none, one array, so a draw with none again matches the last. */
+/** The ring on a column of code that has the focus, drawn inside it, as Pierre's columns clip. */
+const FOCUS_STYLES = "[data-code]:focus-visible{outline:var(--s-focus-ring-width) solid var(--s-focus-ring-color);outline-offset:calc(-1 * var(--s-focus-ring-width))}";
+
 const NO_ANNOTATIONS: readonly never[] = [];

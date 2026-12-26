@@ -195,6 +195,25 @@ const longPatch = [
 const longFile = () => parsePatchFiles(longPatch).flatMap((parsed) => parsed.files)[0]!;
 const numbers = (file: FileDiffMetadata) => file.hunks.map((hunk) => [hunk.additionStart, hunk.additionCount]);
 
+describe("Diff's keyboard reach and names", () => {
+  it("lets the keyboard reach each scrolling column of code, by name, and names the buttons that show unchanged lines", async () => {
+    const lines = Array.from({ length: 80 }, (_, index) => `const v${index} = ${index};`);
+    const changed = lines.map((line, index) => (index === 40 ? "const v40 = 41;" : line));
+    render(() => <Diff oldFile={{ name: "values.ts", contents: `${lines.join("\n")}\n` }} newFile={{ name: "values.ts", contents: `${changed.join("\n")}\n` }} />);
+    await waitFor(() => expect(host()?.shadowRoot?.querySelector("[data-expand-button]")).not.toBeNull(), { timeout: 10_000 });
+    const root = host()!.shadowRoot!;
+    const columns = [...root.querySelectorAll<HTMLElement>("[data-code]")];
+    expect(columns.map((column) => [column.tabIndex, column.getAttribute("role"), column.getAttribute("aria-label")])).toEqual([
+      [0, "group", "values.ts, old lines"],
+      [0, "group", "values.ts, new lines"],
+    ]);
+    const expanders = [...root.querySelectorAll("[data-expand-button]")];
+    expect(expanders.map((button) => button.getAttribute("aria-label"))).toEqual(expect.arrayContaining(["Show more of the 36 unmodified lines, downward", "Show more of the 35 unmodified lines, upward"]));
+    for (const button of expanders) expect(button.getAttribute("aria-label") ?? button.textContent).toMatch(/\S/);
+    expect(await axeViolations()).toEqual([]);
+  });
+});
+
 describe("excerptFile", () => {
   it("keeps the lines in each range with three lines around them, at their real line numbers", () => {
     const excerpt = excerptFile(longFile(), [{ start: 25, end: 25 }])!;
