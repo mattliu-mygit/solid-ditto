@@ -602,8 +602,11 @@ function ComposerRing() {
 const PICKERS: { title: string; choice: AgentChoice; loaded: boolean }[] = [
   { title: "Devin, in a 490-pixel chat pane", choice: { ai: "devin", model: "claude-opus-5-5-medium" }, loaded: true },
   { title: "Claude Code, its list stale", choice: { ai: "claude", model: "opus", effort: "medium" }, loaded: true },
-  { title: "Codex, before its models load", choice: { ai: "codex", model: "gpt-6-sol", effort: "high" }, loaded: false },
+  { title: "Codex, before its models load; once they do, each is unavailable, as on a Mac whose shared app server runs its own model", choice: { ai: "codex", model: "gpt-6-sol", effort: "high" }, loaded: false },
 ];
+
+/** Why a Codex model can't be chosen, as Prompting Time says on a Mac. */
+const CODEX_MODEL_FIXED = "Codex's shared app server runs its own model, so a chosen one would be ignored";
 
 /**
  * AgentPicker in a chat pane's header, as a chat-only plugin draws it. Choosing changes the choice
@@ -638,6 +641,7 @@ function AgentPickers() {
                 choice={choice()}
                 choices={choices()}
                 loading={loading()}
+                modelUnavailable={() => (entry.choice.ai === "codex" && choice().ai === "codex" ? CODEX_MODEL_FIXED : undefined)}
                 onChoose={(next) => {
                   setChoice(next);
                   setCalled(`onChoose(${JSON.stringify(next)})`);

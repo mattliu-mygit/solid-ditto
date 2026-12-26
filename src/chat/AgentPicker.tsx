@@ -118,6 +118,14 @@ export interface AgentPickerProps {
    * "Default model".
    */
   defaultModel?: { label?: string; description?: string };
+  /**
+   * Why a model can't be chosen now, or nothing when it can, such as "Codex's shared app server
+   * runs its own model" for every model of Prompting Time's Codex on a Mac: the model is listed
+   * but disabled, with the reason as its line under its name in the compact menu and its option's
+   * title in the row, and choosing it calls nothing. A search's Enter skips it. Default and an
+   * effort or Fast of the model chosen stay choosable.
+   */
+  modelUnavailable?: (family: AgentChoices["families"][number]) => string | null | undefined;
   class?: string;
 }
 
@@ -165,7 +173,10 @@ export function AgentPicker(props: AgentPickerProps) {
   const { families, current, efforts, choose, chooseModelEffort, chooseDefault, defaultLabel, effort, fast, unlisted, autoChosen, chooseEffort, extra, switchAi } = picking(props);
   const extraOptions = (): SelectOption[] => (props.extraEfforts ?? []).map((e) => ({ value: e.value, label: e.label, title: e.description }));
   const familyOptions = createMemo<SelectOption[]>(() => {
-    const listed = (families() ?? []).map((family) => ({ value: family.id, label: family.label }));
+    const listed = (families() ?? []).map((family) => {
+      const reason = props.modelUnavailable?.(family);
+      return reason ? { value: family.id, label: family.label, disabled: true, title: reason } : { value: family.id, label: family.label };
+    });
     // Default first, then a model the list doesn't have, in words, before the families.
     const gone = props.choice.model !== undefined && !current() ? [{ value: UNLISTED, label: unlisted(), disabled: true }] : [];
     return [{ value: "", label: defaultLabel() }, ...gone, ...listed];
@@ -205,7 +216,7 @@ export function AgentPicker(props: AgentPickerProps) {
             onChoose={(id) => {
               if (id === "") return chooseDefault();
               const family = families()?.find((f) => f.id === id);
-              if (family) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
+              if (family && !props.modelUnavailable?.(family)) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
             }}
           />
           <Show
@@ -388,7 +399,10 @@ function CompactPicker(props: AgentPickerProps) {
   const lists = createMemo<MenuGroup[]>(() => {
     const words = query().trim().toLowerCase();
     const matches = (family: Family) => !words || [family.label, ...family.options.map((o) => o.label)].some((label) => label.toLowerCase().includes(words));
-    const row = (family: Family): MenuRow => ({ value: `model:${family.id}`, label: family.label, checked: family.id === current()?.family.id });
+    const row = (family: Family): MenuRow => {
+      const reason = props.modelUnavailable?.(family);
+      return { value: `model:${family.id}`, label: family.label, checked: family.id === current()?.family.id, ...(reason ? { disabled: true, description: reason } : {}) };
+    };
     const all = families() ?? [];
     const makers = new Set(all.map(makerOf));
     // One maker's models are just "Model"; several makers' each go under the maker's name.
@@ -432,7 +446,8 @@ function CompactPicker(props: AgentPickerProps) {
     // the model, so the models go; a group left empty goes.
     return [...(words ? [] : [...route, ais]), ...(autoChosen() ? [] : models)].filter((group) => group.rows.length > 0);
   });
-  const anyModel = () => lists().some((group) => listsModels(group) && group.rows.some((row) => !row.disabled));
+  // A model the search matched counts though it can't be chosen; one the list lacks doesn't.
+  const anyModel = () => lists().some((group) => listsModels(group) && group.rows.some((row) => !row.disabled || row.value.startsWith("model:")));
   // The efforts Auto or the model offers: Auto's own while it is chosen, else the model's.
   const ownEffortRows = (): MenuRow[] => {
     if (autoChosen()) return (props.auto?.efforts ?? []).map((e) => ({ value: `effort:${e}`, label: capitalize(e), checked: e === props.choice.effort }));
@@ -483,7 +498,7 @@ function CompactPicker(props: AgentPickerProps) {
       chooseDefault();
     } else if (kind === "model") {
       const family = families()?.find((f) => f.id === rest);
-      if (family && family !== now?.family) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
+      if (family && family !== now?.family && !props.modelUnavailable?.(family)) choose(family, (o) => o.effort === effort(), (o) => o.fast === fast());
     } else if (kind === "effort" && now && (rest !== effort() || extra())) {
       chooseModelEffort(now.family, rest);
     } else if (kind === "budget") {

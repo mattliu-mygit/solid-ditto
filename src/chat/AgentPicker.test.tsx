@@ -262,6 +262,16 @@ describe("AgentPicker", () => {
     expect(codex).toHaveAttribute("title", "Not signed in");
   });
 
+  it("disables a model modelUnavailable gives a reason for, with the reason as its title", () => {
+    const { onChoose, select, pick } = setup({ ai: "claude" }, CLAUDE, { modelUnavailable: (family) => (family.id === "haiku" ? "Codex's app server ignores a chosen model" : undefined) });
+    const haiku = [...select("Model").options].find((option) => option.value === "haiku")!;
+    expect(haiku.disabled).toBe(true);
+    expect(haiku).toHaveAttribute("title", "Codex's app server ignores a chosen model");
+    expect([...select("Model").options].find((option) => option.value === "opus")!.disabled).toBe(false);
+    pick("Model", "haiku");
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
   it("with onSwitchAi, changing the AI switches in place and says it applies from the next turn", () => {
     const onSwitchAi = vi.fn();
     const { onNewChat, select, pick } = setup({ ai: "devin", model: "opus-medium" }, DEVIN, { onSwitchAi });
@@ -818,6 +828,26 @@ describe("AgentPicker", () => {
       fireEvent.click(codex);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(onNewChat).not.toHaveBeenCalled();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("shows a model modelUnavailable gives a reason for disabled, with the reason under it, and skips it from the search", async () => {
+    const reason = "Codex's app server ignores a chosen model";
+      const { open, onChoose } = compact({ ai: "devin", model: "opus-medium" }, DEVIN, { modelUnavailable: (family) => (family.id === "swe" ? reason : null) });
+      await open();
+      const swe = screen.getByRole("menuitemradio", { name: "SWE-2" });
+      expect(swe).toHaveAttribute("aria-disabled", "true");
+      expect(swe).toHaveAccessibleDescription(reason);
+      fireEvent.click(swe);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(onChoose).not.toHaveBeenCalled();
+      // A search that leaves only the unavailable model chooses nothing on Enter, and says nothing matches.
+      const search = screen.getByRole("searchbox", { name: "Search models" });
+      fireEvent.input(search, { target: { value: "swe" } });
+      flush();
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(onChoose).not.toHaveBeenCalled();
+      expect(screen.getByRole("menuitemradio", { name: "SWE-2" })).toHaveAttribute("aria-disabled", "true");
       expect(await axeViolations()).toEqual([]);
     });
 

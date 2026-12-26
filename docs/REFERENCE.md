@@ -234,6 +234,11 @@ that passes none of them sees no change.
 - **`ais`** entries take `disabled` and `description`: a disabled AI can't be chosen, and its
   `description`, such as why it can't run here, is its row's second line in the compact menu and
   its option's tooltip in the row.
+- **`modelUnavailable(family)`** returns why a model can't be chosen now, or nothing: the model
+  is listed disabled, with the reason as its line under its name in the compact menu and its
+  option's title in the row, and choosing it calls nothing, such as every model of Prompting
+  Time's Codex on a Mac, whose shared app server runs its own model. Default, and the chosen
+  model's efforts and Fast, stay choosable.
 - **`onSwitchAi(ai)`** replaces `onNewChat` when given, for a conversation that moves between AIs
   turn by turn: choosing an AI calls it, and the picker says the change applies from the next turn
   ("AI · applies from the next turn" in the compact menu, the AI select's tooltip in the row) rather
